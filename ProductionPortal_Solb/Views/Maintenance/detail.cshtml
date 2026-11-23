@@ -22,6 +22,35 @@
 
     var analysis = ViewBag.Analysis as DAL.Models.FailureAnalysisBLL;
 
+    string failureAnalysisFile = "";
+    string failureAnalysisFileName = "";
+
+    if (analysis != null)
+    {
+        var fileProperty =
+            analysis.GetType().GetProperty("FailureAnalysisFile")
+            ?? analysis.GetType().GetProperty("FailureAnalysisFilePath");
+
+        var fileNameProperty =
+            analysis.GetType().GetProperty("FailureAnalysisFileName");
+
+        if (fileProperty != null)
+        {
+            failureAnalysisFile =
+                Convert.ToString(
+                    fileProperty.GetValue(analysis, null)
+                ) ?? "";
+        }
+
+        if (fileNameProperty != null)
+        {
+            failureAnalysisFileName =
+                Convert.ToString(
+                    fileNameProperty.GetValue(analysis, null)
+                ) ?? "";
+        }
+    }
+
     bool hasAnalysis = analysis != null && analysis.ID > 0;
 
     bool hasLastPMDate = analysis != null && analysis.LastPMDate.HasValue;
@@ -1065,6 +1094,33 @@
                         </div>
                     </div>
 
+                    @if (
+                        analysis != null &&
+                        !string.IsNullOrWhiteSpace(failureAnalysisFile)
+                    )
+                    {
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>
+                                    Existing Attachment
+                                </label>
+
+                                <div class="border rounded p-2 bg-light">
+                                    <a href="@Url.Content(failureAnalysisFile)"
+                                       target="_blank"
+                                       class="btn btn-sm btn-outline-primary">
+
+                                        <i class="fa fa-paperclip"></i>
+
+                                        @(string.IsNullOrWhiteSpace(failureAnalysisFileName)
+                                            ? "View Attachment"
+                                            : failureAnalysisFileName)
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
                     @*<div class="col-md-6">
                             <div class="form-group">
                                 <label>
@@ -1369,5 +1425,3 @@
 
     });
 </script>
-
-

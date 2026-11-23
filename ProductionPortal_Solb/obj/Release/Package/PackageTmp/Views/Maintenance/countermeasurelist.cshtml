@@ -7,9 +7,27 @@
 @{
     ViewBag.Title = "list";
 
+    // Keep one physical countermeasure row per CounterMeasureID first.
     var rows =
-        Model ??
-        new List<DAL.Models.CounterMeasureFollowupVM>();
+        (Model ?? new List<DAL.Models.CounterMeasureFollowupVM>())
+            .Where(x => x != null)
+            .GroupBy(x => x.CounterMeasureID)
+            .Select(g => g.First())
+            .ToList();
+
+    // Show only the latest countermeasure against each Delay ID + Plant.
+    // Plant is part of the key because SMP and Rolling Mill can have the same numeric DelayID.
+    var latestRows =
+        rows
+            .GroupBy(x => new
+            {
+                x.DelayID,
+                Plant = (x.Plant ?? string.Empty).Trim().ToUpperInvariant()
+            })
+            .Select(g => g
+                .OrderByDescending(x => x.CounterMeasureID)
+                .First())
+            .ToList();
 
     var gregorian =
         new CultureInfo("en-US");
@@ -35,7 +53,7 @@
         );
 
     var agencySummary =
-        rows
+        latestRows
             .Where(x =>
                 x != null &&
                 !string.IsNullOrWhiteSpace(x.Agency)
@@ -256,6 +274,73 @@
     .count-closed {
         color: #15803d;
         font-weight: 800;
+    }
+
+    .cm-countermeasure-nested {
+        width: 100%;
+        margin: 0;
+        table-layout: fixed;
+        font-size: 11px;
+        background: #fff;
+    }
+
+        .cm-countermeasure-nested th {
+            background: #eef3f7 !important;
+            color: #374151 !important;
+            border-color: #d9e1e8 !important;
+            font-size: 10px !important;
+            font-weight: 800;
+            text-align: center;
+            vertical-align: middle;
+            white-space: nowrap;
+            padding: 6px 7px;
+        }
+
+        .cm-countermeasure-nested td {
+            border-color: #e5e7eb !important;
+            padding: 7px;
+            vertical-align: top !important;
+            word-break: break-word;
+            background: #fff;
+        }
+
+        .cm-countermeasure-nested .cm-id {
+            width: 58px;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .cm-countermeasure-nested .cm-suborder {
+            width: 105px;
+        }
+
+        .cm-countermeasure-nested .cm-responsible {
+            width: 95px;
+        }
+
+        .cm-countermeasure-nested .cm-date {
+            width: 92px;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .cm-countermeasure-nested .cm-evidence {
+            width: 120px;
+            text-align: center;
+        }
+
+        .cm-countermeasure-nested .cm-status-cell {
+            width: 95px;
+            text-align: center;
+        }
+
+    .cm-table > tbody > tr > td {
+        vertical-align: top;
+    }
+
+    .cm-table .countermeasure-group-cell {
+        min-width: 760px;
+        padding: 0;
     }
 </style>
 
@@ -527,7 +612,7 @@
 
                                 <td>
                                     <strong>
-                                        @rows.Count
+                                        @latestRows.Count
                                     </strong>
                                 </td>
                             </tr>
@@ -588,16 +673,14 @@
 
                     <tbody>
 
-                        @if (rows.Any())
+                        @if (latestRows.Any())
                         {
                             int srNo = 1;
 
-                            foreach (var item in rows)
+                            foreach (var item in latestRows)
                             {
                                 string status =
-                                    string.IsNullOrWhiteSpace(
-                                        item.Status
-                                    )
+                                    string.IsNullOrWhiteSpace(item.Status)
                                         ? "Open"
                                         : item.Status.Trim();
 
@@ -611,7 +694,6 @@
                                                 : "cm-status-open";
 
                                 <tr>
-
                                     <td class="text-center nowrap">
                                         @srNo
                                     </td>
@@ -685,10 +767,7 @@
                                     </td>
 
                                     <td class="text-center">
-
-                                        @if (!string.IsNullOrWhiteSpace(
-                                            item.EvidenceAttachmentLink
-                                        ))
+                                        @if (!string.IsNullOrWhiteSpace(item.EvidenceAttachmentLink))
                                         {
                                             <a href="@Url.Content(item.EvidenceAttachmentLink)"
                                                target="_blank"
@@ -696,21 +775,15 @@
 
                                                 <i class="fa fa-paperclip"></i>
 
-                                                @(string.IsNullOrWhiteSpace(
-                                                    item.EvidenceFileName
-                                                )
+                                                @(string.IsNullOrWhiteSpace(item.EvidenceFileName)
                                                     ? "View Attachment"
                                                     : item.EvidenceFileName)
-
                                             </a>
                                         }
                                         else
                                         {
-                                            <span class="text-muted">
-                                                -
-                                            </span>
+                                            <span class="text-muted">-</span>
                                         }
-
                                     </td>
 
                                     <td class="text-center nowrap">
@@ -720,13 +793,10 @@
                                     </td>
 
                                     <td class="text-wrap-cell">
-                                        @(string.IsNullOrWhiteSpace(
-                                            item.ReasonForNotClosing
-                                        )
+                                        @(string.IsNullOrWhiteSpace(item.ReasonForNotClosing)
                                             ? "-"
                                             : item.ReasonForNotClosing)
                                     </td>
-
                                 </tr>
 
                                 srNo++;
@@ -765,7 +835,7 @@
             )
         ) {
             $("#counterMeasureTable").DataTable({
-                pageLength: 5,
+                pageLength: 10,
                 lengthMenu: [10, 25, 50, 100],
                 order: [[2, "desc"]],
                 scrollX: true,

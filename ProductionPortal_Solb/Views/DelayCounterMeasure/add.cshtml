@@ -59,6 +59,11 @@
             ? delayDetail.AgencyName
             : "";
 
+    string source = Convert.ToString(ViewBag.Source ?? Request.QueryString["source"] ?? "");
+    string returnTab = string.Equals(source, "RollingMill", StringComparison.OrdinalIgnoreCase)
+        ? "rolling"
+        : "steel";
+
     var existingCounterMeasure1 =
         Model != null &&
         Model.ExistingCounterMeasures != null
@@ -398,6 +403,8 @@
             @Html.AntiForgeryToken()
 
             @Html.HiddenFor(x => x.PlantDelayID)
+            <input type="hidden" name="Source" value="@source" />
+            <input type="hidden" name="ReturnTab" value="@returnTab" />
 
             <input type="hidden"
                    name="AnalysisID"
@@ -727,7 +734,7 @@
                             Save All Countermeasures
                         </button>
 
-                        <a href="@Url.Action("list", "Maintenance")"
+                        <a href="@Url.Action("list", "Maintenance", new { tab = returnTab })"
                            class="btn btn-secondary">
                             Back
                         </a>
@@ -1248,6 +1255,26 @@
 
             updateEntryNumbers();
         }
+
+        // Prevent repeated/double submits from creating duplicate countermeasures.
+        $("#counterMeasureForm").on("submit", function (event) {
+            var form = $(this);
+
+            if (form.data("submitting") === true) {
+                event.preventDefault();
+                return false;
+            }
+
+            form.data("submitting", true);
+
+            var submitButton = form.find('button[type="submit"]');
+            submitButton
+                .prop("disabled", true)
+                .data("original-html", submitButton.html())
+                .html('<i class="fa fa-spinner fa-spin"></i> Saving...');
+
+            return true;
+        });
 
         updateRemoveButtons();
 

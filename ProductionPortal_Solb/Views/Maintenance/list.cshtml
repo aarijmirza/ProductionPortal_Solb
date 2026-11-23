@@ -561,6 +561,7 @@
 
                     <form id="steelFilterForm"
                           method="get"
+                          autocomplete="off"
                           action="@Url.Action("list", "Maintenance")">
 
                         <input type="hidden"
@@ -642,6 +643,14 @@
                                             class="form-control multi-select"
                                             multiple="multiple"
                                             data-placeholder="Select agencies">
+
+                                        @if (!steelAgencies.Any())
+                                        {
+                                            <option value=""
+                                                    disabled="disabled">
+                                                No agency found for selected Area / Date
+                                            </option>
+                                        }
 
                                         @foreach (var a in steelAgencies)
                                         {
@@ -831,10 +840,13 @@
                                                                 "DelayCounterMeasure",
                                                                 new
                                                                 {
-                                                                    plantDelayID = item.ID
+                                                                    plantDelayID = item.ID,
+                                                                    source = "SteelMaking",
+                                                                    tab = "steel"
                                                                 }
                                                             )"
-                                                           class="btn btn-sm btn-warning"
+                                                           class="btn btn-sm btn-warning maintenance-nav-link"
+                                                           onclick="event.preventDefault(); event.stopPropagation(); window.location.assign(this.href); return false;"
                                                            title="Countermeasures">
 
                                                             <i class="fa fa-tasks"></i>
@@ -849,8 +861,8 @@
                                                                     source = "SteelMaking"
                                                                 }
                                                             )"
-                                                           class="btn btn-sm btn-info"
-                                                           onclick="event.stopPropagation();"
+                                                           class="btn btn-sm btn-info maintenance-nav-link"
+                                                           onclick="event.preventDefault(); event.stopPropagation(); window.location.assign(this.href); return false;"
                                                            title="Detail">
 
                                                             <i class="mdi mdi-book-open-page-variant"></i>
@@ -886,6 +898,7 @@
 
                     <form id="rollingFilterForm"
                           method="get"
+                          autocomplete="off"
                           action="@Url.Action("list", "Maintenance")">
 
                         <input type="hidden"
@@ -962,6 +975,14 @@
                                             class="form-control multi-select"
                                             multiple="multiple"
                                             data-placeholder="Select agencies">
+
+                                        @if (!rollingAgencies.Any())
+                                        {
+                                            <option value=""
+                                                    disabled="disabled">
+                                                No agency found for selected Plant / Date
+                                            </option>
+                                        }
 
                                         @foreach (var a in rollingAgencies)
                                         {
@@ -1151,10 +1172,13 @@
                                                                 "DelayCounterMeasure",
                                                                 new
                                                                 {
-                                                                    plantDelayID = item.ID
+                                                                    plantDelayID = item.ID,
+                                                                    source = "RollingMill",
+                                                                    tab = "rolling"
                                                                 }
                                                             )"
-                                                           class="btn btn-sm btn-warning"
+                                                           class="btn btn-sm btn-warning maintenance-nav-link"
+                                                           onclick="event.preventDefault(); event.stopPropagation(); window.location.assign(this.href); return false;"
                                                            title="Countermeasures">
 
                                                             <i class="fa fa-tasks"></i>
@@ -1169,8 +1193,8 @@
                                                                     source = "RollingMill"
                                                                 }
                                                             )"
-                                                           class="btn btn-sm btn-info"
-                                                           onclick="event.stopPropagation();"
+                                                           class="btn btn-sm btn-info maintenance-nav-link"
+                                                           onclick="event.preventDefault(); event.stopPropagation(); window.location.assign(this.href); return false;"
                                                            title="Detail">
 
                                                             <i class="mdi mdi-book-open-page-variant"></i>
@@ -1280,6 +1304,7 @@
             "#rollingMillTable",
             "Rolling Mill Maintenance Record"
         );
+
 
 
         // Adjust DataTables when a tab becomes visible.

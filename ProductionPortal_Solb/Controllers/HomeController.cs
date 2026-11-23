@@ -10,7 +10,7 @@ namespace ProductionPortal_Solb.Controllers
     [SessionState(SessionStateBehavior.ReadOnly)]
     public class HomeController : BaseController
     {
-        [Authorize(Roles = "Administrator,User,Rolling Mill User,QC User,Sher,Supply Chain,Utility,Steel Making")]
+        [Authorize(Roles = "Administrator,User,Rolling Mill User,QC User,Sher,Supply Chain,Utility,Steel Making,WBOperator")]
         [Route("dashboard")]
         public ActionResult Index()
         {

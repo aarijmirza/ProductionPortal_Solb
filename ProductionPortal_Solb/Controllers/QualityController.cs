@@ -2056,6 +2056,27 @@ namespace ProductionPortal_Solb.Controllers
         }
 
 
+        // Output-only rule; does not change saved QC inspection results.
+        private static string GetMTCBendTestExportValue(QCInspectionRMDetailBLL model)
+        {
+            if (model == null) return "";
+
+            string productType = NormalizeMTCProductType(model.ProductType);
+            if (string.Equals(productType, "Wire Rod", StringComparison.OrdinalIgnoreCase))
+                return "";
+
+            if (string.Equals(productType, "Rebar", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(productType, "Rebar Coil", StringComparison.OrdinalIgnoreCase))
+                return "OK";
+
+            // Existing form uses an unchecked Wire Rod/Coil flag for ordinary Rebar.
+            if (string.IsNullOrWhiteSpace(productType) && !model.IsWireRodOrCoil)
+                return "OK";
+
+            // Plain Rod and unknown categories are not assumed to be Rebar.
+            return "";
+        }
+
         private byte[] BuildMTCFromTemplateRaw(
             string templatePath,
             QCInspectionRMDetailBLL model,
@@ -2225,12 +2246,12 @@ namespace ProductionPortal_Solb.Controllers
                     model.Elongation
                 );
 
+                // Bend Test export rule: Rebar = OK; Wire Rod = blank.
+                // Always overwrite J16 to clear any old template value.
                 SetXlsxTextCell(
                     sheetXml,
                     "J16",
-                    model.BendTestObserved
-                        ? "Satisfactory"
-                        : ""
+                    GetMTCBendTestExportValue(model)
                 );
 
                 /*

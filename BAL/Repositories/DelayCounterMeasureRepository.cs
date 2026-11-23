@@ -94,105 +94,375 @@ namespace BAL.Repositories
             return Convert.ToInt32(dt.Rows[0]["ID"]);
         }
 
-        public DelayCounterMeasureVM GetPageData(int plantDelayID)
+        public DelayCounterMeasureVM GetPageData(
+            int plantDelayID,
+            string source)
         {
             if (plantDelayID <= 0)
                 return null;
 
-            var delayDetail = GetFailureAnalysisRecord(plantDelayID);
+
+            var delayDetail =
+                GetFailureAnalysisRecord(
+                    plantDelayID,
+                    source
+                );
+
 
             if (delayDetail == null)
                 return null;
 
+
             return new DelayCounterMeasureVM
             {
-                PlantDelayID = plantDelayID,
-                DelayDetail = delayDetail,
-                ExistingCounterMeasures = GetByPlantDelayID(plantDelayID),
-                CounterMeasures = new List<DelayCounterMeasureBLL>
-                {
-                    new DelayCounterMeasureBLL
+                PlantDelayID =
+                    plantDelayID,
+
+                DelayDetail =
+                    delayDetail,
+
+                ExistingCounterMeasures =
+                    GetByPlantDelayID(
+                        plantDelayID
+                    ),
+
+                CounterMeasures =
+                    new List<DelayCounterMeasureBLL>
                     {
-                        PlantDelayID = plantDelayID,
-                        CounterMeasureStatus = "Open"
+                        new DelayCounterMeasureBLL
+                        {
+                            PlantDelayID =
+                                plantDelayID,
+
+                            CounterMeasureStatus =
+                                "Open"
+                        }
                     }
-                }
             };
         }
 
-        public PlantDelayBLL GetFailureAnalysisRecord(int plantDelayID)
+
+        public DelayCounterMeasureVM GetPageData(
+            int plantDelayID)
+        {
+            return GetPageData(
+                plantDelayID,
+                "RollingMill"
+            );
+        }
+
+
+        public PlantDelayBLL GetFailureAnalysisRecord(
+            int plantDelayID,
+            string source)
         {
             SqlParameter[] parameters =
             {
-                Param("@PlantDelayID", SqlDbType.Int, plantDelayID)
+                Param(
+                    "@ID",
+                    SqlDbType.Int,
+                    plantDelayID
+                ),
+
+                Param(
+                    "@Source",
+                    SqlDbType.NVarChar,
+                    string.IsNullOrWhiteSpace(source)
+                        ? (object)"RollingMill"
+                        : source.Trim(),
+                    50
+                )
             };
 
-            DataTable dt = DBHelper.ExecuteDataTable(
-                "sp_GetFailureAnalysisByID",
-                CommandType.StoredProcedure,
-                parameters
-            );
 
-            if (dt == null || dt.Rows.Count == 0)
+            DataTable dt =
+                DBHelper.ExecuteDataTable(
+                    "sp_GetMaintenanceRecordBySourceID",
+                    CommandType.StoredProcedure,
+                    parameters
+                );
+
+
+            if (
+                dt == null ||
+                dt.Rows.Count == 0
+            )
+            {
                 return null;
+            }
 
-            DataRow row = dt.Rows[0];
+
+            DataRow row =
+                dt.Rows[0];
+
 
             return new PlantDelayBLL
             {
-                ID = GetInt(row, "ID"),
-                Date = GetNullableDate(row, "Date"),
-                Plant = GetString(row, "Plant"),
-                Area = GetString(row, "Area"),
-                Shift = GetString(row, "Shift"),
-                StartTime = GetNullableTimeSpan(row, "StartTime"),
-                EndTime = GetNullableTimeSpan(row, "EndTime"),
-                TotalDuration = GetInt(row, "TotalDuration"),
-                DelayType = GetString(row, "DelayType"),
-                AgencyName = GetString(row, "AgencyName"),
-                Delaycode = GetString(row, "Delaycode"),
-                Equipments = GetString(row, "Equipments"),
-                DelayDescription = GetString(row, "DelayDescription"),
-                DelayReason = GetString(row, "DelayReason"),
-                ReasonForOccurence = GetString(row, "ReasonForOccurence"),
-                ActionTaken = GetString(row, "ActionTaken")
+                ID =
+                    GetInt(
+                        row,
+                        "ID"
+                    ),
+
+                Date =
+                    GetNullableDate(
+                        row,
+                        "Date"
+                    ),
+
+                Plant =
+                    GetString(
+                        row,
+                        "Plant"
+                    ),
+
+                Area =
+                    GetString(
+                        row,
+                        "Area"
+                    ),
+
+                Shift =
+                    GetString(
+                        row,
+                        "Shift"
+                    ),
+
+                StartTime =
+                    GetNullableTimeSpan(
+                        row,
+                        "StartTime"
+                    ),
+
+                EndTime =
+                    GetNullableTimeSpan(
+                        row,
+                        "EndTime"
+                    ),
+
+                TotalDuration =
+                    GetNullableInt(
+                        row,
+                        "TotalDuration"
+                    ),
+
+                DelayType =
+                    GetString(
+                        row,
+                        "DelayType"
+                    ),
+
+                AgencyName =
+                    GetString(
+                        row,
+                        "AgencyName"
+                    ),
+
+                Delaycode =
+                    GetString(
+                        row,
+                        "DelayCode"
+                    ),
+
+                Equipments =
+                    GetString(
+                        row,
+                        "Equipments"
+                    ),
+
+                DelayDescription =
+                    GetString(
+                        row,
+                        "DelayDescription"
+                    ),
+
+                ReasonForOccurence =
+                    GetString(
+                        row,
+                        "ReasonForOccurence"
+                    ),
+
+                ActionTaken =
+                    GetString(
+                        row,
+                        "ActionTaken"
+                    )
             };
         }
 
-        public FailureAnalysisBLL GetFailureAnalysisByDelayID(int plantDelayID)
+
+        public PlantDelayBLL GetFailureAnalysisRecord(
+            int plantDelayID)
         {
-            SqlParameter[] parameters =
-            {
-                Param("@DelayID", SqlDbType.Int, plantDelayID)
-            };
-
-            DataTable dt = DBHelper.ExecuteDataTable(
-                "sp_GetFailureAnalysisByDelayID",
-                CommandType.StoredProcedure,
-                parameters
+            return GetFailureAnalysisRecord(
+                plantDelayID,
+                "RollingMill"
             );
+        }
 
-            if (dt == null || dt.Rows.Count == 0)
+
+        public FailureAnalysisBLL GetFailureAnalysisByDelayID(
+            int plantDelayID,
+            string source)
+        {
+            bool isSteelMaking =
+                string.Equals(
+                    source,
+                    "SteelMaking",
+                    StringComparison.OrdinalIgnoreCase
+                );
+
+
+            if (isSteelMaking)
+            {
+                PlantDelayBLL steelRow =
+    GetFailureAnalysisRecord(
+        plantDelayID,
+        "SteelMaking"
+    );
+
+                if (steelRow == null)
+                {
+                    return null;
+                }
+
+                return new FailureAnalysisBLL
+                {
+                    ID = steelRow.ID,
+
+                    DelayID = steelRow.ID,
+
+                    LastPMDate =
+                        steelRow.LastPMDate,
+
+                    FailureReportStatus =
+                        steelRow.FailureReportStatus,
+
+                    IncreaseMTBF =
+                        steelRow.IncreaseMTBF,
+
+                    DecreaseMTTR =
+                        steelRow.DecreaseMTTR,
+
+                    SAPBreakdownOrder =
+                        steelRow.SAPBreakdownOrder,
+
+                    FailureCategory1Component =
+                        steelRow.FailureCategory1Component,
+
+                    FailureCategory2RootCause =
+                        steelRow.FailureCategory2RootCause
+                };
+            }
+
+            // Rolling Mill
+            SqlParameter[] parameters =
+        {
+        Param(
+            "@DelayID",
+            SqlDbType.Int,
+            plantDelayID
+        )
+    };
+
+
+            DataTable dt =
+                DBHelper.ExecuteDataTable(
+                    "sp_GetFailureAnalysisByDelayID",
+                    CommandType.StoredProcedure,
+                    parameters
+                );
+
+
+            if (
+                dt == null ||
+                dt.Rows.Count == 0
+            )
+            {
                 return null;
+            }
 
-            DataRow row = dt.Rows[0];
+
+            DataRow row =
+                dt.Rows[0];
+
 
             return new FailureAnalysisBLL
             {
-                ID = GetInt(row, "ID"),
-                DelayID = GetInt(row, "DelayID"),
-                AnalysisCode = GetString(row, "AnalysisCode"),
-                LastPMDate = GetNullableDate(row, "LastPMDate"),
-                FailureReportStatus = GetString(row, "FailureReportStatus"),
-                IncreaseMTBF = GetString(row, "IncreaseMTBF"),
-                IncreaseMTBF1 = GetString(row, "IncreaseMTBF1"),
-                DecreaseMTTR = GetString(row, "DecreaseMTTR"),
-                DecreaseMTTR1 = GetString(row, "DecreaseMTTR1"),
-                SAPBreakdownOrder = GetString(row, "SAPBreakdownOrder"),
-                FailureCategory1Component = GetString(row, "FailureCategory1Component"),
-                FailureCategory2RootCause = GetString(row, "FailureCategory2RootCause")
+                ID =
+                    GetInt(
+                        row,
+                        "ID"
+                    ),
+
+                DelayID =
+                    GetInt(
+                        row,
+                        "DelayID"
+                    ),
+
+                AnalysisCode =
+                    GetString(
+                        row,
+                        "AnalysisCode"
+                    ),
+
+                LastPMDate =
+                    GetNullableDate(
+                        row,
+                        "LastPMDate"
+                    ),
+
+                FailureReportStatus =
+                    GetString(
+                        row,
+                        "FailureReportStatus"
+                    ),
+
+                IncreaseMTBF =
+                    GetString(
+                        row,
+                        "IncreaseMTBF"
+                    ),
+
+                IncreaseMTBF1 =
+                    GetString(
+                        row,
+                        "IncreaseMTBF1"
+                    ),
+
+                DecreaseMTTR =
+                    GetString(
+                        row,
+                        "DecreaseMTTR"
+                    ),
+
+                DecreaseMTTR1 =
+                    GetString(
+                        row,
+                        "DecreaseMTTR1"
+                    ),
+
+                SAPBreakdownOrder =
+                    GetString(
+                        row,
+                        "SAPBreakdownOrder"
+                    ),
+
+                FailureCategory1Component =
+                    GetString(
+                        row,
+                        "FailureCategory1Component"
+                    ),
+
+                FailureCategory2RootCause =
+                    GetString(
+                        row,
+                        "FailureCategory2RootCause"
+                    )
             };
         }
+
 
         public List<DelayCounterMeasureBLL> GetByPlantDelayID(int plantDelayID)
         {

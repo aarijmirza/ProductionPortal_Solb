@@ -3,7 +3,7 @@
 <Project>
   <PropertyGroup>
     <_PublishTargetUrl>D:\Published\Production Portal</_PublishTargetUrl>
-    <History>True|2026-11-12T11:30:04.4038584Z||;True|2026-11-12T11:36:04.6813903+03:00||;True|2026-11-11T10:31:40.1609435+03:00||;True|2026-11-11T09:33:59.3098046+03:00||;True|2026-11-11T09:33:29.3711351+03:00||;True|2026-11-08T16:38:26.6900986+03:00||;True|2026-11-05T13:31:57.1545593+03:00||;True|2026-11-02T14:51:15.5152348+03:00||;True|2026-11-02T13:50:21.0959965+03:00||;True|2026-11-02T09:06:32.8797897+03:00||;False|2026-11-02T09:05:56.0617750+03:00||;True|2026-11-01T09:44:40.7523330+03:00||;True|2026-10-29T13:45:35.0415578+03:00||;True|2026-10-21T16:30:18.8697622+03:00||;True|2026-10-05T14:29:15.5368087+03:00||;True|2026-10-04T09:37:54.9480675+03:00||;True|2026-09-10T10:41:42.6481002+03:00||;True|2026-09-09T10:39:29.0029125+03:00||;True|2026-09-08T10:00:25.2219425+03:00||;True|2026-09-07T13:53:29.9271467+03:00||;True|2026-09-06T10:00:27.0116005+03:00||;True|2026-09-06T09:15:14.1522902+03:00||;True|2026-09-03T09:42:43.1213433+03:00||;True|2026-09-02T13:40:27.5723172+03:00||;True|2026-08-31T11:08:54.2898309+03:00||;True|2026-08-26T10:21:42.3492453+03:00||;True|2026-08-24T12:52:33.7852602+03:00||;True|2026-08-23T16:58:56.5795273+03:00||;</History>
+    <History>True|2026-11-18T09:37:42.6577308Z||;True|2026-11-17T11:16:48.2763005+03:00||;True|2026-11-15T09:09:05.3388191+03:00||;True|2026-11-12T14:30:04.4038584+03:00||;True|2026-11-12T11:36:04.6813903+03:00||;True|2026-11-11T10:31:40.1609435+03:00||;True|2026-11-11T09:33:59.3098046+03:00||;True|2026-11-11T09:33:29.3711351+03:00||;True|2026-11-08T16:38:26.6900986+03:00||;True|2026-11-05T13:31:57.1545593+03:00||;True|2026-11-02T14:51:15.5152348+03:00||;True|2026-11-02T13:50:21.0959965+03:00||;True|2026-11-02T09:06:32.8797897+03:00||;False|2026-11-02T09:05:56.0617750+03:00||;True|2026-11-01T09:44:40.7523330+03:00||;True|2026-10-29T13:45:35.0415578+03:00||;True|2026-10-21T16:30:18.8697622+03:00||;True|2026-10-05T14:29:15.5368087+03:00||;True|2026-10-04T09:37:54.9480675+03:00||;True|2026-09-10T10:41:42.6481002+03:00||;True|2026-09-09T10:39:29.0029125+03:00||;True|2026-09-08T10:00:25.2219425+03:00||;True|2026-09-07T13:53:29.9271467+03:00||;True|2026-09-06T10:00:27.0116005+03:00||;True|2026-09-06T09:15:14.1522902+03:00||;True|2026-09-03T09:42:43.1213433+03:00||;True|2026-09-02T13:40:27.5723172+03:00||;True|2026-08-31T11:08:54.2898309+03:00||;True|2026-08-26T10:21:42.3492453+03:00||;True|2026-08-24T12:52:33.7852602+03:00||;True|2026-08-23T16:58:56.5795273+03:00||;</History>
     <LastFailureDetails />
   </PropertyGroup>
   <ItemGroup>
@@ -5702,13 +5702,13 @@
       <publishTime>05/23/2026 03:33:44</publishTime>
     </File>
     <File Include="bin/BAL.dll">
-      <publishTime>11/12/2026 14:29:54</publishTime>
+      <publishTime>11/18/2026 12:37:37</publishTime>
     </File>
     <File Include="bin/BAL.dll.config">
       <publishTime>11/12/2026 13:05:07</publishTime>
     </File>
     <File Include="bin/BAL.pdb">
-      <publishTime>11/12/2026 14:29:54</publishTime>
+      <publishTime>11/18/2026 12:37:37</publishTime>
     </File>
     <File Include="bin/bionic-arm64/libSkiaSharp.so">
       <publishTime>05/23/2026 03:33:50</publishTime>
@@ -5729,13 +5729,13 @@
       <publishTime>08/21/2026 14:30:27</publishTime>
     </File>
     <File Include="bin/DAL.dll">
-      <publishTime>11/12/2026 14:29:54</publishTime>
+      <publishTime>11/15/2026 09:09:00</publishTime>
     </File>
     <File Include="bin/DAL.dll.config">
       <publishTime>08/21/2026 14:29:54</publishTime>
     </File>
     <File Include="bin/DAL.pdb">
-      <publishTime>11/12/2026 14:29:54</publishTime>
+      <publishTime>11/15/2026 09:09:00</publishTime>
     </File>
     <File Include="bin/DocumentFormat.OpenXml.dll">
       <publishTime>08/21/2026 14:30:27</publishTime>
@@ -6068,10 +6068,10 @@
       <publishTime>08/21/2026 14:30:36</publishTime>
     </File>
     <File Include="bin/ProductionPortal_Solb.dll">
-      <publishTime>11/12/2026 14:29:55</publishTime>
+      <publishTime>11/18/2026 12:37:38</publishTime>
     </File>
     <File Include="bin/ProductionPortal_Solb.pdb">
-      <publishTime>11/12/2026 14:29:55</publishTime>
+      <publishTime>11/18/2026 12:37:38</publishTime>
     </File>
     <File Include="bin/RBush.dll">
       <publishTime>08/21/2026 14:30:36</publishTime>
@@ -6473,7 +6473,7 @@
       <publishTime>10/04/2026 09:36:07</publishTime>
     </File>
     <File Include="Views/DelayCounterMeasure/add.cshtml">
-      <publishTime>09/03/2026 16:33:57</publishTime>
+      <publishTime>11/17/2026 10:38:47</publishTime>
     </File>
     <File Include="Views/Executive/dashboard.cshtml">
       <publishTime>09/07/2026 09:18:12</publishTime>
@@ -6488,13 +6488,13 @@
       <publishTime>08/21/2026 14:29:57</publishTime>
     </File>
     <File Include="Views/Maintenance/countermeasurelist.cshtml">
-      <publishTime>09/03/2026 10:08:28</publishTime>
+      <publishTime>11/17/2026 12:42:12</publishTime>
     </File>
     <File Include="Views/Maintenance/detail.cshtml">
-      <publishTime>11/01/2026 09:39:09</publishTime>
+      <publishTime>11/17/2026 13:42:16</publishTime>
     </File>
     <File Include="Views/Maintenance/list.cshtml">
-      <publishTime>10/15/2026 16:01:27</publishTime>
+      <publishTime>11/17/2026 10:39:07</publishTime>
     </File>
     <File Include="Views/Meltshop/Delay/add.cshtml">
       <publishTime>08/21/2026 14:29:57</publishTime>
@@ -6665,7 +6665,7 @@
       <publishTime>10/27/2026 16:25:54</publishTime>
     </File>
     <File Include="Views/RMMTC/Index.cshtml">
-      <publishTime>11/12/2026 14:20:49</publishTime>
+      <publishTime>11/15/2026 09:07:44</publishTime>
     </File>
     <File Include="Views/RMReports/FinishedProductShiftSummaryReport.cshtml">
       <publishTime>11/05/2026 11:35:55</publishTime>
@@ -6731,7 +6731,7 @@
       <publishTime>08/21/2026 14:29:57</publishTime>
     </File>
     <File Include="Views/Shared/_Layout.cshtml">
-      <publishTime>11/12/2026 13:37:06</publishTime>
+      <publishTime>11/18/2026 09:45:24</publishTime>
     </File>
     <File Include="Views/SMPDayWiseProduction/Details.cshtml">
       <publishTime>08/21/2026 14:29:57</publishTime>

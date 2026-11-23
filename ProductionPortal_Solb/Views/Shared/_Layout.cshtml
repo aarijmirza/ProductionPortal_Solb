@@ -58,6 +58,10 @@
             User.IsInRole("Steel Making User")
         );
 
+    bool isWBOperator =
+        User != null &&
+        User.IsInRole("WBOperator");
+
     bool canViewDashboardReports =
         isAdmin ||
         isUser ||
@@ -175,302 +179,324 @@
                 <div class="xp-navigationbar">
                     <ul class="xp-vertical-menu">
 
-                        @* DASHBOARDS - Visible for all department roles *@
-
-                        <li>
-                            <a href="javascript:void(0);">
-                                <span>DASHBOARD'S</span><i class="icon-arrow-right pull-right"></i>
-                            </a>
-                            @if (canViewDashboardReports)
-                            {
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("ReportingSection", "Reporting")">OPERATION DASHBOARD</a></li>
-                                </ul>
-                            }
-                            <ul class="xp-vertical-submenu">
-                                <li><a href="@Url.Action("list", "Executive")">EXECUTIVE DASHBOARD</a></li>
-                            </ul>
-                        </li>
-
-                        @* STEEL MAKING PLANT - Only Admin, Steel Making and QC *@
-                        @if (isAdmin || isSteelMaking || isQC)
+                        @if (isWBOperator)
                         {
                             <li>
                                 <a href="javascript:void(0);">
-                                    <span>STEEL MAKING PLANT</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "Scrapyard")">SCRAPYARD</a></li>
-                                </ul>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("EAFlist", "Meltshop")">ELECTRIC ARC FURNACE</a></li>
-                                </ul>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("LFlist", "Meltshop")">LADDLE FURNACE</a></li>
-                                </ul>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "CCM")">CCM</a></li>
-                                </ul>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("List", "CCMProduction")">BILLET YARD REPORT</a></li>
-                                </ul>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("Index", "SMPDayWiseProduction")">DAY WISE PRODUCTION</a></li>
-                                </ul>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("Index", "SMPProductionDelay")">DAY WISE DELAYS</a></li>
-                                </ul>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("CCMYieldlist", "CCM")">CCM YIELD BREAK DOWN</a></li>
-                                </ul>
-
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("SMPlist", "Delay")">DELAY RECORD</a></li>
-                                </ul>
-                            </li>
-                        }
-
-                        @* QUALITY CONTROL - QC section with relevant access *@
-                        @if (isAdmin || isQC || isRollingMill || isSteelMaking || isSupplyChain)
-                        {
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>QUALITY CONTROL</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
-
-                                @if (isAdmin || isQC || isSteelMaking)
-                                {
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("HeatChemistry", "Quality")">HEAT CHEMISTRY</a></li>
-                                    </ul>
-
-                                    @*<ul class="xp-vertical-submenu">
-                        <li><a href="@Url.Action("castmillCertificate", "Quality")">CAST / MILL CERTIFICATE</a></li>
-                    </ul>*@
-                                }
-
-                                @if (isAdmin || isQC || isRollingMill)
-                                {
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("AddInspectionRM", "Quality")">QC INSPECTION DATA - RM</a></li>
-                                    </ul>
-                                }
-                                @if (isAdmin || isQC || isRollingMill || isSupplyChain)
-                                {
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("BilletBoard", "Quality")">BILLET BOARDING</a></li>
-                                    </ul>
-                                }
-                                @if (isAdmin || isQC || isRollingMill || isSupplyChain)
-                                {
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("QCInspectionRMadd", "RMMechanical")">RM MECHANICAL TEST RESULT</a></li>
-                                    </ul>
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("Index", "RMMTC")">MTC FORM</a></li>
-                                    </ul>
-                                }
-                            </li>
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>RAW MATERIAL</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
-                                @if (isAdmin || isQC)
-                                {
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("SlagByProductList", "Quality")">SLAG & BY PRODUCTS</a></li>
-                                    </ul>
-
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("HBIDRIlist", "Quality")">DRI / HBI ANALYSIS</a></li>
-                                    </ul>
-
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("List", "LimeReactivity")">LIME REACTIVITY ANALYSIS</a></li>
-                                    </ul>
-
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("List", "FerroAlloy")">FERRO ALLOY ANALYSIS</a></li>
-                                    </ul>
-
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("List", "Fluorspar")">FLUROSPAR ANALYSIS</a></li>
-                                    </ul>
-
-                                    <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("Index", "CokeCoal")">COKE & COAL ANALYSIS</a></li>
-                                    </ul>
-                                }
-                            </li>
-                        }
-                        @* ROLLING MILL - Only Admin and Rolling Mill users *@
-                        @if (isAdmin || isRollingMill)
-                        {
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>ROLLING MILL</span>
+                                    <span>MTC FORMS</span>
                                     <i class="icon-arrow-right pull-right"></i>
                                 </a>
 
                                 <ul class="xp-vertical-submenu">
-
                                     <li>
-                                        <a href="@Url.Action("AddDetails", "RollingMill")">
-                                            ROLLING MILL DETAILS
+                                        <a href="@Url.Action("Index", "RMMTC")">
+                                            MTC FORM
                                         </a>
                                     </li>
+                                </ul>
+                            </li>
+                        }
+                        else
+                        {
 
-                                    <li>
-                                        <a href="@Url.Action("add", "Target")">
-                                            ROLLING MILL TARGETS
-                                        </a>
-                                    </li>
+                            @* DASHBOARDS - Visible for all department roles *@
 
-                                    @if (hasRollingMillShift)
+                            <li>
+                                <a href="javascript:void(0);">
+                                    <span>DASHBOARD'S</span><i class="icon-arrow-right pull-right"></i>
+                                </a>
+                                @if (canViewDashboardReports)
+                                {
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("ReportingSection", "Reporting")">OPERATION DASHBOARD</a></li>
+                                    </ul>
+                                }
+                                <ul class="xp-vertical-submenu">
+                                    <li><a href="@Url.Action("list", "Executive")">EXECUTIVE DASHBOARD</a></li>
+                                </ul>
+                            </li>
+
+                            @* STEEL MAKING PLANT - Only Admin, Steel Making and QC *@
+                            if (isAdmin || isSteelMaking || isQC)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>STEEL MAKING PLANT</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("list", "Scrapyard")">SCRAPYARD</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("EAFlist", "Meltshop")">ELECTRIC ARC FURNACE</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("LFlist", "Meltshop")">LADDLE FURNACE</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("list", "CCM")">CCM</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("List", "CCMProduction")">BILLET YARD REPORT</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("Index", "SMPDayWiseProduction")">DAY WISE PRODUCTION</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("Index", "SMPProductionDelay")">DAY WISE DELAYS</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("CCMYieldlist", "CCM")">CCM YIELD BREAK DOWN</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("SMPlist", "Delay")">DELAY RECORD</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @* QUALITY CONTROL - QC section with relevant access *@
+                            if (isAdmin || isQC || isRollingMill || isSteelMaking || isSupplyChain)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>QUALITY CONTROL</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+
+                                    @if (isAdmin || isQC || isSteelMaking)
                                     {
-                                        <li>
-                                            <a href="@Url.Action("AddCharge", "RollingMill")">
-                                                BILLET CHARGING
-                                            </a>
-                                        </li>
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("HeatChemistry", "Quality")">HEAT CHEMISTRY</a></li>
+                                        </ul>
 
-                                        <li>
-                                            <a href="@Url.Action("AddDischarge", "RollingMill")">
-                                                FURNACE DISCHARGE
-                                            </a>
-                                        </li>
-
-                                        <li>
-                                            <a href="@Url.Action("RMHourlyDischarge", "RollingMill")">
-                                                HOURLY DATA BREAKDOWN
-                                            </a>
-                                        </li>
-
-                                        <li>
-                                            <a href="@Url.Action("AddBundleSection", "RollingMill")">
-                                                BUNDLE SECTION
-                                            </a>
-                                        </li>
-
-                                        <li>
-                                            <a href="@Url.Action("list", "Delay")">
-                                                DELAY RECORD
-                                            </a>
-                                        </li>
+                                        @*<ul class="xp-vertical-submenu">
+                                                <li><a href="@Url.Action("castmillCertificate", "Quality")">CAST / MILL CERTIFICATE</a></li>
+                                            </ul>*@
                                     }
-                                    else
+
+                                    @if (isAdmin || isQC || isRollingMill)
                                     {
-                                        <li style="color:#dc3545; padding:10px 20px; font-size:12px; font-weight:700;">
-                                            ⚠ Please select Rolling Mill shift first
-                                        </li>
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("AddInspectionRM", "Quality")">QC INSPECTION DATA - RM</a></li>
+                                        </ul>
                                     }
-                                </ul>
-                            </li>
-                        }
+                                    @if (isAdmin || isQC || isRollingMill || isSupplyChain)
+                                    {
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("BilletBoard", "Quality")">BILLET BOARDING</a></li>
+                                        </ul>
+                                    }
+                                    @if (isAdmin || isQC || isRollingMill || isSupplyChain)
+                                    {
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("QCInspectionRMadd", "RMMechanical")">RM MECHANICAL TEST RESULT</a></li>
+                                        </ul>
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("Index", "RMMTC")">MTC FORM</a></li>
+                                        </ul>
+                                    }
+                                </li>
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>RAW MATERIAL</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+                                    @if (isAdmin || isQC)
+                                    {
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("SlagByProductList", "Quality")">SLAG & BY PRODUCTS</a></li>
+                                        </ul>
 
-                        @* CMD MAINTENANCE - No separate CMD role available, so kept Admin/User *@
-                        @if (isAdmin || isUser)
-                        {
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>CMD MAINTENANCE</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "Maintenance")">DELAY ANALYSIS REPORT</a></li>
-                                </ul>
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("countermeasurelist", "Maintenance")">COUNTER MEASURE REPORT</a></li>
-                                </ul>
-                            </li>
-                        }
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("HBIDRIlist", "Quality")">DRI / HBI ANALYSIS</a></li>
+                                        </ul>
 
-                        @* SUPPLY CHAIN - Only Admin and Supply Chain *@
-                        @if (isAdmin || isSupplyChain)
-                        {
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>SUPPLY CHAIN</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("List", "LimeReactivity")">LIME REACTIVITY ANALYSIS</a></li>
+                                        </ul>
 
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "SupplyChain")">SUPPLY CHAIN REPORT</a></li>
-                                </ul>
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("List", "FerroAlloy")">FERRO ALLOY ANALYSIS</a></li>
+                                        </ul>
 
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("add", "Stock")">MATERIAL STOCK</a></li>
-                                </ul>
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("List", "Fluorspar")">FLUROSPAR ANALYSIS</a></li>
+                                        </ul>
 
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("Stocklist", "Stock")">SUPPLY CHAIN STOCK</a></li>
-                                </ul>
-                            </li>
-                        }
+                                        <ul class="xp-vertical-submenu">
+                                            <li><a href="@Url.Action("Index", "CokeCoal")">COKE & COAL ANALYSIS</a></li>
+                                        </ul>
+                                    }
+                                </li>
+                            }
+                            @* ROLLING MILL - Only Admin and Rolling Mill users *@
+                            if (isAdmin || isRollingMill)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>ROLLING MILL</span>
+                                        <i class="icon-arrow-right pull-right"></i>
+                                    </a>
 
-                        @* UTILITY - Only Admin and Utility *@
-                        @if (isAdmin || isUtility || isUser)
-                        {
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>UTILITY CONSUMPTION</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "Consumption")">CONSUMPTIONS</a></li>
-                                </ul>
-                            </li>
-                        }
+                                    <ul class="xp-vertical-submenu">
 
-                        @* SHER - Only Admin and Sher *@
-                        @if (isAdmin || isSher)
-                        {
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>EHSS</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("KPIAdd", "Security")">EHSS DETAIL</a></li>
-                                </ul>
-                            </li>
-                        }
+                                        <li>
+                                            <a href="@Url.Action("AddDetails", "RollingMill")">
+                                                ROLLING MILL DETAILS
+                                            </a>
+                                        </li>
 
-                        @* REPORTS - Visible for all department roles *@
-                        @if (canViewDashboardReports)
-                        {
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>REPORTS</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
+                                        <li>
+                                            <a href="@Url.Action("add", "Target")">
+                                                ROLLING MILL TARGETS
+                                            </a>
+                                        </li>
 
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "SMPReports")">SMP REPORTS</a></li>
-                                    <li><a href="@Url.Action("list", "RMReports")">ROLLING MILL REPORTS</a></li>
-                                </ul>
-                            </li>
-                        }
+                                        @if (hasRollingMillShift)
+                                        {
+                                            <li>
+                                                <a href="@Url.Action("AddCharge", "RollingMill")">
+                                                    BILLET CHARGING
+                                                </a>
+                                            </li>
 
-                        @* SETTINGS - Only Administrator *@
-                        @if (isAdmin)
-                        {
-                            <li>
-                                <a href="javascript:void(0);">
-                                    <span>SETTING</span><i class="icon-arrow-right pull-right"></i>
-                                </a>
+                                            <li>
+                                                <a href="@Url.Action("AddDischarge", "RollingMill")">
+                                                    FURNACE DISCHARGE
+                                                </a>
+                                            </li>
 
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "UserRole")">USER ROLE</a></li>
-                                </ul>
+                                            <li>
+                                                <a href="@Url.Action("RMHourlyDischarge", "RollingMill")">
+                                                    HOURLY DATA BREAKDOWN
+                                                </a>
+                                            </li>
 
-                                <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "User")">USER DETAILS</a></li>
-                                </ul>
-                            </li>
+                                            <li>
+                                                <a href="@Url.Action("AddBundleSection", "RollingMill")">
+                                                    BUNDLE SECTION
+                                                </a>
+                                            </li>
+
+                                            <li>
+                                                <a href="@Url.Action("list", "Delay")">
+                                                    DELAY RECORD
+                                                </a>
+                                            </li>
+                                        }
+                                        else
+                                        {
+                                            <li style="color:#dc3545; padding:10px 20px; font-size:12px; font-weight:700;">
+                                                ⚠ Please select Rolling Mill shift first
+                                            </li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+
+                            @* CMD MAINTENANCE - No separate CMD role available, so kept Admin/User *@
+                            if (isAdmin || isUser)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>CMD MAINTENANCE</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("list", "Maintenance")">DELAY ANALYSIS REPORT</a></li>
+                                    </ul>
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("countermeasurelist", "Maintenance")">COUNTER MEASURE REPORT</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @* SUPPLY CHAIN - Only Admin and Supply Chain *@
+                            if (isAdmin || isSupplyChain)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>SUPPLY CHAIN</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("list", "SupplyChain")">SUPPLY CHAIN REPORT</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("add", "Stock")">MATERIAL STOCK</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("Stocklist", "Stock")">SUPPLY CHAIN STOCK</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @* UTILITY - Only Admin and Utility *@
+                            if (isAdmin || isUtility || isUser)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>UTILITY CONSUMPTION</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("list", "Consumption")">CONSUMPTIONS</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @* SHER - Only Admin and Sher *@
+                            if (isAdmin || isSher)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>EHSS</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("KPIAdd", "Security")">EHSS DETAIL</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @* REPORTS - Visible for all department roles *@
+                            if (canViewDashboardReports)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>REPORTS</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("list", "SMPReports")">SMP REPORTS</a></li>
+                                        <li><a href="@Url.Action("list", "RMReports")">ROLLING MILL REPORTS</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @* SETTINGS - Only Administrator *@
+                            if (isAdmin)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>SETTING</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("list", "UserRole")">USER ROLE</a></li>
+                                    </ul>
+
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("list", "User")">USER DETAILS</a></li>
+                                    </ul>
+                                </li>
+                            }
+
                         }
 
                     </ul>

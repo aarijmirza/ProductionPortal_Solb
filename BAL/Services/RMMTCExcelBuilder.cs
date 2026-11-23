@@ -101,9 +101,9 @@ namespace BAL.Services
 
                 SetText(sheetXml, "N5", header.DNNo ?? "");
                 SetText(sheetXml, "N6", header.MTCNo ?? "");
-                SetText(sheetXml, "N7", header.CustomerNo ?? "");
-                SetText(sheetXml, "N8", header.SalesOrderNo ?? "");
-                SetText(sheetXml, "N9", header.CustomerOrderNo ?? "");
+                SetText(sheetXml, "N7", DefaultDnReference(header.CustomerNo));
+                SetText(sheetXml, "N8", DefaultDnReference(header.SalesOrderNo));
+                SetText(sheetXml, "N9", DefaultDnReference(header.CustomerOrderNo));
 
                 SetText(
                     sheetXml,
@@ -256,9 +256,7 @@ namespace BAL.Services
             SetText(
                 sheetXml,
                 "J" + row,
-                item.BendTestObserved
-                    ? "Satisfactory"
-                    : ""
+                GetBendRebendResult(item.ProductType)
             );
 
             SetNumber(sheetXml, "K" + row, item.C);
@@ -271,6 +269,27 @@ namespace BAL.Services
             SetNumber(sheetXml, "R" + row, item.B);
             SetNumber(sheetXml, "S" + row, item.N);
             SetNumber(sheetXml, "T" + row, item.Ceq);
+        }
+
+
+        private static string DefaultDnReference(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? "please refer to D.N"
+                : value.Trim();
+        }
+
+        private static string GetBendRebendResult(string productType)
+        {
+            string value = (productType ?? string.Empty).Trim().ToUpperInvariant();
+
+            if (value.Contains("WIRE"))
+                return "-";
+
+            if (value.Contains("REBAR") || value == "BAR" || value.Contains("RE BAR"))
+                return "No Crack";
+
+            return string.Empty;
         }
 
 

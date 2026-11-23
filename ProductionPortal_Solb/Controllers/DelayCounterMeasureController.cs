@@ -1,553 +1,542 @@
-﻿using BAL.Repositories;
-using DAL.Models;
+﻿using DAL.Models;
 using System;
 using System.Collections.Generic;
-using System.IO;
+using System.Data;
+using System.Data.SqlClient;
+using System.Globalization;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using WebAPICode.Helpers;
 using static DAL.Models.ViewModel;
 
-namespace ProductionPortal_Solb.Controllers
+namespace BAL.Repositories
 {
-    public class DelayCounterMeasureController : Controller
+    public class DelayCounterMeasureRepository
     {
-        private readonly DelayCounterMeasureRepository repo;
-
-        public DelayCounterMeasureController()
+        public int SaveMultiple(int plantDelayID, List<DelayCounterMeasureBLL> counterMeasures, string createdBy)
         {
-            repo =
-                new DelayCounterMeasureRepository();
+            if (plantDelayID <= 0)
+                throw new ArgumentException("Invalid Plant Delay ID.");
+
+            counterMeasures = (counterMeasures ?? new List<DelayCounterMeasureBLL>())
+                .Where(x => x != null &&
+                    (!string.IsNullOrWhiteSpace(x.CounterMeasure) ||
+                     !string.IsNullOrWhiteSpace(x.CounterMeasureA) ||
+                     !string.IsNullOrWhiteSpace(x.IncreaseMTBF) ||
+                     !string.IsNullOrWhiteSpace(x.DecreaseMTTR)))
+                .ToList();
+
+            if (counterMeasures.Count == 0)
+                throw new ArgumentException("At least one countermeasure is required.");
+
+            int savedRecords = 0;
+
+            foreach (var item in counterMeasures)
+            {
+                item.PlantDelayID = plantDelayID;
+
+                if (string.IsNullOrWhiteSpace(item.CounterMeasureStatus))
+                    item.CounterMeasureStatus = "Open";
+
+                if (Save(item, createdBy) > 0)
+                    savedRecords++;
+            }
+
+            return savedRecords;
+        }
+
+        public int Save(DelayCounterMeasureBLL model, string createdBy)
+        {
+            if (model == null)
+                throw new ArgumentNullException("model");
+
+            if (model.PlantDelayID <= 0)
+                throw new ArgumentException("Invalid Plant Delay ID.");
+
+            SqlParameter[] parameters =
+            {
+                Param("@ID", SqlDbType.Int, model.ID),
+                Param("@PlantDelayID", SqlDbType.Int, model.PlantDelayID),
+                Param("@AnalysisID", SqlDbType.Int,
+                    model.AnalysisID.HasValue ? (object)model.AnalysisID.Value : DBNull.Value),
+                Param("@CounterMeasureCode", SqlDbType.NVarChar, DbValue(model.CounterMeasureCode), 50),
+                Param("@CounterMeasure", SqlDbType.NVarChar, DbValue(model.CounterMeasure), -1),
+                Param("@CounterMeasureA", SqlDbType.NVarChar, DbValue(model.CounterMeasureA), -1),
+                Param("@IncreaseMTBF", SqlDbType.NVarChar, DbValue(model.IncreaseMTBF), -1),
+                Param("@DecreaseMTTR", SqlDbType.NVarChar, DbValue(model.DecreaseMTTR), -1),
+                Param("@IncreaseMTBF1", SqlDbType.NVarChar, DbValue(model.IncreaseMTBF1), -1),
+                Param("@DecreaseMTTR1", SqlDbType.NVarChar, DbValue(model.DecreaseMTTR1), -1),
+                Param("@RootCause", SqlDbType.NVarChar, DbValue(model.RootCause), -1),
+                Param("@SAPBreakdownOrder", SqlDbType.NVarChar, DbValue(model.SAPBreakdownOrder), 100),
+                Param("@FailureReportStatus", SqlDbType.NVarChar, DbValue(model.FailureReportStatus), 50),
+                Param("@SAPOrderNo", SqlDbType.NVarChar, DbValue(model.SAPOrderNo), 100),
+                Param("@SubOrderNumber", SqlDbType.NVarChar, DbValue(model.SubOrderNumber), 50),
+                Param("@Responsible", SqlDbType.NVarChar, DbValue(model.Responsible), 150),
+                Param("@TargetDate", SqlDbType.Date,
+                    model.TargetDate.HasValue ? (object)model.TargetDate.Value.Date : DBNull.Value),
+                Param("@CounterMeasureStatus", SqlDbType.NVarChar,
+                    DbValue(string.IsNullOrWhiteSpace(model.CounterMeasureStatus) ? "Open" : model.CounterMeasureStatus), 50),
+                Param("@EvidenceForCompletion", SqlDbType.NVarChar, DbValue(model.EvidenceForCompletion), -1),
+                Param("@EvidenceFile", SqlDbType.NVarChar, DbValue(model.EvidenceFile), 500),
+                Param("@EvidenceFileName", SqlDbType.NVarChar, DbValue(model.EvidenceFileName), 255),
+                Param("@ReasonForNotClosing", SqlDbType.NVarChar, DbValue(model.ReasonForNotClosing), -1),
+                Param("@CreatedBy", SqlDbType.NVarChar, DbValue(createdBy), 100)
+            };
+
+            DataTable dt = DBHelper.ExecuteDataTable(
+                "sp_SaveDelayCounterMeasure",
+                CommandType.StoredProcedure,
+                parameters
+            );
+
+            if (dt == null || dt.Rows.Count == 0 || !dt.Columns.Contains("ID") || dt.Rows[0]["ID"] == DBNull.Value)
+                return 0;
+
+            return Convert.ToInt32(dt.Rows[0]["ID"]);
+        }
+
+        public DelayCounterMeasureVM GetPageData(
+            int plantDelayID,
+            string source)
+        {
+            if (plantDelayID <= 0)
+                return null;
+
+
+            var delayDetail =
+                GetFailureAnalysisRecord(
+                    plantDelayID,
+                    source
+                );
+
+
+            if (delayDetail == null)
+                return null;
+
+
+            return new DelayCounterMeasureVM
+            {
+                PlantDelayID =
+                    plantDelayID,
+
+                DelayDetail =
+                    delayDetail,
+
+                ExistingCounterMeasures =
+                    GetByPlantDelayID(
+                        plantDelayID
+                    ),
+
+                CounterMeasures =
+                    new List<DelayCounterMeasureBLL>
+                    {
+                        new DelayCounterMeasureBLL
+                        {
+                            PlantDelayID =
+                                plantDelayID,
+
+                            CounterMeasureStatus =
+                                "Open"
+                        }
+                    }
+            };
         }
 
 
-        // =========================================================
-        // ADD / DETAIL PAGE
-        // =========================================================
-
-        [HttpGet]
-        public ActionResult add(
+        public DelayCounterMeasureVM GetPageData(
             int plantDelayID)
         {
-            try
-            {
-                if (plantDelayID <= 0)
-                {
-                    TempData["Error"] =
-                        "Invalid Plant Delay ID.";
-
-                    return RedirectToAction(
-                        "list",
-                        "Maintenance"
-                    );
-                }
-
-                DelayCounterMeasureVM model =
-                    repo.GetPageData(
-                        plantDelayID
-                    );
-
-                if (model == null)
-                {
-                    TempData["Error"] =
-                        "Delay record could not be loaded.";
-
-                    return RedirectToAction(
-                        "list",
-                        "Maintenance"
-                    );
-                }
-
-                FailureAnalysisBLL analysis =
-                    repo.GetFailureAnalysisByDelayID(
-                        plantDelayID
-                    );
-
-                ViewBag.Analysis =
-                    analysis;
-
-                if (
-                    analysis == null ||
-                    analysis.ID <= 0
-                )
-                {
-                    ViewBag.AnalysisMessage =
-                        "Failure Analysis must be saved before adding countermeasures.";
-                }
-
-                return View(model);
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] =
-                    "Unable to load countermeasure page. Error: " +
-                    ex.Message;
-
-                return RedirectToAction(
-                    "list",
-                    "Maintenance"
-                );
-            }
+            return GetPageData(
+                plantDelayID,
+                "RollingMill"
+            );
         }
 
 
-        // =========================================================
-        // SAVE MULTIPLE COUNTERMEASURES
-        // Each row is linked to the active FailureAnalysis.ID.
-        // Each row may have its own Evidence attachment.
-        // =========================================================
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public ActionResult SaveMultiple(
-            DelayCounterMeasureVM model)
-        {
-            int plantDelayID =
-                model != null
-                    ? model.PlantDelayID
-                    : 0;
-
-            try
-            {
-                if (
-                    model == null ||
-                    plantDelayID <= 0
-                )
-                {
-                    throw new Exception(
-                        "Invalid countermeasure request."
-                    );
-                }
-
-
-                FailureAnalysisBLL analysis =
-                    repo.GetFailureAnalysisByDelayID(
-                        plantDelayID
-                    );
-
-                if (
-                    analysis == null ||
-                    analysis.ID <= 0
-                )
-                {
-                    throw new Exception(
-                        "Failure Analysis is required before saving countermeasures."
-                    );
-                }
-
-
-                List<DelayCounterMeasureBLL> rows =
-                    model.CounterMeasures
-                    ?? new List<DelayCounterMeasureBLL>();
-
-                if (rows.Count == 0)
-                {
-                    throw new Exception(
-                        "At least one countermeasure is required."
-                    );
-                }
-
-
-                string currentUser =
-                    GetCurrentUser();
-
-                int savedCount =
-                    0;
-
-
-                for (
-                    int index = 0;
-                    index < rows.Count;
-                    index++
-                )
-                {
-                    DelayCounterMeasureBLL item =
-                        rows[index];
-
-                    if (
-                        item == null ||
-                        string.IsNullOrWhiteSpace(
-                            item.CounterMeasure
-                        )
-                    )
-                    {
-                        continue;
-                    }
-
-
-                    // Server-side link. Never trust a posted AnalysisID.
-                    item.PlantDelayID =
-                        plantDelayID;
-
-                    item.AnalysisID =
-                        analysis.ID;
-
-                    if (string.IsNullOrWhiteSpace(
-                        item.CounterMeasureStatus
-                    ))
-                    {
-                        item.CounterMeasureStatus =
-                            "Open";
-                    }
-
-
-                    HttpPostedFileBase evidenceFile =
-                        Request.Files[
-                            "EvidenceFiles[" +
-                            index +
-                            "]"
-                        ];
-
-
-                    string savedRelativePath =
-                        null;
-
-                    string originalFileName =
-                        null;
-
-
-                    if (
-                        evidenceFile != null &&
-                        evidenceFile.ContentLength > 0
-                    )
-                    {
-                        originalFileName =
-                            Path.GetFileName(
-                                evidenceFile.FileName
-                            );
-
-                        savedRelativePath =
-                            SaveEvidenceFile(
-                                evidenceFile,
-                                plantDelayID,
-                                analysis.ID,
-                                index
-                            );
-
-                        item.EvidenceFile =
-                            savedRelativePath;
-
-                        item.EvidenceFileName =
-                            originalFileName;
-                    }
-
-
-                    int counterMeasureID =
-                        repo.Save(
-                            item,
-                            currentUser
-                        );
-
-
-                    if (counterMeasureID <= 0)
-                    {
-                        DeleteUploadedFile(
-                            savedRelativePath
-                        );
-
-                        throw new Exception(
-                            "Countermeasure " +
-                            (index + 1) +
-                            " could not be saved."
-                        );
-                    }
-
-
-                    item.ID =
-                        counterMeasureID;
-
-                    savedCount++;
-                }
-
-
-                if (savedCount <= 0)
-                {
-                    throw new Exception(
-                        "No valid countermeasure was available to save."
-                    );
-                }
-
-
-                TempData["Success"] =
-                    savedCount +
-                    " countermeasure(s) saved successfully against Analysis ID " +
-                    analysis.ID +
-                    ".";
-
-
-                return RedirectToAction(
-                    "add",
-                    new
-                    {
-                        plantDelayID =
-                            plantDelayID
-                    }
-                );
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] =
-                    "Unable to save countermeasures. Error: " +
-                    ex.Message;
-
-                return RedirectToAction(
-                    "add",
-                    new
-                    {
-                        plantDelayID =
-                            plantDelayID
-                    }
-                );
-            }
-        }
-
-
-        // =========================================================
-        // DELETE
-        // =========================================================
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public JsonResult Delete(
-            int id)
-        {
-            try
-            {
-                if (id <= 0)
-                {
-                    return Json(
-                        new
-                        {
-                            success = false,
-                            message =
-                                "Invalid countermeasure ID."
-                        }
-                    );
-                }
-
-                DelayCounterMeasureBLL item =
-                    repo.GetByID(id);
-
-                if (item == null)
-                {
-                    return Json(
-                        new
-                        {
-                            success = false,
-                            message =
-                                "Countermeasure not found."
-                        }
-                    );
-                }
-
-                bool deleted =
-                    repo.Delete(
-                        id,
-                        GetCurrentUser()
-                    );
-
-                return Json(
-                    new
-                    {
-                        success =
-                            deleted,
-
-                        message =
-                            deleted
-                                ? "Countermeasure deleted successfully."
-                                : "Countermeasure could not be deleted."
-                    }
-                );
-            }
-            catch (Exception ex)
-            {
-                return Json(
-                    new
-                    {
-                        success = false,
-                        message = ex.Message
-                    }
-                );
-            }
-        }
-
-
-        // =========================================================
-        // EVIDENCE FILE
-        // =========================================================
-
-        private string SaveEvidenceFile(
-            HttpPostedFileBase uploadedFile,
+        public PlantDelayBLL GetFailureAnalysisRecord(
             int plantDelayID,
-            int analysisID,
-            int rowIndex)
+            string source)
         {
-            const int maximumFileSize =
-                10 * 1024 * 1024;
+            SqlParameter[] parameters =
+            {
+                Param(
+                    "@ID",
+                    SqlDbType.Int,
+                    plantDelayID
+                ),
+
+                Param(
+                    "@Source",
+                    SqlDbType.NVarChar,
+                    string.IsNullOrWhiteSpace(source)
+                        ? (object)"RollingMill"
+                        : source.Trim(),
+                    50
+                )
+            };
+
+
+            DataTable dt =
+                DBHelper.ExecuteDataTable(
+                    "sp_GetMaintenanceRecordBySourceID",
+                    CommandType.StoredProcedure,
+                    parameters
+                );
 
 
             if (
-                uploadedFile == null ||
-                uploadedFile.ContentLength <= 0
+                dt == null ||
+                dt.Rows.Count == 0
             )
             {
                 return null;
             }
 
 
-            if (
-                uploadedFile.ContentLength >
-                maximumFileSize
-            )
+            DataRow row =
+                dt.Rows[0];
+
+
+            return new PlantDelayBLL
             {
-                throw new Exception(
-                    "Evidence attachment size cannot exceed 10 MB."
+                ID =
+                    GetInt(
+                        row,
+                        "ID"
+                    ),
+
+                Date =
+                    GetNullableDate(
+                        row,
+                        "Date"
+                    ),
+
+                Plant =
+                    GetString(
+                        row,
+                        "Plant"
+                    ),
+
+                Area =
+                    GetString(
+                        row,
+                        "Area"
+                    ),
+
+                Shift =
+                    GetString(
+                        row,
+                        "Shift"
+                    ),
+
+                StartTime =
+                    GetNullableTimeSpan(
+                        row,
+                        "StartTime"
+                    ),
+
+                EndTime =
+                    GetNullableTimeSpan(
+                        row,
+                        "EndTime"
+                    ),
+
+                TotalDuration =
+                    GetNullableInt(
+                        row,
+                        "TotalDuration"
+                    ),
+
+                DelayType =
+                    GetString(
+                        row,
+                        "DelayType"
+                    ),
+
+                AgencyName =
+                    GetString(
+                        row,
+                        "AgencyName"
+                    ),
+
+                Delaycode =
+                    GetString(
+                        row,
+                        "DelayCode"
+                    ),
+
+                Equipments =
+                    GetString(
+                        row,
+                        "Equipments"
+                    ),
+
+                DelayDescription =
+                    GetString(
+                        row,
+                        "DelayDescription"
+                    ),
+
+                ReasonForOccurence =
+                    GetString(
+                        row,
+                        "ReasonForOccurence"
+                    ),
+
+                ActionTaken =
+                    GetString(
+                        row,
+                        "ActionTaken"
+                    )
+            };
+        }
+
+
+        public PlantDelayBLL GetFailureAnalysisRecord(
+            int plantDelayID)
+        {
+            return GetFailureAnalysisRecord(
+                plantDelayID,
+                "RollingMill"
+            );
+        }
+
+
+
+        public FailureAnalysisBLL GetFailureAnalysisByDelayID(
+            int plantDelayID)
+        {
+            return GetFailureAnalysisByDelayID(
+                plantDelayID,
+                "RollingMill"
+            );
+        }
+
+
+        public FailureAnalysisBLL GetFailureAnalysisByDelayID(
+            int plantDelayID,
+            string source)
+        {
+            bool isSteelMaking =
+                string.Equals(
+                    source,
+                    "SteelMaking",
+                    StringComparison.OrdinalIgnoreCase
                 );
-            }
 
 
-            string extension =
-                Path.GetExtension(
-                    uploadedFile.FileName
-                );
-
-            extension =
-                string.IsNullOrWhiteSpace(
-                    extension
-                )
-                    ? ""
-                    : extension.ToLowerInvariant();
+            if (isSteelMaking)
+            {
+                PlantDelayBLL row =
+                    GetFailureAnalysisRecord(
+                        plantDelayID,
+                        "SteelMaking"
+                    );
 
 
-            HashSet<string> allowedExtensions =
-                new HashSet<string>(
-                    StringComparer.OrdinalIgnoreCase
-                )
+                if (row == null)
+                    return null;
+
+
+                /*
+                 * For opening the page, SMP analysis is the SMP row itself.
+                 * Failure-analysis fields are stored on SMPDelayDaywise.
+                 */
+                return new FailureAnalysisBLL
                 {
-                    ".pdf",
-                    ".doc",
-                    ".docx",
-                    ".xls",
-                    ".xlsx",
-                    ".jpg",
-                    ".jpeg",
-                    ".png"
+                    ID =
+                        row.ID,
+
+                    DelayID =
+                        row.ID,
+
+                    LastPMDate =
+                        row.LastPMDate,
+
+                    FailureReportStatus =
+                        row.FailureReportStatus,
+
+                    IncreaseMTBF =
+                        row.IncreaseMTBF,
+
+                    DecreaseMTTR =
+                        row.DecreaseMTTR,
+
+                    SAPBreakdownOrder =
+                        row.SAPBreakdownOrder,
+
+                    FailureCategory1Component =
+                        row.FailureCategory1Component,
+
+                    FailureCategory2RootCause =
+                        row.FailureCategory2RootCause
                 };
-
-
-            if (!allowedExtensions.Contains(
-                extension
-            ))
-            {
-                throw new Exception(
-                    "Evidence attachment must be PDF, Word, Excel, JPG, JPEG or PNG."
-                );
             }
 
 
-            string uploadDirectory =
-                Server.MapPath(
-                    "~/Uploads/CounterMeasureEvidence"
-                );
+            return GetFailureAnalysisByDelayID(
+                plantDelayID
+            );
+        }
 
 
-            if (!Directory.Exists(
-                uploadDirectory
-            ))
+        public List<DelayCounterMeasureBLL> GetByPlantDelayID(int plantDelayID)
+        {
+            SqlParameter[] parameters =
             {
-                Directory.CreateDirectory(
-                    uploadDirectory
-                );
-            }
+                Param("@PlantDelayID", SqlDbType.Int, plantDelayID)
+            };
 
-
-            string storedFileName =
-                "CM-EVID-" +
-                plantDelayID +
-                "-FA" +
-                analysisID +
-                "-R" +
-                (rowIndex + 1) +
-                "-" +
-                DateTime.Now.ToString(
-                    "yyyyMMddHHmmssfff"
-                ) +
-                "-" +
-                Guid.NewGuid()
-                    .ToString("N")
-                    .Substring(0, 8) +
-                extension;
-
-
-            string physicalPath =
-                Path.Combine(
-                    uploadDirectory,
-                    storedFileName
-                );
-
-
-            uploadedFile.SaveAs(
-                physicalPath
+            DataTable dt = DBHelper.ExecuteDataTable(
+                "sp_GetCounterMeasuresByPlantDelayID",
+                CommandType.StoredProcedure,
+                parameters
             );
 
+            var list = new List<DelayCounterMeasureBLL>();
 
-            return
-                "~/Uploads/CounterMeasureEvidence/" +
-                storedFileName;
+            if (dt == null || dt.Rows.Count == 0)
+                return list;
+
+            foreach (DataRow row in dt.Rows)
+                list.Add(MapCounterMeasure(row));
+
+            return list;
         }
 
-
-        private void DeleteUploadedFile(
-            string relativePath)
+        public DelayCounterMeasureBLL GetByID(int id)
         {
-            if (string.IsNullOrWhiteSpace(
-                relativePath
-            ))
+            SqlParameter[] parameters =
             {
-                return;
-            }
+                Param("@ID", SqlDbType.Int, id)
+            };
 
-            string physicalPath =
-                Server.MapPath(
-                    relativePath
-                );
+            DataTable dt = DBHelper.ExecuteDataTable(
+                "sp_GetDelayCounterMeasureByID",
+                CommandType.StoredProcedure,
+                parameters
+            );
 
-            if (System.IO.File.Exists(
-                physicalPath
-            ))
-            {
-                System.IO.File.Delete(
-                    physicalPath
-                );
-            }
+            if (dt == null || dt.Rows.Count == 0)
+                return null;
+
+            return MapCounterMeasure(dt.Rows[0]);
         }
 
-
-        private string GetCurrentUser()
+        public bool Delete(int id, string updatedBy)
         {
-            string currentUser =
-                Convert.ToString(
-                    Session["UserName"]
-                );
-
-            if (
-                string.IsNullOrWhiteSpace(
-                    currentUser
-                ) &&
-                User != null &&
-                User.Identity != null
-            )
+            SqlParameter[] parameters =
             {
-                currentUser =
-                    User.Identity.Name;
-            }
+                Param("@ID", SqlDbType.Int, id),
+                Param("@UpdatedBy", SqlDbType.NVarChar, DbValue(updatedBy), 100)
+            };
 
-            return
-                string.IsNullOrWhiteSpace(
-                    currentUser
-                )
-                    ? "System"
-                    : currentUser;
+            DataTable dt = DBHelper.ExecuteDataTable(
+                "sp_DeleteDelayCounterMeasure",
+                CommandType.StoredProcedure,
+                parameters
+            );
+
+            return dt != null &&
+                   dt.Rows.Count > 0 &&
+                   dt.Columns.Contains("AffectedRows") &&
+                   Convert.ToInt32(dt.Rows[0]["AffectedRows"]) > 0;
+        }
+
+        private DelayCounterMeasureBLL MapCounterMeasure(DataRow row)
+        {
+            return new DelayCounterMeasureBLL
+            {
+                ID = GetInt(row, "ID"),
+                PlantDelayID = GetInt(row, "PlantDelayID"),
+                AnalysisID = GetNullableInt(row, "AnalysisID"),
+                CounterMeasureCode = GetString(row, "CounterMeasureCode"),
+                CounterMeasure = GetString(row, "CounterMeasure"),
+                CounterMeasureA = GetString(row, "CounterMeasureA"),
+                IncreaseMTBF = GetString(row, "IncreaseMTBF"),
+                DecreaseMTTR = GetString(row, "DecreaseMTTR"),
+                IncreaseMTBF1 = GetString(row, "IncreaseMTBF1"),
+                DecreaseMTTR1 = GetString(row, "DecreaseMTTR1"),
+                RootCause = GetString(row, "RootCause"),
+                SAPBreakdownOrder = GetString(row, "SAPBreakdownOrder"),
+                FailureReportStatus = GetString(row, "FailureReportStatus"),
+                SAPOrderNo = GetString(row, "SAPOrderNo"),
+                SubOrderNumber = GetString(row, "SubOrderNumber"),
+                Responsible = GetString(row, "Responsible"),
+                TargetDate = GetNullableDate(row, "TargetDate"),
+                CounterMeasureStatus = GetString(row, "CounterMeasureStatus"),
+                EvidenceForCompletion = GetString(row, "EvidenceForCompletion"),
+                EvidenceFile = GetString(row, "EvidenceFile"),
+                EvidenceFileName = GetString(row, "EvidenceFileName"),
+                ReasonForNotClosing = GetString(row, "ReasonForNotClosing"),
+                StatusID = GetInt(row, "StatusID"),
+                CreatedBy = GetString(row, "CreatedBy"),
+                CreatedDate = GetNullableDate(row, "CreatedDate"),
+                UpdatedBy = GetString(row, "UpdatedBy"),
+                UpdatedDate = GetNullableDate(row, "UpdatedDate")
+            };
+        }
+
+        private SqlParameter Param(string name, SqlDbType type, object value, int size = 0)
+        {
+            var parameter = size == 0
+                ? new SqlParameter(name, type)
+                : new SqlParameter(name, type, size);
+
+            parameter.Value = value ?? DBNull.Value;
+            return parameter;
+        }
+
+        private object DbValue(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? (object)DBNull.Value
+                : value.Trim();
+        }
+
+        private int GetInt(DataRow row, string columnName)
+        {
+            return row.Table.Columns.Contains(columnName) && row[columnName] != DBNull.Value
+                ? Convert.ToInt32(row[columnName])
+                : 0;
+        }
+
+        private int? GetNullableInt(DataRow row, string columnName)
+        {
+            return row.Table.Columns.Contains(columnName) &&
+                   row[columnName] != DBNull.Value
+                ? (int?)Convert.ToInt32(row[columnName])
+                : null;
+        }
+
+        private string GetString(DataRow row, string columnName)
+        {
+            return row.Table.Columns.Contains(columnName) && row[columnName] != DBNull.Value
+                ? Convert.ToString(row[columnName]).Trim()
+                : string.Empty;
+        }
+
+        private DateTime? GetNullableDate(DataRow row, string columnName)
+        {
+            return row.Table.Columns.Contains(columnName) && row[columnName] != DBNull.Value
+                ? Convert.ToDateTime(row[columnName])
+                : (DateTime?)null;
+        }
+
+        private TimeSpan? GetNullableTimeSpan(DataRow row, string columnName)
+        {
+            if (!row.Table.Columns.Contains(columnName) || row[columnName] == DBNull.Value)
+                return null;
+
+            if (row[columnName] is TimeSpan)
+                return (TimeSpan)row[columnName];
+
+            TimeSpan parsedValue;
+
+            return TimeSpan.TryParse(
+                Convert.ToString(row[columnName], CultureInfo.InvariantCulture),
+                out parsedValue)
+                ? parsedValue
+                : (TimeSpan?)null;
         }
     }
 }
