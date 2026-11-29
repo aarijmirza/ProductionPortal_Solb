@@ -283,12 +283,12 @@
 
                 <!-- SMALL COLUMNS (same width) -->
                 <td style="width:45px;">Date</td>
-                <td style="width:65px;">Delay Start</td>
-                <td style="width:65px;">Delay Finish</td>
-                <td style="width:45px;">Total</td>
-                <td style="width:55px;">Cobble</td>
-                <td style="width:55px;">Hot Out</td>
-                <td style="width:65px;">Agency</td>
+                <td style="width: 65px; text-align: center">Delay Start</td>
+                <td style="width: 65px; text-align: center">Delay Finish</td>
+                <td style="width:45px; text-align: center"">Total</td>
+                <td style="width:55px; text-align:center">Cobble</td>
+                <td style="width: 55px; text-align: center">Hot Out</td>
+                <td style="width: 65px; text-align: center">Agency Code</td>
                 <td style="width:100px;">Equipment Code</td>
 
                 <!-- WIDE COLUMNS (same width for all 3) -->
@@ -306,12 +306,12 @@
 
                     <tr style="height:22px;">
                         <td class="center small">@(item.Date?.ToString("dd/MM/yyyy", gregorian))</td>
-                        <td>@item.StartTime</td>
-                        <td>@item.EndTime</td>
-                        <td>@item.TotalDuration</td>
-                        <td>@item.Cobble</td>
-                        <td>@item.HotOut</td>
-                        <td>@item.AgencyName</td>
+                        <td style="text-align: center">@item.StartTime</td>
+                        <td style="text-align: center">@item.EndTime</td>
+                        <td style="text-align: center">@item.TotalDuration</td>
+                        <td style="text-align: center">@item.Cobble</td>
+                        <td style="text-align: center">@item.HotOut</td>
+                        <td style="text-align: center">@item.AgencyCode</td>
                         <td>@item.Equipments</td>
                         @*<td>@item.Component</td>*@
 

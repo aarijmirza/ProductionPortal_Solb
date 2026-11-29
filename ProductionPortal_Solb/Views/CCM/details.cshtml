@@ -50,7 +50,7 @@
                                 <dd class="col-sm-8">@Model.Grade</dd>
 
                                 <dt class="col-sm-4">Strand:</dt>
-                                <dd class="col-sm-8">@Model.Strand</dd>
+                                <dd class="col-sm-8">@(string.Join(", ", new[] { Model.Strand1, Model.Strand2, Model.Strand3, Model.Strand4, Model.Strand5 }.Where(x => !string.IsNullOrWhiteSpace(x))))</dd>
                             </dl>
                         </div>
 

@@ -110,6 +110,8 @@ namespace DAL.Models
 
         public int MonthNumber { get; set; }
 
+        public int TotalCounterMeasures { get; set; }
+
         public decimal ClosurePercentage { get; set; }
     }
 

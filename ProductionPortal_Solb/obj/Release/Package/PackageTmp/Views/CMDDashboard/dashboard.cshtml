@@ -4,13 +4,19 @@
 @using System.Linq
 @using System.Collections.Generic
 
+@functions {
+    private static bool IsUnspecifiedEquipment(string name)
+    {
+        string value = (name ?? "").Trim();
+        return value.Length == 0 ||
+               value == "-" ||
+               value.IndexOf("unspecified", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+}
+
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
 
-    // Approved SMP summary plans. The Daily SMP plan is supplied by the
-    // controller from SMPDayWiseProduction.ProductionPlan for the report date.
-    const decimal SMPMonthlyProductionPlan = 30000m;
-    const decimal SMPYearlyProductionPlan = 700000m;
 
 }
 
@@ -1523,6 +1529,7 @@
     <div class="dashboard-header">
         <div class="row align-items-center">
             <div class="col-md-8">
+                <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" style="display:block; max-width:140px; width:100%; height:auto; background:#fff; border-radius:4px; padding:5px; margin-bottom:8px;" />
                 <h3>SOLB Steel - CMD Daily Performance Dashboard</h3>
                 <small>
                     <b>
@@ -1563,13 +1570,21 @@
         </div>
     </div>
 
+    @if (ViewBag.RMProductionWarning != null)
+    {
+        <div class="alert alert-warning no-print" style="font-size:12px;">@ViewBag.RMProductionWarning</div>
+    }
+
     <div class="top-grid">
         @{
             var cards = new[]
             {
                 new
                 {
-                    Title = "Daily Production in Tons",
+                    // One date selected -> Daily card. Date range selected -> totals for the whole range.
+                    Title = Model.FromDate.Date == Model.ToDate.Date
+                        ? "Daily Production in Tons"
+                        : "Production in Tons Selected Period",
                     Compare = "Daily Plan vs Actual",
 
                     Data = Model.DailyProduction
@@ -1617,7 +1632,7 @@
             }
             else if (isMTDCard)
             {
-                smpPlan = SMPMonthlyProductionPlan;
+                smpPlan = Convert.ToDecimal(ViewBag.SMPMTDProductionPlan);
 
                 rm1Plan = ViewBag.RM1MTDProductionPlan != null
                     ? Math.Max(0m, Convert.ToDecimal(ViewBag.RM1MTDProductionPlan))
@@ -1629,7 +1644,7 @@
             }
             else if (isYTDCard)
             {
-                smpPlan = SMPYearlyProductionPlan;
+                smpPlan = Convert.ToDecimal(ViewBag.SMPYTDProductionPlan);
 
                 rm1Plan = ViewBag.RM1YTDProductionPlan != null
                     ? Math.Max(0m, Convert.ToDecimal(ViewBag.RM1YTDProductionPlan))
@@ -1648,7 +1663,20 @@
             };
 
             <div class="top-box">
-                <div class="red-head">@card.Title</div>
+                <div class="red-head">
+                        @card.Title
+                        @if (isDailyCard)
+                        {
+                            if (Model.FromDate.Date == Model.ToDate.Date)
+                            {
+                                <span> · @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</span>
+                            }
+                            else
+                            {
+                                <span> · @Model.FromDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) to @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</span>
+                            }
+                        }
+                    </div>
                 <div class="mini-values">
                     <div class="summary-pill">
                         <span class="summary-pill-label">SMP Actual</span>
@@ -1804,7 +1832,7 @@
                                 </div>
                             </div>
                             <div class="donut-target-note">Target: @totalTarget.ToString("N2")%</div>
-                            <div class="donut-subtitle">Selected date</div>
+                            <div class="donut-subtitle">@(Model.FromDate.Date == Model.ToDate.Date ? "Selected date" : "Selected period " + Model.FromDate.ToString("dd MMM") + " - " + Model.ToDate.ToString("dd MMM"))</div>
                         </div>
 
                         <div class="donut-panel">
@@ -1905,8 +1933,23 @@
 
         @foreach (var plant in new[] { "SMP", "RM1", "RM2" })
         {
+            // "Unspecified Equipment" is not a real equipment and must not
+            // occupy a Top 5 slot. Operations must assign the equipment.
+            var unspecifiedHours = (Model.EquipmentFailures ?? new List<DAL.Models.TopFailureVM>())
+                .Where(x => x.Plant == plant && IsUnspecifiedEquipment(x.Name))
+                .Sum(x => x.DelayHours);
+
+            // Same equipment can come back in several rows: merge them.
             var items = (Model.EquipmentFailures ?? new List<DAL.Models.TopFailureVM>())
-                .Where(x => x.Plant == plant)
+                .Where(x => x.Plant == plant && !IsUnspecifiedEquipment(x.Name))
+                .GroupBy(x => x.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(g => new DAL.Models.TopFailureVM
+                {
+                    Plant = plant,
+                    Name = g.First().Name.Trim(),
+                    DelayHours = g.Sum(x => x.DelayHours),
+                    FailureType = g.First().FailureType
+                })
                 .OrderByDescending(x => x.DelayHours)
                 .Take(5)
                 .ToList();
@@ -1938,10 +1981,24 @@
                 }
 
                 <div class="legend-small">■ Total Delay Hours</div>
+
+                @if (unspecifiedHours > 0m)
+                {
+                    <div class="text-center" style="font-size:11px; color:#b91c1c; margin-top:4px;">
+                        @unspecifiedHours.ToString("N1") h excluded — equipment not assigned by Operations
+                    </div>
+                }
             </div>
         }
 
-        <div class="sub-heading">FAILURE RCA WISE (MTD)</div>
+        <div class="sub-heading">
+            FAILURE RCA WISE · @Model.FromDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) to @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)
+        </div>
+
+        @if (ViewBag.RCAWarning != null)
+        {
+            <div class="alert alert-warning no-print" style="grid-column:1/-1; font-size:12px;">@ViewBag.RCAWarning</div>
+        }
 
         @foreach (var plant in new[] { "SMP", "RM1", "RM2" })
         {
@@ -1995,7 +2052,7 @@
                 {
                     <div class="rca-horizontal-chart">
 
-                        @foreach (var item in items)
+                        @foreach (var item in items.Take(5))
                         {
                             /*
                              * DelayHours has already been converted from:
@@ -2119,8 +2176,19 @@
                         .Where(x => x.Plant == plant)
                         .ToList();
 
+                    // Accumulated position: show every month from January
+                    // up to the selected To Date month (previously only the
+                    // To Date month was shown, so other months never appeared).
+                    // Start from the first month that actually has counter measures,
+                    // so empty 0% months before data existed are not drawn.
+                    int firstClosureMonth = plantClosureRows
+                        .Where(x => x.MonthNumber >= 1 && x.MonthNumber <= 12 && x.TotalCounterMeasures > 0)
+                        .Select(x => x.MonthNumber)
+                        .DefaultIfEmpty(Model.ToDate.Month)
+                        .Min();
+
                     var items = plantClosureRows
-                        .Where(x => x.MonthNumber == Model.ToDate.Month)
+                        .Where(x => x.MonthNumber >= firstClosureMonth && x.MonthNumber <= Model.ToDate.Month)
                         .Where(x => !string.Equals(
                             string.IsNullOrWhiteSpace(x.Department) ? "" : x.Department.Trim(),
                             "Total",
@@ -2148,7 +2216,7 @@
                             )
                         );
 
-                    string totalDateWisePercentage = totalDateWiseItem != null
+                    string totalDateWisePercentage = totalDateWiseItem != null && totalDateWiseItem.TotalCounterMeasures > 0
                         ? totalDateWiseItem.ClosurePercentage.ToString("N1") + "%"
                         : "No data";
 
@@ -2239,6 +2307,7 @@
                         (departments.Count - 1) * barGap;
 
                     <div class="chart-panel closure-chart-panel">
+                        <p class="mb-2">Selected date range closure: @totalDateWisePercentage</p>
                         <div class="panel-title">@plantTitle</div>
 
                         <!--<div class="closure-period-summary">-->

@@ -520,8 +520,10 @@ namespace ProductionPortal_Solb.Controllers
                         };
 
 
-                    ViewBag.Actions =
-                        new List<FailureAnalysisActionBLL>();
+                    ViewBag.Actions = System.Xml.Linq.XElement.Parse(string.IsNullOrWhiteSpace(model.MaintenanceActions) ? "<actions/>" : model.MaintenanceActions)
+                        .Elements("action").Select(x => new FailureAnalysisActionBLL {
+                            ActionType = (string)x.Attribute("type"), ActionRemarks = x.Value
+                        }).ToList();
                 }
                 else
                 {
@@ -537,6 +539,7 @@ namespace ProductionPortal_Solb.Controllers
                 }
 
 
+                ViewBag.AnalysisFile = repo.GetFailureAnalysisFileByDelayID(id, normalizedSource);
                 return View(
                     model
                 );
@@ -674,7 +677,7 @@ namespace ProductionPortal_Solb.Controllers
             HttpPostedFileBase FailureAnalysisFile,
             string FailureAnalysisFileRemarks,
             string[] increaseMTBFActions,
-            string[] decreaseMTTRActions)
+            string[] decreaseMTTRActions, string source)
         {
             int delayID =
                 model != null
@@ -685,7 +688,7 @@ namespace ProductionPortal_Solb.Controllers
             {
                 if (
                     model == null ||
-                    model.DelayID <= 0
+                    delayID <= 0
                 )
                 {
                     TempData["Error"] =
@@ -701,6 +704,31 @@ namespace ProductionPortal_Solb.Controllers
 
                 model.StatusID =
                     1;
+
+                if (string.Equals(source, "SteelMaking", StringComparison.OrdinalIgnoreCase))
+                {
+                    string path = SaveFailureAnalysisFile(FailureAnalysisFile, delayID);
+                    try
+                    {
+                        repo.SaveSmpMaintenanceAnalysis(model, currentUser, path,
+                            path == null ? null : Path.GetFileName(FailureAnalysisFile.FileName),
+                            FailureAnalysisFileRemarks, increaseMTBFActions, decreaseMTTRActions);
+                    }
+                    catch
+                    {
+                        if (path != null) DeleteUploadedFile(path);
+                        throw;
+                    }
+                    TempData["Success"] = "Steel Making maintenance analysis saved.";
+                    return RedirectToAction("detail", new { id = delayID, source = "SteelMaking" });
+                }
+                if (!string.Equals(source, "RollingMill", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Select a valid maintenance record source.");
+
+                var current = repo.GetMaintenanceAnalysisByDelayID(delayID);
+                if (model.ID > 0 && (current == null || current.ID != model.ID))
+                    throw new InvalidOperationException("This analysis has changed. Reload the delay before saving.");
+                model.ID = current == null ? 0 : current.ID;
 
                 /*
                  * Keep the existing FailureAnalysis table and its existing
@@ -821,7 +849,7 @@ namespace ProductionPortal_Solb.Controllers
                     "detail",
                     new
                     {
-                        id = delayID
+                        id = delayID, source
                     }
                 );
             }
@@ -837,7 +865,7 @@ namespace ProductionPortal_Solb.Controllers
                         "detail",
                         new
                         {
-                            id = delayID
+                            id = delayID, source
                         }
                     );
                 }
@@ -1645,6 +1673,28 @@ namespace ProductionPortal_Solb.Controllers
         }
 
 
+        // Maps tracker Plant / SourceType values to SMP, RM1 or RM2.
+        private static string NormalizeTrackerPlant(string plant, string sourceType = null)
+        {
+            string value = (plant ?? "").Trim().ToUpperInvariant().Replace(" ", "");
+
+            if (value == "RM1" || value == "ROLLINGMILL1")
+                return "RM1";
+
+            if (value == "RM2" || value == "ROLLINGMILL2")
+                return "RM2";
+
+            if (value == "SMP" || value == "STEELMAKING" || value == "STEELMAKINGPLANT" ||
+                value == "MELTSHOP" || value == "EAF" || value == "LF" || value == "CCM")
+                return "SMP";
+
+            if (string.Equals((sourceType ?? "").Trim(), "SteelMaking", StringComparison.OrdinalIgnoreCase))
+                return "SMP";
+
+            return value;
+        }
+
+
         [HttpGet]
         public ActionResult countermeasurelist(
         DateTime? fromDate,
@@ -1654,18 +1704,67 @@ namespace ProductionPortal_Solb.Controllers
         {
             try
             {
+                if (fromDate > toDate)
+                {
+                    DateTime? originalFrom = fromDate;
+                    fromDate = toDate;
+                    toDate = originalFrom;
+                }
+
                 /*
                  * No date supplied = show all countermeasures.
                  * If user supplies only one side of the range,
                  * the SP handles the open-ended filter.
                  */
-                List<CounterMeasureFollowupVM> model =
+                /*
+                 * Load the full tracker once and apply every filter here on
+                 * the Delay Date (SMPDelayDaywise.ProductionDate for SMP,
+                 * PlantDelay.Date for Rolling Mill). The summary cards and
+                 * the table are built from the SAME filtered rows, so the
+                 * counts can no longer disagree with the grid.
+                 */
+                List<CounterMeasureFollowupVM> allRows =
                     repo.GetFollowupTracker(
-                        fromDate,
-                        toDate,
-                        plant,
-                        status
-                    );
+                        null,
+                        null,
+                        null,
+                        null
+                    ) ?? new List<CounterMeasureFollowupVM>();
+
+                string plantFilter = NormalizeTrackerPlant(plant);
+                string statusFilter = (status ?? "").Trim();
+
+                List<CounterMeasureFollowupVM> model =
+                    allRows
+                        .Where(x =>
+                            !fromDate.HasValue ||
+                            (x.DelayDate.HasValue && x.DelayDate.Value.Date >= fromDate.Value.Date))
+                        .Where(x =>
+                            !toDate.HasValue ||
+                            (x.DelayDate.HasValue && x.DelayDate.Value.Date <= toDate.Value.Date))
+                        .Where(x =>
+                            plantFilter.Length == 0 ||
+                            NormalizeTrackerPlant(x.Plant, x.SourceType) == plantFilter)
+                        .Where(x =>
+                            statusFilter.Length == 0 ||
+                            string.Equals(
+                                string.IsNullOrWhiteSpace(x.Status) ? "Open" : x.Status.Trim(),
+                                statusFilter,
+                                StringComparison.OrdinalIgnoreCase) ||
+                            // SMP rows are filtered on the delay's Failure Report Status
+                            // (same rule as sp_GetCounterMeasureFollowupTracker).
+                            (plantFilter == "SMP" &&
+                             string.Equals((x.FailureReportStatus ?? "").Trim(), statusFilter,
+                                 StringComparison.OrdinalIgnoreCase)))
+                        .ToList();
+
+                // SMP summary = Failure Report Status by delay, counted directly
+                // from SMPDelayDaywise by sp_GetSMPAgencyReportSummary.
+                if (plantFilter == "SMP")
+                {
+                    ViewBag.SmpAgencySummary =
+                        repo.GetSmpAgencyReportSummary(fromDate, toDate, status);
+                }
 
                 ViewBag.FromDate =
                     fromDate.HasValue

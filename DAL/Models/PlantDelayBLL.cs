@@ -39,6 +39,8 @@ namespace DAL.Models
         public string ActionTaken { get; set; }
         public string ActionTaken1 { get; set; }
 
+        public string MaintenanceActions { get; set; }
+
         public DateTime? LastPMDate { get; set; }
 
         public string FailureReportStatus { get; set; }

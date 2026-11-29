@@ -7,27 +7,11 @@
 @{
     ViewBag.Title = "list";
 
-    // Keep one physical countermeasure row per CounterMeasureID first.
-    var rows =
-        (Model ?? new List<DAL.Models.CounterMeasureFollowupVM>())
-            .Where(x => x != null)
-            .GroupBy(x => x.CounterMeasureID)
-            .Select(g => g.First())
-            .ToList();
-
-    // Show only the latest countermeasure against each Delay ID + Plant.
-    // Plant is part of the key because SMP and Rolling Mill can have the same numeric DelayID.
-    var latestRows =
-        rows
-            .GroupBy(x => new
-            {
-                x.DelayID,
-                Plant = (x.Plant ?? string.Empty).Trim().ToUpperInvariant()
-            })
-            .Select(g => g
-                .OrderByDescending(x => x.CounterMeasureID)
-                .First())
-            .ToList();
+    var latestRows = (Model ?? new List<DAL.Models.CounterMeasureFollowupVM>())
+        .OrderByDescending(x => x.DelayDate)
+        .ThenByDescending(x => x.DelayID)
+        .ThenByDescending(x => x.CounterMeasureID)
+        .ToList();
 
     var gregorian =
         new CultureInfo("en-US");
@@ -52,51 +36,18 @@
             ViewBag.Status ?? ""
         );
 
-    var agencySummary =
-        latestRows
-            .Where(x =>
-                x != null &&
-                !string.IsNullOrWhiteSpace(x.Agency)
-            )
-            .GroupBy(x => x.Agency.Trim())
-            .Select(g => new
-            {
+    bool smpOnly = string.Equals(selectedPlant, "SMP", StringComparison.OrdinalIgnoreCase) || string.Equals(selectedPlant, "Steel Making", StringComparison.OrdinalIgnoreCase);
+    var agencySummary = smpOnly
+        ? (ViewBag.SmpAgencySummary as List<DAL.Models.AgencyReportSummary> ?? new List<DAL.Models.AgencyReportSummary>())
+        : latestRows.GroupBy(x => string.IsNullOrWhiteSpace(x.Agency) ? "Unassigned" : x.Agency.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new DAL.Models.AgencyReportSummary {
                 Agency = g.Key,
-
-                OpenCount = g.Count(x =>
-                    string.Equals(
-                        string.IsNullOrWhiteSpace(x.Status)
-                            ? "Open"
-                            : x.Status.Trim(),
-                        "Open",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                ),
-
-                InProgressCount = g.Count(x =>
-                    string.Equals(
-                        string.IsNullOrWhiteSpace(x.Status)
-                            ? ""
-                            : x.Status.Trim(),
-                        "In Progress",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                ),
-
-                ClosedCount = g.Count(x =>
-                    string.Equals(
-                        string.IsNullOrWhiteSpace(x.Status)
-                            ? ""
-                            : x.Status.Trim(),
-                        "Closed",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                ),
-
-                TotalCount = g.Count()
-            })
-            .OrderBy(x => x.Agency)
-            .ToList();
+                OpenCount = g.Count(x => x.CounterMeasureID > 0 && (string.IsNullOrWhiteSpace(x.Status) || string.Equals(x.Status.Trim(), "Open", StringComparison.OrdinalIgnoreCase))),
+                InProgressCount = g.Count(x => x.CounterMeasureID > 0 && string.Equals(x.Status, "In Progress", StringComparison.OrdinalIgnoreCase)),
+                ClosedCount = g.Count(x => x.CounterMeasureID > 0 && string.Equals(x.Status, "Closed", StringComparison.OrdinalIgnoreCase)),
+                TotalCount = g.Count(x => x.CounterMeasureID > 0)
+            }).OrderBy(x => x.Agency).ToList();
+    bool hasOtherStatus = agencySummary.Any(x => x.OtherCount > 0);
 
     int totalOpen =
         agencySummary.Sum(x => x.OpenCount);
@@ -173,6 +124,11 @@
         font-size: 10px;
         font-weight: 800;
         text-align: center;
+    }
+
+    .cm-status-analysis {
+        background: #f1f5f9;
+        color: #334155;
     }
 
     .cm-status-open {
@@ -419,18 +375,18 @@
                                     All Plants
                                 </option>
 
-                                <option value="Steel Making"
-                                        @(selectedPlant == "SMP" ? "selected" : "")>
+                                <option value="SMP"
+                                        @((selectedPlant == "SMP" || selectedPlant == "Steel Making") ? "selected" : "")>
                                     SMP
                                 </option>
 
-                                <option value="Rolling Mill 1"
-                                        @(selectedPlant == "RM1" ? "selected" : "")>
+                                <option value="RM1"
+                                        @((selectedPlant == "RM1" || selectedPlant == "Rolling Mill 1") ? "selected" : "")>
                                     RM1
                                 </option>
 
-                                <option value="Rolling Mill 2"
-                                        @(selectedPlant == "RM2" ? "selected" : "")>
+                                <option value="RM2"
+                                        @((selectedPlant == "RM2" || selectedPlant == "Rolling Mill 2") ? "selected" : "")>
                                     RM2
                                 </option>
 
@@ -502,7 +458,7 @@
     <div class="card agency-summary-card">
 
         <div class="card-header">
-            Agency-wise Counter Measure Status Summary
+            @(smpOnly ? "Agency-wise SMP Failure Report Status (by delay)" : "Agency-wise Counter Measure Status Summary")
         </div>
 
         <div class="card-body">
@@ -558,6 +514,8 @@
                             <th>Open</th>
                             <th>In Progress</th>
                             <th>Closed</th>
+                            @if (smpOnly) { <th>Status not recorded</th> }
+                            @if (hasOtherStatus) { <th>Other status</th> }
                             <th>Total</th>
                         </tr>
                     </thead>
@@ -585,6 +543,8 @@
                                         @agency.ClosedCount
                                     </td>
 
+                                    @if (smpOnly) { <td>@agency.UnrecordedCount</td> }
+                                    @if (hasOtherStatus) { <td>@agency.OtherCount</td> }
                                     <td>
                                         <strong>
                                             @agency.TotalCount
@@ -610,9 +570,11 @@
                                     @totalClosed
                                 </td>
 
+                                @if (smpOnly) { <td>@agencySummary.Sum(x => x.UnrecordedCount)</td> }
+                                @if (hasOtherStatus) { <td>@agencySummary.Sum(x => x.OtherCount)</td> }
                                 <td>
                                     <strong>
-                                        @latestRows.Count
+                                        @agencySummary.Sum(x => x.TotalCount)
                                     </strong>
                                 </td>
                             </tr>
@@ -620,7 +582,7 @@
                         else
                         {
                             <tr>
-                                <td colspan="5"
+                                <td colspan="@(5 + (smpOnly ? 1 : 0) + (hasOtherStatus ? 1 : 0))"
                                     class="text-center text-muted">
                                     No agency-wise countermeasure data found.
                                 </td>
@@ -654,14 +616,17 @@
                     <thead>
                         <tr>
                             <th>Sr.No</th>
-                            <th>Delay ID</th>
+                            <th>Source Delay ID</th>
                             <th>Delay Date</th>
                             <th>Plant</th>
                             <th>Agency</th>
                             <th>Equipment Name</th>
                             <th>Delay Description</th>
-                            <th>CounterMeasureID</th>
-                            <th>Countermeasure</th>
+                            <th>Delay Code</th>
+                            <th>Failure Report</th>
+                            <th>Counter Measure ID</th>
+                            <th>Countermeasure / Analysis Actions</th>
+                            <th>Failure Report Status</th>
                             <th>Sub Order No-Counter Measure</th>
                             <th>Responsible</th>
                             <th>Target Date</th>
@@ -681,10 +646,11 @@
                             {
                                 string status =
                                     string.IsNullOrWhiteSpace(item.Status)
-                                        ? "Open"
+                                        ? (item.CounterMeasureID > 0 ? "Open" : "Analysis only")
                                         : item.Status.Trim();
 
                                 string statusClass =
+                                    item.CounterMeasureID <= 0 ? "cm-status-analysis" :
                                     status == "Closed"
                                         ? "cm-status-closed"
                                         : status == "Overdue"
@@ -733,10 +699,36 @@
                                         @(string.IsNullOrWhiteSpace(item.DelayDescription)
                                             ? "-"
                                             : item.DelayDescription)
+                                        @if (item.SourceType != null)
+                                        {
+                                            if (!string.IsNullOrWhiteSpace(item.AnalysisCode)) { <div><strong>Analysis code</strong> @item.AnalysisCode</div> }
+                                            if (!string.IsNullOrWhiteSpace(item.SAPBreakdownOrder)) { <div><strong>SAP breakdown order</strong> @item.SAPBreakdownOrder</div> }
+                                            if (!string.IsNullOrWhiteSpace(item.ReasonForOccurrence)) { <div><strong>Reason for occurrence</strong> @item.ReasonForOccurrence</div> }
+                                            if (!string.IsNullOrWhiteSpace(item.ActionTaken)) { <div><strong>Action taken</strong> @item.ActionTaken</div> }
+                                        }
                                     </td>
 
                                     <td class="text-center nowrap">
-                                        @item.CounterMeasureID
+                                        @(string.IsNullOrWhiteSpace(item.DelayCode) ? "-" : item.DelayCode)
+                                    </td>
+
+                                    <td class="text-center">
+                                        @if (!string.IsNullOrWhiteSpace(item.FailureReportPath) &&
+                                            item.FailureReportPath.StartsWith("~/Uploads/FailureAnalysis/", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <a href="@Url.Content(item.FailureReportPath)" target="_blank" rel="noopener">
+                                                @(string.IsNullOrWhiteSpace(item.FailureReportName) ? "View Failure Report" : item.FailureReportName)
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+
+                                    <td class="text-center nowrap">
+                                        @if (item.CounterMeasureID > 0) { @item.CounterMeasureID }
+                                        else { @Html.ActionLink("Add follow-up", "add", "DelayCounterMeasure", new { plantDelayID = item.DelayID, source = item.SourceType }, null) }
                                     </td>
 
                                     <td class="text-wrap-cell">
@@ -745,6 +737,7 @@
                                             : item.Countermeasure)
                                     </td>
 
+                                    <td>@(string.IsNullOrWhiteSpace(item.FailureReportStatus) ? "-" : item.FailureReportStatus)</td>
                                     <td class="text-center nowrap">
                                         @(string.IsNullOrWhiteSpace(item.SubOrderNumber)
                                             ? "-"
@@ -767,6 +760,7 @@
                                     </td>
 
                                     <td class="text-center">
+                                        @if (!string.IsNullOrWhiteSpace(item.EvidenceForCompletion)) { <div>@item.EvidenceForCompletion</div> }
                                         @if (!string.IsNullOrWhiteSpace(item.EvidenceAttachmentLink))
                                         {
                                             <a href="@Url.Content(item.EvidenceAttachmentLink)"
@@ -780,7 +774,7 @@
                                                     : item.EvidenceFileName)
                                             </a>
                                         }
-                                        else
+                                        else if (string.IsNullOrWhiteSpace(item.EvidenceForCompletion))
                                         {
                                             <span class="text-muted">-</span>
                                         }
@@ -801,15 +795,6 @@
 
                                 srNo++;
                             }
-                        }
-                        else
-                        {
-                            <tr>
-                                <td colspan="15"
-                                    class="text-center text-muted">
-                                    No countermeasure follow-up records found.
-                                </td>
-                            </tr>
                         }
 
                     </tbody>
@@ -835,6 +820,7 @@
             )
         ) {
             $("#counterMeasureTable").DataTable({
+                language: { emptyTable: "No countermeasure follow-up records found." },
                 pageLength: 10,
                 lengthMenu: [10, 25, 50, 100],
                 order: [[2, "desc"]],

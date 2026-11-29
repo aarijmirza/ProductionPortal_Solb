@@ -7,6 +7,7 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 
     var delayDetail = Model != null ? Model.DelayDetail : null;
+    var failureReport = ViewBag.FailureReport as BAL.Repositories.FailureAnalysisFileInfo;
     var analysis = ViewBag.Analysis as DAL.Models.FailureAnalysisBLL;
 
     int analysisID =
@@ -390,6 +391,27 @@
 
     <div class="card-body">
 
+        @{
+            // Accept any stored FR path format (~/..., /..., or relative Uploads/...).
+            string failureReportUrl = null;
+            if (failureReport != null && !string.IsNullOrWhiteSpace(failureReport.StoredFilePath))
+            {
+                string frPath = failureReport.StoredFilePath.Trim().Replace("\\", "/");
+                if (frPath.StartsWith("http", StringComparison.OrdinalIgnoreCase)) { failureReportUrl = frPath; }
+                else if (frPath.StartsWith("~/") || frPath.StartsWith("/")) { failureReportUrl = Url.Content(frPath.StartsWith("/") ? "~" + frPath : frPath); }
+                else { failureReportUrl = Url.Content("~/" + frPath.TrimStart('/')); }
+            }
+        }
+        @if (failureReportUrl != null)
+        {
+            <p>
+                <i class="fa fa-paperclip"></i> Failure Report:
+                <a href="@failureReportUrl" target="_blank" rel="noopener">
+                    @(string.IsNullOrWhiteSpace(failureReport.OriginalFileName) ? "View attachment" : failureReport.OriginalFileName)
+                </a>
+            </p>
+        }
+
         @using (Html.BeginForm(
             "SaveMultiple",
             "DelayCounterMeasure",
@@ -481,10 +503,19 @@
                                             <span class="text-danger">*</span>
                                         </label>
 
+                                        <input type="hidden" name="CounterMeasures[0].ID" class="cm-id" value="0" />
                                         <textarea name="CounterMeasures[0].CounterMeasure"
                                                   class="form-control"
                                                   rows="3"
                                                   required>@increaseMTBF</textarea>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label>SAP Order No.</label>
+                                        <input type="text" name="CounterMeasures[0].SAPOrderNo"
+                                               class="form-control" maxlength="100" value="@sapBreakdownOrder" />
                                     </div>
                                 </div>
 
@@ -616,6 +647,7 @@
                                             <span class="text-danger">*</span>
                                         </label>
 
+                                        <input type="hidden" name="CounterMeasures[1].ID" class="cm-id" value="0" />
                                         <textarea name="CounterMeasures[1].CounterMeasure"
                                                   class="form-control"
                                                   rows="3"
@@ -623,7 +655,7 @@
                                     </div>
                                 </div>
 
-                                @*<div class="col-md-3">
+                                <div class="col-md-3">
                                         <div class="form-group">
                                             <label>SAP Order No.</label>
 
@@ -632,7 +664,7 @@
                                                    class="form-control"
                                                    value="@sapBreakdownOrder" />
                                         </div>
-                                    </div>*@
+                                    </div>
 
                                 <div class="col-md-3">
                                     <div class="form-group">
@@ -856,7 +888,17 @@
                                     <td class="text-center">
                                         <button type="button"
                                                 class="btn btn-sm btn-info btn-edit"
-                                                data-id="@item.ID">
+                                                title="Edit this countermeasure"
+                                                data-id="@item.ID"
+                                                data-countermeasure="@item.CounterMeasure"
+                                                data-saporderno="@item.SAPOrderNo"
+                                                data-subordernumber="@item.SubOrderNumber"
+                                                data-responsible="@item.Responsible"
+                                                data-targetdate="@(item.TargetDate.HasValue ? item.TargetDate.Value.ToString("yyyy-MM-dd") : "")"
+                                                data-status="@item.CounterMeasureStatus"
+                                                data-evidence="@item.EvidenceForCompletion"
+                                                data-evidencefilename="@item.EvidenceFileName"
+                                                data-reason="@item.ReasonForNotClosing">
                                             <i class="fa fa-edit"></i>
                                         </button>
 
@@ -935,6 +977,7 @@
                                     <span class="text-danger">*</span>
                                 </label>
 
+                                <input type="hidden" name="CounterMeasures[${counterIndex}].ID" class="cm-id" value="0" />
                                 <textarea name="CounterMeasures[${counterIndex}].CounterMeasure"
                                           class="form-control"
                                           rows="3"
@@ -1057,6 +1100,55 @@
 
             reIndexCounterMeasures();
             updateRemoveButtons();
+        });
+
+        /*
+         * Edit an already-saved countermeasure.
+         * Loads the saved values into Countermeasure 1, sets its hidden ID,
+         * and removes the other blank/pre-filled entries so that Save
+         * UPDATES the existing record instead of inserting a duplicate.
+         */
+        $(document).on("click", ".btn-edit", function (event) {
+
+            event.preventDefault();
+
+            var b = $(this);
+            var id = parseInt(b.attr("data-id"), 10);
+
+            if (!id || id <= 0) {
+                alert("Invalid countermeasure ID.");
+                return;
+            }
+
+            $(".countermeasure-entry").not(":first").remove();
+            reIndexCounterMeasures();
+            updateRemoveButtons();
+
+            var entry = $(".countermeasure-entry").first();
+
+            entry.find(".cm-id").val(id);
+            entry.find("[name$='.CounterMeasure']").val(b.attr("data-countermeasure") || "");
+            entry.find("[name$='.SAPOrderNo']").val(b.attr("data-saporderno") || "");
+            entry.find("[name$='.SubOrderNumber']").val(b.attr("data-subordernumber") || "");
+            entry.find("[name$='.Responsible']").val(b.attr("data-responsible") || "");
+            entry.find("[name$='.TargetDate']").val(b.attr("data-targetdate") || "");
+            entry.find("[name$='.CounterMeasureStatus']").val(b.attr("data-status") || "Open").trigger("change");
+            entry.find("[name$='.EvidenceForCompletion']").val(b.attr("data-evidence") || "");
+            entry.find("[name$='.ReasonForNotClosing']").val(b.attr("data-reason") || "");
+
+            var fileName = b.attr("data-evidencefilename") || "";
+            entry.find(".cm-existing-file").remove();
+            if (fileName) {
+                entry.find(".evidence-file-box").append(
+                    $('<div class="cm-existing-file text-success" style="font-size:12px;margin-top:4px;"></div>')
+                        .text("Current file kept: " + fileName + " (upload a new file only to replace it)")
+                );
+            }
+
+            entry.find(".entry-number").text("Editing Countermeasure ID " + id);
+            $("#btnAddCounterMeasure").prop("disabled", true);
+
+            $("html, body").animate({ scrollTop: entry.offset().top - 120 }, 250);
         });
 
         /*
