@@ -22,34 +22,9 @@
 
     var analysis = ViewBag.Analysis as DAL.Models.FailureAnalysisBLL;
 
-    string failureAnalysisFile = "";
-    string failureAnalysisFileName = "";
-
-    if (analysis != null)
-    {
-        var fileProperty =
-            analysis.GetType().GetProperty("FailureAnalysisFile")
-            ?? analysis.GetType().GetProperty("FailureAnalysisFilePath");
-
-        var fileNameProperty =
-            analysis.GetType().GetProperty("FailureAnalysisFileName");
-
-        if (fileProperty != null)
-        {
-            failureAnalysisFile =
-                Convert.ToString(
-                    fileProperty.GetValue(analysis, null)
-                ) ?? "";
-        }
-
-        if (fileNameProperty != null)
-        {
-            failureAnalysisFileName =
-                Convert.ToString(
-                    fileNameProperty.GetValue(analysis, null)
-                ) ?? "";
-        }
-    }
+    var attachment = ViewBag.AnalysisFile as BAL.Repositories.FailureAnalysisFileInfo;
+    string failureAnalysisFile = attachment == null ? "" : attachment.StoredFilePath;
+    string failureAnalysisFileName = attachment == null ? "" : attachment.OriginalFileName;
 
     bool hasAnalysis = analysis != null && analysis.ID > 0;
 

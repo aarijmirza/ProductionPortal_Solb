@@ -12,8 +12,6 @@ namespace ProductionPortal_Solb.Controllers
 {
     public class CMDDashboardController : Controller
     {
-        private const decimal SMPYearlyProductionTarget = 700000M;
-
         DelayRespository repo;
         MaintenanceRepository mrepo;
         RollingMillTargetsRepository targetRepo;
@@ -64,71 +62,20 @@ namespace ProductionPortal_Solb.Controllers
                 model.ToDate = selectedToDate;
 
                 /*
-                 * Preserve the SMP plan returned by
-                 * sp_GetCMDPerformanceDashboard before DailyProduction is
-                 * replaced with the actual one-day production result.
-                 *
-                 * ComparisonPercentage contains:
-                 * SUM(SMPDayWiseProduction.ProductionPlan)
-                 *
-                 * When the selected filter covers more than one day, fetch
-                 * the selected To Date separately so the Daily card never
-                 * receives an accumulated period plan.
+                 * Result set 1 of sp_GetCMDPerformanceDashboard is already the
+                 * selected From..To period (one day when From = To), with the
+                 * SMP plan in ComparisonPercentage. The old code executed the
+                 * whole SP two more times just to rebuild a one-day value,
+                 * which made the page very slow. Those calls are removed; the
+                 * first card is filled below from SMPDayWiseProduction and the
+                 * RM finished-product rule.
                  */
-                decimal smpDailyProductionPlan = 0M;
+                model.DailyProduction =
+                    model.DailyProduction ??
+                    new ProductionSummaryVM();
 
-                try
-                {
-                    CMDPerformanceDashboardVM dailyPlanDashboard =
-                        selectedFromDate == selectedToDate
-                            ? model
-                            : mrepo.GetDashboard(
-                                selectedToDate,
-                                selectedToDate
-                              );
-
-                    if (
-                        dailyPlanDashboard != null &&
-                        dailyPlanDashboard.DailyProduction != null
-                    )
-                    {
-                        smpDailyProductionPlan =
-                            Math.Max(
-                                0M,
-                                dailyPlanDashboard
-                                    .DailyProduction
-                                    .ComparisonPercentage
-                            );
-                    }
-                }
-                catch
-                {
-                    smpDailyProductionPlan = 0M;
-                }
-
-                /*
-                 * The first production card must always represent one day.
-                 * Other dashboard sections continue using the selected range.
-                 * The selected To Date is treated as the dashboard report date.
-                 */
-                try
-                {
-                    model.DailyProduction =
-                        mrepo.GetDailyProduction(
-                            selectedToDate
-                        ) ??
-                        new ProductionSummaryVM();
-                }
-                catch
-                {
-                    // Never fall back to the accumulated selected-period value.
-                    model.DailyProduction =
-                        new ProductionSummaryVM();
-                }
-
-                // Keep the database ProductionPlan with the one-day actuals.
-                model.DailyProduction.ComparisonPercentage =
-                    smpDailyProductionPlan;
+                decimal smpDailyProductionPlan =
+                    Math.Max(0M, model.DailyProduction.ComparisonPercentage);
 
                 model.MTDProduction =
                     model.MTDProduction ??
@@ -138,9 +85,61 @@ namespace ProductionPortal_Solb.Controllers
                     model.YTDProduction ??
                     new ProductionSummaryVM();
 
+                // =====================================================
+                // RM1 / RM2 ACTUAL = RM PRODUCTION DASHBOARD RULE
+                // Same Finished Product logic as the Rolling Mill
+                // Production Dashboard (sp_GetDichargedHeat), so both
+                // dashboards show the same RM numbers.
+                // If the query fails, the stored-procedure values stay.
+                // =====================================================
+                try
+                {
+                    DateTime rmYearStart = new DateTime(selectedToDate.Year, 1, 1);
+                    DateTime rmMonthStart = new DateTime(selectedToDate.Year, selectedToDate.Month, 1);
+
+                    DateTime rmFetchStart =
+                        selectedFromDate < rmYearStart ? selectedFromDate : rmYearStart;
+
+                    var rmDays =
+                        mrepo.GetRollingMillFinishedByDay(rmFetchStart, selectedToDate);
+
+                    Func<DateTime, string, decimal> rmSum = (start, plant) =>
+                        rmDays
+                            .Where(x => x.Key >= start && x.Key <= selectedToDate && x.Value.Key == plant)
+                            .Sum(x => x.Value.Value);
+
+                    // First card = selected From..To (one day when From = To).
+                    model.DailyProduction.RM1 = rmSum(selectedFromDate, "RM1");
+                    model.DailyProduction.RM2 = rmSum(selectedFromDate, "RM2");
+                    model.MTDProduction.RM1 = rmSum(rmMonthStart, "RM1");
+                    model.MTDProduction.RM2 = rmSum(rmMonthStart, "RM2");
+                    model.YTDProduction.RM1 = rmSum(rmYearStart, "RM1");
+                    model.YTDProduction.RM2 = rmSum(rmYearStart, "RM2");
+                }
+                catch (Exception rmEx)
+                {
+                    ViewBag.RMProductionWarning =
+                        "RM finished-product query failed, showing stored-procedure data: " +
+                        rmEx.Message;
+                }
+
                 model.Downtime =
                     model.Downtime ??
                     new List<DowntimeSummaryVM>();
+
+                // Downtime %: SMP from SMPDelayDaywise, RM1/RM2 from PlantDelay.
+                // If the query fails, the stored-procedure values stay.
+                try
+                {
+                    model.Downtime =
+                        mrepo.GetDowntimeFromTables(selectedFromDate, selectedToDate);
+                }
+                catch (Exception dtEx)
+                {
+                    ViewBag.RMProductionWarning =
+                        "Downtime table query failed, showing stored-procedure data: " +
+                        dtEx.Message;
+                }
 
                 model.EquipmentFailures =
                     model.EquipmentFailures ??
@@ -161,6 +160,25 @@ namespace ProductionPortal_Solb.Controllers
                 //
                 // This keeps the View simple and avoids Dictionary<,>
                 // usage in Razor on the older .NET Framework compiler.
+                // RCA now follows the selected From/To filter and reads
+                // directly from SMPDelayDaywise (SMP) and
+                // PlantDelay + FailureAnalysis (RM1/RM2).
+                // If that query fails, keep the stored-procedure result.
+                try
+                {
+                    model.RCAFailures =
+                        mrepo.GetRCAFailuresFromTables(
+                            selectedFromDate,
+                            selectedToDate
+                        );
+                }
+                catch (Exception rcaEx)
+                {
+                    ViewBag.RCAWarning =
+                        "RCA table query failed, showing stored-procedure data: " +
+                        rcaEx.Message;
+                }
+
                 model.RCAFailures =
                     NormalizeRCAFailures(
                         model.RCAFailures
@@ -191,35 +209,34 @@ namespace ProductionPortal_Solb.Controllers
                         1
                     );
 
-                // =====================================================
-                // SMP TARGET
-                // Daily target comes directly from the selected date's
-                // SMPDayWiseProduction.ProductionPlan value.
-                // Existing MTD/YTD target behaviour remains unchanged.
-                // =====================================================
-                ViewBag.SMPYearlyProductionTarget =
-                    SMPYearlyProductionTarget;
+                ViewBag.SMPDailyTarget = smpDailyProductionPlan;
+                ViewBag.SMPProductionPlan = smpDailyProductionPlan;
 
-                ViewBag.SMPDailyTarget =
-                    smpDailyProductionPlan;
+                // First card SMP actual + plan for the selected From..To,
+                // read directly from SMPDayWiseProduction.
+                try
+                {
+                    var smpPeriod =
+                        mrepo.GetSMPDayWiseProductionTotals(
+                            selectedFromDate,
+                            selectedToDate
+                        );
 
-                // Daily plan for selected To Date only.
-                ViewBag.SMPProductionPlan =
-                    smpDailyProductionPlan;
+                    model.DailyProduction.SMP = smpPeriod.Key;
+                    model.DailyProduction.ComparisonPercentage = smpPeriod.Value;
+                    ViewBag.SMPDailyTarget = smpPeriod.Value;
+                    ViewBag.SMPProductionPlan = smpPeriod.Value;
+                }
+                catch (Exception smpEx)
+                {
+                    ViewBag.RMProductionWarning =
+                        "SMP period query failed, showing stored-procedure data: " +
+                        smpEx.Message;
+                }
 
-                // Month To Date
-                ViewBag.SMPMTDProductionPlan =
-                    GetSMPProductionPlan(
-                        monthStartDate,
-                        selectedToDate
-                    );
-
-                // Year To Date
-                ViewBag.SMPYTDProductionPlan =
-                    GetSMPProductionPlan(
-                        yearStartDate,
-                        selectedToDate
-                    );
+                var smpDashboard = smprepo.GetSMPDashboard(selectedFromDate, selectedToDate);
+                ViewBag.SMPMTDProductionPlan = smpDashboard.MTDTarget;
+                ViewBag.SMPYTDProductionPlan = smpDashboard.YTDTarget;
 
                 // =====================================================
                 // RM1 / RM2 TARGETS
@@ -229,17 +246,17 @@ namespace ProductionPortal_Solb.Controllers
                 // YTD = Jan-01 through selected date.
                 // =====================================================
 
-                // Daily plan for selected To Date only.
+                // First card plan = selected From..To (one day when From = To).
                 ViewBag.RM1ProductionPlan =
                     GetRollingMillProductionPlan(
-                        selectedToDate,
+                        selectedFromDate,
                         selectedToDate,
                         "RM1"
                     );
 
                 ViewBag.RM2ProductionPlan =
                     GetRollingMillProductionPlan(
-                        selectedToDate,
+                        selectedFromDate,
                         selectedToDate,
                         "RM2"
                     );
@@ -320,72 +337,6 @@ namespace ProductionPortal_Solb.Controllers
         }
 
         // =============================================================
-        // SMP DAILY TARGET FROM FIXED 700,000 MT ANNUAL TARGET
-        // =============================================================
-        private decimal GetSMPDailyTarget(int year)
-        {
-            int daysInYear =
-                DateTime.IsLeapYear(year)
-                    ? 366
-                    : 365;
-
-            return SMPYearlyProductionTarget /
-                   Convert.ToDecimal(daysInYear);
-        }
-
-        // =============================================================
-        // SMP TARGET FOR ANY DATE RANGE
-        // Supports ranges crossing year boundaries correctly.
-        // =============================================================
-        private decimal GetSMPProductionPlan(
-            DateTime fromDate,
-            DateTime toDate)
-        {
-            fromDate = fromDate.Date;
-            toDate = toDate.Date;
-
-            if (fromDate > toDate)
-            {
-                DateTime temp = fromDate;
-                fromDate = toDate;
-                toDate = temp;
-            }
-
-            decimal totalPlan = 0M;
-            DateTime currentDate = fromDate;
-
-            while (currentDate <= toDate)
-            {
-                int currentYear = currentDate.Year;
-
-                DateTime yearEnd =
-                    new DateTime(
-                        currentYear,
-                        12,
-                        31
-                    );
-
-                DateTime segmentEnd =
-                    yearEnd < toDate
-                        ? yearEnd
-                        : toDate;
-
-                int numberOfDays =
-                    (segmentEnd - currentDate).Days + 1;
-
-                decimal dailyTarget =
-                    GetSMPDailyTarget(currentYear);
-
-                totalPlan +=
-                    dailyTarget * numberOfDays;
-
-                currentDate = segmentEnd.AddDays(1);
-            }
-
-            return Math.Round(totalPlan, 2);
-        }
-
-        // =============================================================
         // SUM RM DAILY PRODUCTION TARGET FOR ANY DATE RANGE
         // =============================================================
         private decimal GetRollingMillProductionPlan(
@@ -393,6 +344,10 @@ namespace ProductionPortal_Solb.Controllers
             DateTime toDate,
             string plant)
         {
+            // All daily targets are loaded ONCE per request (one DB call)
+            // instead of one call per day per plant.
+            EnsureRollingMillTargetsLoaded(fromDate, toDate);
+
             decimal totalPlan = 0M;
 
             for (
@@ -401,113 +356,80 @@ namespace ProductionPortal_Solb.Controllers
                 targetDate = targetDate.AddDays(1)
             )
             {
-                var dailyTarget =
-                    dailyTargetRepo.GetByDate(
-                        targetDate,
-                        plant
-                    );
+                decimal dailyTarget;
 
-                if (dailyTarget != null)
+                if (rmTargetCache.TryGetValue(
+                        targetDate.ToString("yyyy-MM-dd") + "|" + plant.Trim().ToUpperInvariant(),
+                        out dailyTarget))
                 {
-                    totalPlan += Convert.ToDecimal(
-                        dailyTarget.DailyProductionTarget
-                    );
+                    totalPlan += dailyTarget;
                 }
             }
 
             return totalPlan;
         }
 
-        // =============================================================
-        // NORMALIZE FAILURE RCA DATA
-        // =============================================================
-        // Returns exactly one row per:
-        //     Plant + Root Cause
-        //
-        // Duplicate rows are SUMMED and every approved Root Cause is
-        // included even when no delay exists for that plant.
-        // =============================================================
-        private List<TopFailureVM> NormalizeRCAFailures(
-            List<TopFailureVM> source)
+        private Dictionary<string, decimal> rmTargetCache;
+        private DateTime rmTargetCacheFrom;
+        private DateTime rmTargetCacheTo;
+
+        private void EnsureRollingMillTargetsLoaded(DateTime fromDate, DateTime toDate)
         {
-            string[] plants =
+            if (rmTargetCache != null &&
+                fromDate.Date >= rmTargetCacheFrom &&
+                toDate.Date <= rmTargetCacheTo)
             {
-                "SMP",
-                "RM1",
-                "RM2"
-            };
-
-            string[] rootCauses =
-            {
-                "Shortage of Spares",
-                "Can Be avoided",
-                "Machine Poor Condition",
-                "Undetectable failure",
-                "Poor Operation Condition",
-                "Human Mistake",
-                "Design issues"
-            };
-
-            List<TopFailureVM> normalized =
-                new List<TopFailureVM>();
-
-            source =
-                source ??
-                new List<TopFailureVM>();
-
-            foreach (string plant in plants)
-            {
-                foreach (string rootCause in rootCauses)
-                {
-                    decimal totalDelayHours =
-                        source
-                            .Where(x =>
-                                x != null &&
-                                string.Equals(
-                                    string.IsNullOrWhiteSpace(x.Plant)
-                                        ? ""
-                                        : x.Plant.Trim(),
-                                    plant,
-                                    StringComparison.OrdinalIgnoreCase
-                                ) &&
-                                string.Equals(
-                                    string.IsNullOrWhiteSpace(x.Name)
-                                        ? ""
-                                        : x.Name.Trim(),
-                                    rootCause,
-                                    StringComparison.OrdinalIgnoreCase
-                                )
-                            )
-                            .Sum(x => x.DelayHours);
-
-                    /*
-                     * Do not manufacture zero-value RCA rows.
-                     * If a plant has no RCA data for this cause,
-                     * nothing is added to the model.
-                     */
-                    if (totalDelayHours > 0m)
-                    {
-                        normalized.Add(
-                            new TopFailureVM
-                            {
-                                Plant = plant,
-                                Name = rootCause,
-                                DelayHours = totalDelayHours
-                            }
-                        );
-                    }
-                }
+                return;
             }
 
-            return normalized;
+            // Load from Jan-01 of the To Date year (covers Daily, MTD, YTD)
+            // or from the selected From Date if that is earlier.
+            DateTime loadFrom = new DateTime(toDate.Year, 1, 1);
+            if (fromDate.Date < loadFrom) loadFrom = fromDate.Date;
+            DateTime loadTo = toDate.Date;
+
+            rmTargetCache =
+                (dailyTargetRepo.GetAll(loadFrom, loadTo) ?? new List<RollingMillDailyTargetBLL>())
+                    .Where(x => x != null && x.TargetDate.HasValue && !string.IsNullOrWhiteSpace(x.Plant))
+                    .GroupBy(x => x.TargetDate.Value.Date.ToString("yyyy-MM-dd") + "|" + x.Plant.Trim().ToUpperInvariant())
+                    .ToDictionary(
+                        g => g.Key,
+                        g => Convert.ToDecimal(
+                            g.OrderByDescending(x => (x.StatusID ?? 1) == 1)
+                             .ThenByDescending(x => x.ID)
+                             .First()
+                             .DailyProductionTarget ?? 0M));
+
+            rmTargetCacheFrom = loadFrom;
+            rmTargetCacheTo = loadTo;
         }
 
+        private static List<TopFailureVM> NormalizeRCAFailures(List<TopFailureVM> source)
+        {
+            return (source ?? new List<TopFailureVM>())
+                .Where(row => row != null && !string.IsNullOrWhiteSpace(row.Plant) &&
+                    !string.IsNullOrWhiteSpace(row.Name))
+                .GroupBy(row => row.Plant.Trim().ToUpperInvariant())
+                .SelectMany(plant => plant.GroupBy(row => NormalizeRCALabel(row.Name.Trim()),
+                    StringComparer.OrdinalIgnoreCase)
+                    .Select(cause => new TopFailureVM
+                    {
+                        Plant = plant.Key,
+                        Name = cause.Key,
+                        DelayHours = cause.Sum(row => row.DelayHours)
+                    }))
+                .Where(row => row.DelayHours > 0m)
+                .ToList();
+        }
+
+        private static string NormalizeRCALabel(string label)
+        {
+            return string.Equals(label, "Undetectable / Unpredictable Failure",
+                StringComparison.OrdinalIgnoreCase) ? "Undetectable failure" : label;
+        }
 
         private void SetEmptyProductionPlans()
         {
-            ViewBag.SMPYearlyProductionTarget =
-                SMPYearlyProductionTarget;
-
             ViewBag.SMPDailyTarget = 0M;
             ViewBag.SMPProductionPlan = 0M;
             ViewBag.SMPMTDProductionPlan = 0M;

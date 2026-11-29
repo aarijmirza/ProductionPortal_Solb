@@ -1,5 +1,6 @@
 ﻿using DAL.Models;
 using Newtonsoft.Json;
+using System.Xml.Linq;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
@@ -210,6 +211,20 @@ namespace BAL.Repositories
 
         // Add this method INSIDE DelayCounterMeasureRepository
 
+        public List<AgencyReportSummary> GetSmpAgencyReportSummary(DateTime? from, DateTime? to, string status)
+        {
+            var rows = DBHelper.ExecuteDataTable("sp_GetSMPAgencyReportSummary", CommandType.StoredProcedure, new[] {
+                new SqlParameter("@FromDate", SqlDbType.Date) { Value = (object)from ?? DBNull.Value },
+                new SqlParameter("@ToDate", SqlDbType.Date) { Value = (object)to ?? DBNull.Value },
+                new SqlParameter("@Status", SqlDbType.NVarChar, 50) { Value = (object)status ?? DBNull.Value }
+            });
+            return rows.Rows.Cast<DataRow>().Select(row => new AgencyReportSummary {
+                Agency = (string)row["Agency"], OpenCount = (int)row["OpenCount"],
+                InProgressCount = (int)row["InProgressCount"], ClosedCount = (int)row["ClosedCount"],
+                UnrecordedCount = (int)row["UnrecordedCount"], TotalCount = (int)row["TotalCount"]
+            }).ToList();
+        }
+
         public List<CounterMeasureFollowupVM> GetFollowupTracker(
             DateTime? fromDate,
             DateTime? toDate,
@@ -301,6 +316,17 @@ namespace BAL.Repositories
                                 row["DelayID"] != DBNull.Value
                                     ? Convert.ToInt32(row["DelayID"])
                                     : 0,
+
+                            FailureReportStatus = GetString(row, "FailureReportStatus"),
+                            EvidenceForCompletion = GetString(row, "EvidenceForCompletion"),
+                            SourceType = dt.Columns.Contains("SourceType") ? Convert.ToString(row["SourceType"]) : "",
+                            AnalysisCode = dt.Columns.Contains("AnalysisCode") ? Convert.ToString(row["AnalysisCode"]) : "",
+                            SAPBreakdownOrder = dt.Columns.Contains("SAPBreakdownOrder") ? Convert.ToString(row["SAPBreakdownOrder"]) : "",
+                            ActionTaken = dt.Columns.Contains("ActionTaken") ? Convert.ToString(row["ActionTaken"]) : "",
+                            ReasonForOccurrence = dt.Columns.Contains("ReasonForOccurrence") ? Convert.ToString(row["ReasonForOccurrence"]) : "",
+                            DelayCode = dt.Columns.Contains("DelayCode") ? Convert.ToString(row["DelayCode"]) : "",
+                            FailureReportPath = dt.Columns.Contains("FailureReportPath") ? Convert.ToString(row["FailureReportPath"]) : "",
+                            FailureReportName = dt.Columns.Contains("FailureReportName") ? Convert.ToString(row["FailureReportName"]) : "",
 
                             DelayDate =
                                 row.Table.Columns.Contains("DelayDate") &&
@@ -1992,6 +2018,7 @@ new SqlParameter(
                         "CreatedDate"
                     ),
 
+                MaintenanceActions = GetString(row, "MaintenanceActions"),
                 LastPMDate =
                     GetNullableDate(
                         row,
@@ -2129,6 +2156,38 @@ new SqlParameter(
             }
         }
 
+        public void SaveSmpMaintenanceAnalysis(FailureAnalysisBLL model, string user, string filePath,
+            string fileName, string remarks, string[] mtbf, string[] mttr)
+        {
+            var actions = new XElement("actions");
+            foreach (var group in new[] { new { Type = "IncreaseMTBF", Values = mtbf }, new { Type = "DecreaseMTTR", Values = mttr } })
+            {
+                foreach (var value in group.Values ?? new string[0])
+                    if (!string.IsNullOrWhiteSpace(value))
+                        actions.Add(new XElement("action", new XAttribute("type", group.Type), value.Trim()));
+            }
+
+            var parameters = new[]
+            {
+                new SqlParameter("@DelayID", model.DelayID.Value),
+                new SqlParameter("@LastPMDate", (object)model.LastPMDate ?? DBNull.Value),
+                new SqlParameter("@FailureReportStatus", (object)model.FailureReportStatus ?? DBNull.Value),
+                new SqlParameter("@SAPBreakdownOrder", (object)model.SAPBreakdownOrder ?? DBNull.Value),
+                new SqlParameter("@IncreaseMTBF", (object)model.IncreaseMTBF ?? DBNull.Value),
+                new SqlParameter("@DecreaseMTTR", (object)model.DecreaseMTTR ?? DBNull.Value),
+                new SqlParameter("@IncreaseMTBF1", (object)model.IncreaseMTBF1 ?? DBNull.Value),
+                new SqlParameter("@DecreaseMTTR1", (object)model.DecreaseMTTR1 ?? DBNull.Value),
+                new SqlParameter("@FailureCategory1Component", (object)model.FailureCategory1Component ?? DBNull.Value),
+                new SqlParameter("@FailureCategory2RootCause", (object)model.FailureCategory2RootCause ?? DBNull.Value),
+                new SqlParameter("@Additional", SqlDbType.Xml) { Value = actions.ToString() },
+                new SqlParameter("@FilePath", (object)filePath ?? DBNull.Value),
+                new SqlParameter("@FileName", (object)fileName ?? DBNull.Value),
+                new SqlParameter("@FileRemarks", (object)remarks ?? DBNull.Value),
+                new SqlParameter("@User", user)
+            };
+            new DBHelper().ExecuteNonQueryReturn("sp_SaveSMPMaintenanceAnalysis", parameters);
+        }
+
         public int InsertMaintenanceAnalysis(FailureAnalysisBLL model)
         {
             try
@@ -2240,7 +2299,8 @@ new SqlParameter(
         }
 
         public FailureAnalysisFileInfo GetFailureAnalysisFileByDelayID(
-            int delayID)
+            int delayID,
+            string source = "RollingMill")
         {
             if (delayID <= 0)
             {
@@ -2255,7 +2315,8 @@ new SqlParameter(
                 )
                 {
                     Value = delayID
-                }
+                },
+                new SqlParameter("@Source", SqlDbType.NVarChar, 20) { Value = source }
             };
 
             DataTable dt =

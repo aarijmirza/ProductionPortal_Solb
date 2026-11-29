@@ -44,7 +44,7 @@ namespace BAL.Repositories
             return savedRecords;
         }
 
-        public int Save(DelayCounterMeasureBLL model, string createdBy)
+        public int Save(DelayCounterMeasureBLL model, string createdBy, string source = "RollingMill")
         {
             if (model == null)
                 throw new ArgumentNullException("model");
@@ -55,6 +55,7 @@ namespace BAL.Repositories
             SqlParameter[] parameters =
             {
                 Param("@ID", SqlDbType.Int, model.ID),
+                Param("@Source", SqlDbType.NVarChar, source, 20),
                 Param("@PlantDelayID", SqlDbType.Int, model.PlantDelayID),
                 Param("@AnalysisID", SqlDbType.Int,
                     model.AnalysisID.HasValue ? (object)model.AnalysisID.Value : DBNull.Value),
@@ -113,6 +114,9 @@ namespace BAL.Repositories
                 return null;
 
 
+            var analysis = GetFailureAnalysisByDelayID(plantDelayID, source);
+            bool isSteelMaking = string.Equals(source, "SteelMaking", StringComparison.OrdinalIgnoreCase);
+
             return new DelayCounterMeasureVM
             {
                 PlantDelayID =
@@ -122,9 +126,10 @@ namespace BAL.Repositories
                     delayDetail,
 
                 ExistingCounterMeasures =
-                    GetByPlantDelayID(
-                        plantDelayID
-                    ),
+                    GetByPlantDelayID(plantDelayID, source)
+                        .Where(x => analysis != null && (x.AnalysisID == analysis.ID ||
+                            (isSteelMaking && !x.AnalysisID.HasValue)))
+                        .ToList(),
 
                 CounterMeasures =
                     new List<DelayCounterMeasureBLL>
@@ -282,6 +287,16 @@ namespace BAL.Repositories
                         "ReasonForOccurence"
                     ),
 
+                LastPMDate = GetNullableDate(row, "LastPMDate"),
+                FailureReportStatus = GetString(row, "FailureReportStatus"),
+                IncreaseMTBF = GetString(row, "IncreaseMTBF"),
+                IncreaseMTBF1 = GetString(row, "IncreaseMTBF1"),
+                DecreaseMTTR = GetString(row, "DecreaseMTTR"),
+                DecreaseMTTR1 = GetString(row, "DecreaseMTTR1"),
+                SAPBreakdownOrder = GetString(row, "SAPBreakdownOrder"),
+                FailureCategory1Component = GetString(row, "FailureCategory1Component"),
+                FailureCategory2RootCause = GetString(row, "FailureCategory2RootCause"),
+
                 ActionTaken =
                     GetString(
                         row,
@@ -316,10 +331,10 @@ namespace BAL.Repositories
             if (isSteelMaking)
             {
                 PlantDelayBLL steelRow =
-    GetFailureAnalysisRecord(
-        plantDelayID,
-        "SteelMaking"
-    );
+                GetFailureAnalysisRecord(
+                    plantDelayID,
+                    "SteelMaking"
+                );
 
                 if (steelRow == null)
                 {
@@ -340,9 +355,11 @@ namespace BAL.Repositories
 
                     IncreaseMTBF =
                         steelRow.IncreaseMTBF,
+                    IncreaseMTBF1 = steelRow.IncreaseMTBF1,
 
                     DecreaseMTTR =
                         steelRow.DecreaseMTTR,
+                    DecreaseMTTR1 = steelRow.DecreaseMTTR1,
 
                     SAPBreakdownOrder =
                         steelRow.SAPBreakdownOrder,
@@ -464,11 +481,12 @@ namespace BAL.Repositories
         }
 
 
-        public List<DelayCounterMeasureBLL> GetByPlantDelayID(int plantDelayID)
+        public List<DelayCounterMeasureBLL> GetByPlantDelayID(int plantDelayID, string source = "RollingMill")
         {
             SqlParameter[] parameters =
             {
-                Param("@PlantDelayID", SqlDbType.Int, plantDelayID)
+                Param("@PlantDelayID", SqlDbType.Int, plantDelayID),
+                Param("@Source", SqlDbType.NVarChar, source, 20)
             };
 
             DataTable dt = DBHelper.ExecuteDataTable(
