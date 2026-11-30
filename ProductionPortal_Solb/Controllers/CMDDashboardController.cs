@@ -209,87 +209,56 @@ namespace ProductionPortal_Solb.Controllers
                         1
                     );
 
-                ViewBag.SMPDailyTarget = smpDailyProductionPlan;
-                ViewBag.SMPProductionPlan = smpDailyProductionPlan;
-
-                // First card SMP actual + plan for the selected From..To,
-                // read directly from SMPDayWiseProduction.
-                try
-                {
-                    var smpPeriod =
-                        mrepo.GetSMPDayWiseProductionTotals(
-                            selectedFromDate,
-                            selectedToDate
-                        );
-
-                    model.DailyProduction.SMP = smpPeriod.Key;
-                    model.DailyProduction.ComparisonPercentage = smpPeriod.Value;
-                    ViewBag.SMPDailyTarget = smpPeriod.Value;
-                    ViewBag.SMPProductionPlan = smpPeriod.Value;
-                }
-                catch (Exception smpEx)
-                {
-                    ViewBag.RMProductionWarning =
-                        "SMP period query failed, showing stored-procedure data: " +
-                        smpEx.Message;
-                }
-
-                var smpDashboard = smprepo.GetSMPDashboard(selectedFromDate, selectedToDate);
-                ViewBag.SMPMTDProductionPlan = smpDashboard.MTDTarget;
-                ViewBag.SMPYTDProductionPlan = smpDashboard.YTDTarget;
-
                 // =====================================================
-                // RM1 / RM2 TARGETS
-                // Source: RollingMillDailyTargetRepository.
-                // Daily = saved target for selected To Date only.
-                // MTD = month start through selected date.
-                // YTD = Jan-01 through selected date.
+                // PRODUCTION PLANS - ONE SQL SOURCE OF TRUTH
+                // =====================================================
+                // SMP  -> SMPDayWiseProduction.ProductionPlan
+                // RM1/2 -> RollingMillDailyTargets.DailyProductionTarget
+                //
+                // Period = selected FromDate..ToDate
+                // MTD    = first day of ToDate month..ToDate
+                // YTD    = Jan-01 of ToDate year..ToDate
                 // =====================================================
 
-                // First card plan = selected From..To (one day when From = To).
-                ViewBag.RM1ProductionPlan =
-                    GetRollingMillProductionPlan(
+                Dictionary<string, decimal> productionPlans =
+                    dailyTargetRepo.GetCMDAccumulatedProductionPlans(
                         selectedFromDate,
-                        selectedToDate,
-                        "RM1"
+                        selectedToDate
                     );
+
+
+                ViewBag.SMPDailyTarget =
+                    productionPlans["SMPPeriodPlan"];
+
+                ViewBag.SMPProductionPlan =
+                    productionPlans["SMPPeriodPlan"];
+
+                ViewBag.SMPMTDProductionPlan =
+                    productionPlans["SMPMTDPlan"];
+
+                ViewBag.SMPYTDProductionPlan =
+                    productionPlans["SMPYTDPlan"];
+
+
+                ViewBag.RM1ProductionPlan =
+                    productionPlans["RM1PeriodPlan"];
+
+                ViewBag.RM1MTDProductionPlan =
+                    productionPlans["RM1MTDPlan"];
+
+                ViewBag.RM1YTDProductionPlan =
+                    productionPlans["RM1YTDPlan"];
+
 
                 ViewBag.RM2ProductionPlan =
-                    GetRollingMillProductionPlan(
-                        selectedFromDate,
-                        selectedToDate,
-                        "RM2"
-                    );
-
-                // Month To Date
-                ViewBag.RM1MTDProductionPlan =
-                    GetRollingMillProductionPlan(
-                        monthStartDate,
-                        selectedToDate,
-                        "RM1"
-                    );
+                    productionPlans["RM2PeriodPlan"];
 
                 ViewBag.RM2MTDProductionPlan =
-                    GetRollingMillProductionPlan(
-                        monthStartDate,
-                        selectedToDate,
-                        "RM2"
-                    );
-
-                // Year To Date
-                ViewBag.RM1YTDProductionPlan =
-                    GetRollingMillProductionPlan(
-                        yearStartDate,
-                        selectedToDate,
-                        "RM1"
-                    );
+                    productionPlans["RM2MTDPlan"];
 
                 ViewBag.RM2YTDProductionPlan =
-                    GetRollingMillProductionPlan(
-                        yearStartDate,
-                        selectedToDate,
-                        "RM2"
-                    );
+                    productionPlans["RM2YTDPlan"];
+
 
                 return View(model);
             }

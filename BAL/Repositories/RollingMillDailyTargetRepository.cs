@@ -367,5 +367,97 @@ namespace BAL.Repositories
                 return 0;
             }
         }
+
+        public Dictionary<string, decimal> GetCMDAccumulatedProductionPlans(
+            DateTime fromDate,
+            DateTime toDate)
+        {
+            SqlParameter[] parameters =
+            {
+                new SqlParameter(
+                    "@FromDate",
+                    SqlDbType.Date
+                )
+                {
+                    Value = fromDate.Date
+                },
+
+                new SqlParameter(
+                    "@ToDate",
+                    SqlDbType.Date
+                )
+                {
+                    Value = toDate.Date
+                }
+            };
+
+
+            DataTable dt =
+                DBHelper.ExecuteDataTable(
+                    "sp_GetCMDAccumulatedProductionPlans",
+                    CommandType.StoredProcedure,
+                    parameters
+                );
+
+
+            Dictionary<string, decimal> result =
+                new Dictionary<string, decimal>(
+                    StringComparer.OrdinalIgnoreCase
+                );
+
+
+            string[] columns =
+            {
+                "SMPPeriodPlan",
+                "SMPMTDPlan",
+                "SMPYTDPlan",
+
+                "RM1PeriodPlan",
+                "RM1MTDPlan",
+                "RM1YTDPlan",
+
+                "RM2PeriodPlan",
+                "RM2MTDPlan",
+                "RM2YTDPlan"
+            };
+
+
+            foreach (string column in columns)
+            {
+                result[column] = 0M;
+            }
+
+
+            if (
+                dt == null ||
+                dt.Rows.Count == 0
+            )
+            {
+                return result;
+            }
+
+
+            DataRow row =
+                dt.Rows[0];
+
+
+            foreach (string column in columns)
+            {
+                if (
+                    dt.Columns.Contains(column) &&
+                    row[column] != DBNull.Value
+                )
+                {
+                    result[column] =
+                        Convert.ToDecimal(
+                            row[column]
+                        );
+                }
+            }
+
+
+            return result;
+        }
+
     }
 }
