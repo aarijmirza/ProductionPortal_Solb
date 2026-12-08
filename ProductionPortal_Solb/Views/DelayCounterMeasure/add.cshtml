@@ -65,27 +65,28 @@
         ? "rolling"
         : "steel";
 
-    var existingCounterMeasure1 =
-        Model != null &&
-        Model.ExistingCounterMeasures != null
-            ? Model.ExistingCounterMeasures
-                .FirstOrDefault(x =>
-                    x != null &&
-                    !string.IsNullOrWhiteSpace(x.CounterMeasure) &&
-                    string.Equals(
-                        x.CounterMeasure.Trim(),
-                        increaseMTBF.Trim(),
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                )
-              ?? Model.ExistingCounterMeasures.FirstOrDefault()
-            : null;
+    var existingDescriptions = new System.Collections.Generic.HashSet<string>(
+        (Model == null || Model.ExistingCounterMeasures == null)
+            ? Enumerable.Empty<string>()
+            : Model.ExistingCounterMeasures.Where(item => item != null && !string.IsNullOrWhiteSpace(item.CounterMeasure))
+                .Select(item => item.CounterMeasure.Trim()),
+        StringComparer.OrdinalIgnoreCase);
 
-    string counterMeasure1ReasonForNotClosing =
-        existingCounterMeasure1 != null &&
-        !string.IsNullOrWhiteSpace(existingCounterMeasure1.ReasonForNotClosing)
-            ? existingCounterMeasure1.ReasonForNotClosing
-            : "";
+    var lineBreaks = new[] { "\r\n", "\n", "\r" };
+    var mtbfRows = new[] { increaseMTBF }.Concat(increaseMTBF1.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries));
+    var mttrRows = new[] { decreaseMTTR }.Concat(decreaseMTTR1.Split(lineBreaks, StringSplitOptions.RemoveEmptyEntries));
+    var actionRows = mtbfRows.Select(action => new { Type = "MTBF", Description = action.Trim() })
+        .Concat(mttrRows.Select(action => new { Type = "MTTR", Description = action.Trim() }))
+        .Where(action => action.Description.Length > 0 && !existingDescriptions.Contains(action.Description))
+        .GroupBy(action => action.Description, StringComparer.OrdinalIgnoreCase)
+        .Select(group => group.First())
+        .ToList();
+
+    if (actionRows.Count == 0)
+    {
+        actionRows.Add(new { Type = "", Description = "" });
+    }
+
 }
 
 <style>
@@ -169,36 +170,6 @@
         font-weight: 700;
     }
 
-    .table-countermeasure thead th {
-        border-color: #163c5a;
-        background: #174f75;
-        color: #fff;
-        font-size: 11px;
-        text-align: center;
-        vertical-align: middle;
-        white-space: nowrap;
-    }
-
-    .table-countermeasure td {
-        font-size: 12px;
-        vertical-align: middle;
-    }
-
-    .status-open {
-        color: #b45309;
-        font-weight: 700;
-    }
-
-    .status-closed {
-        color: #15803d;
-        font-weight: 700;
-    }
-
-    .status-overdue {
-        color: #b91c1c;
-        font-weight: 700;
-    }
-
     .analysis-id-box {
         background: #f8fafc;
         font-weight: 800;
@@ -217,9 +188,6 @@
             color: #64748b;
         }
 
-    .evidence-link {
-        white-space: nowrap;
-    }
 </style>
 
 <div class="xp-breadcrumbbar">
@@ -345,7 +313,7 @@
                         <div class="col-xl-2 col-md-4 summary-item">
                             <div class="summary-label">Total Duration</div>
                             <div class="summary-value">
-                                @(delayDetail.TotalDuration.HasValue ? delayDetail.TotalDuration.Value.ToString(@"hh\:mm") : "-")
+                                @(delayDetail.TotalDuration.HasValue ? delayDetail.TotalDuration.Value + " Min" : "-")
                             </div>
                         </div>
 
@@ -359,21 +327,21 @@
                         <div class="col-2 summary-item wide">
                             <div class="summary-label">Failure Description</div>
                             <div class="summary-value description">
-                                @(string.IsNullOrWhiteSpace(delayDetail.DelayDescription) ? "-" : delayDetail.DelayDescription)
+                                @(string.IsNullOrWhiteSpace(delayDetail.DelayDescription1) ? "-" : delayDetail.DelayDescription1)
                             </div>
                         </div>
 
                         <div class="col-md-5 summary-item wide">
                             <div class="summary-label">Reason for Occurrence</div>
                             <div class="summary-value description">
-                                @(string.IsNullOrWhiteSpace(delayDetail.ReasonForOccurence) ? "-" : delayDetail.ReasonForOccurence)
+                                @(string.IsNullOrWhiteSpace(delayDetail.ReasonForOccurence1) ? "-" : delayDetail.ReasonForOccurence1)
                             </div>
                         </div>
 
                         <div class="col-md-5 summary-item wide">
                             <div class="summary-label">Action Taken</div>
                             <div class="summary-value description">
-                                @(string.IsNullOrWhiteSpace(delayDetail.ActionTaken) ? "-" : delayDetail.ActionTaken)
+                                @(string.IsNullOrWhiteSpace(delayDetail.ActionTaken1) ? "-" : delayDetail.ActionTaken1)
                             </div>
                         </div>
                         <div class="col-md-4 summary-item wide">
@@ -462,306 +430,156 @@
 
                 <div class="card-body">
 
-                    <div id="counterMeasureContainer">
+                    <div id="counterMeasureContainer" data-saved-descriptions="@Json.Encode(existingDescriptions.ToArray())">
+                        @for (int index = 0; index < actionRows.Count; index++)
+                        {
+                            var action = actionRows[index];
+                            <div class="countermeasure-entry" data-index="@index">
 
-                        <!-- Countermeasure 1 - MTBF -->
-                        <div class="countermeasure-entry" data-index="0">
+                                <div class="entry-header">
+                                    <span class="entry-number">
+                                        Countermeasure @(index + 1)
+                                    </span>
 
-                            <div class="entry-header">
-                                <span class="entry-number">
-                                    Countermeasure 1
-                                </span>
+                                    @if (!string.IsNullOrEmpty(action.Type))
+                                    {
+                                        <span class="text-muted ml-2">@action.Type</span>
+                                    }
+                                    <button type="button"
+                                            class="btn btn-sm btn-danger btn-remove-entry"
+                                            style="display:none;">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </div>
 
-                                <button type="button"
-                                        class="btn btn-sm btn-danger btn-remove-entry"
-                                        style="display:none;">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </div>
+                                <div class="row">
 
-                            <div class="row">
 
-                                @*<div class="col-md-2">
+
+                                    <div class="col-md-6">
                                         <div class="form-group">
-                                            <label>Analysis ID</label>
+                                            <label>
+                                                Countermeasure
+                                                <span class="text-danger">*</span>
+                                            </label>
 
-                                            <input type="text"
-                                                   class="form-control analysis-id-box"
-                                                   value="@analysisID"
-                                                   readonly />
-
-                                            <input type="hidden"
-                                                   name="CounterMeasures[0].AnalysisID"
-                                                   value="@analysisID" />
-                                        </div>
-                                    </div>*@
-
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label>
-                                            Countermeasure
-                                            <span class="text-danger">*</span>
-                                        </label>
-
-                                        <input type="hidden" name="CounterMeasures[0].ID" class="cm-id" value="0" />
-                                        <textarea name="CounterMeasures[0].CounterMeasure"
-                                                  class="form-control"
-                                                  rows="3"
-                                                  required>@increaseMTBF</textarea>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <div class="form-group">
-                                        <label>SAP Order No.</label>
-                                        <input type="text" name="CounterMeasures[0].SAPOrderNo"
-                                               class="form-control" maxlength="100" value="@sapBreakdownOrder" />
-                                    </div>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <div class="form-group">
-                                        <label>Sub Order Number</label>
-
-                                        <input type="text"
-                                               name="CounterMeasures[0].SubOrderNumber"
-                                               class="form-control"
-                                               maxlength="50"
-                                               placeholder="Enter Sub Order Number" />
-                                    </div>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <div class="form-group">
-                                        <label>Responsible</label>
-
-                                        <input type="text"
-                                               name="CounterMeasures[0].Responsible"
-                                               class="form-control"
-                                               value="@responsible" />
-                                    </div>
-                                </div>
-
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label>Target Date</label>
-
-                                        <input type="date"
-                                               name="CounterMeasures[0].TargetDate"
-                                               class="form-control" />
-                                    </div>
-                                </div>
-
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label>Status</label>
-
-                                        <select name="CounterMeasures[0].CounterMeasureStatus"
-                                                class="form-control counter-status">
-                                            <option value="Open">Open</option>
-                                            <option value="In Progress">In Progress</option>
-                                            <option value="Closed">Closed</option>
-                                            <option value="Overdue">Overdue</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label>Evidence for Completion</label>
-
-                                        <textarea name="CounterMeasures[0].EvidenceForCompletion"
-                                                  class="form-control"
-                                                  rows="2"
-                                                  placeholder="Enter evidence for completion"></textarea>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label>Evidence Attachment</label>
-
-                                        <div class="evidence-file-box">
-                                            <input type="file"
-                                                   name="EvidenceFiles[0]"
-                                                   class="form-control-file evidence-file"
-                                                   accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
-
-                                            <small>
-                                                PDF, Word, Excel or image. Maximum 10 MB.
-                                            </small>
+                                            <textarea name="CounterMeasures[@index].CounterMeasure"
+                                                      class="form-control"
+                                                      rows="3"
+                                                      required>@action.Description</textarea>
                                         </div>
                                     </div>
-                                </div>
 
-                                <div class="col-md-12 reason-section">
-                                    <div class="form-group">
-                                        <label>Reason for Not Closing</label>
-
-                                        <textarea name="CounterMeasures[0].ReasonForNotClosing"
-                                                  class="form-control"
-                                                  rows="2"
-                                                  placeholder="Enter reason for not closing">@counterMeasure1ReasonForNotClosing</textarea>
-                                    </div>
-                                </div>
-
-                            </div>
-                        </div>
-
-                        <!-- Countermeasure 2 - MTTR -->
-                        <div class="countermeasure-entry" data-index="1">
-
-                            <div class="entry-header">
-                                <span class="entry-number">
-                                    Countermeasure 2
-                                </span>
-
-                                <button type="button"
-                                        class="btn btn-sm btn-danger btn-remove-entry"
-                                        style="display:none;">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </div>
-
-                            <div class="row">
-
-                                @*<div class="col-md-2">
-                                        <div class="form-group">
-                                            <label>Analysis ID</label>
-
-                                            <input type="text"
-                                                   class="form-control analysis-id-box"
-                                                   value="@analysisID"
-                                                   readonly />
-
-                                            <input type="hidden"
-                                                   name="CounterMeasures[1].AnalysisID"
-                                                   value="@analysisID" />
-                                        </div>
-                                    </div>*@
-
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label>
-                                            Countermeasure
-                                            <span class="text-danger">*</span>
-                                        </label>
-
-                                        <input type="hidden" name="CounterMeasures[1].ID" class="cm-id" value="0" />
-                                        <textarea name="CounterMeasures[1].CounterMeasure"
-                                                  class="form-control"
-                                                  rows="3"
-                                                  required>@decreaseMTTR</textarea>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-3">
+                                    <div class="col-md-3">
                                         <div class="form-group">
                                             <label>SAP Order No.</label>
+                                            <input type="text" name="CounterMeasures[@index].SAPOrderNo"
+                                                   class="form-control" maxlength="100" value="@sapBreakdownOrder" />
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Sub Order Number</label>
 
                                             <input type="text"
-                                                   name="CounterMeasures[1].SAPOrderNo"
+                                                   name="CounterMeasures[@index].SubOrderNumber"
                                                    class="form-control"
-                                                   value="@sapBreakdownOrder" />
+                                                   maxlength="50"
+                                                   placeholder="Enter Sub Order Number" />
                                         </div>
                                     </div>
 
-                                <div class="col-md-3">
-                                    <div class="form-group">
-                                        <label>Sub Order Number</label>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Responsible</label>
 
-                                        <input type="text"
-                                               name="CounterMeasures[1].SubOrderNumber"
-                                               class="form-control"
-                                               maxlength="50"
-                                               placeholder="Enter Sub Order Number" />
-                                    </div>
-                                </div>
-
-                                <div class="col-md-3">
-                                    <div class="form-group">
-                                        <label>Responsible</label>
-
-                                        <input type="text"
-                                               name="CounterMeasures[1].Responsible"
-                                               class="form-control"
-                                               value="@responsible" />
-                                    </div>
-                                </div>
-
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label>Target Date</label>
-
-                                        <input type="date"
-                                               name="CounterMeasures[1].TargetDate"
-                                               class="form-control" />
-                                    </div>
-                                </div>
-
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label>Status</label>
-
-                                        <select name="CounterMeasures[1].CounterMeasureStatus"
-                                                class="form-control counter-status">
-                                            <option value="Open">Open</option>
-                                            <option value="In Progress">In Progress</option>
-                                            <option value="Closed">Closed</option>
-                                            <option value="Overdue">Overdue</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label>Evidence for Completion</label>
-
-                                        <textarea name="CounterMeasures[1].EvidenceForCompletion"
-                                                  class="form-control"
-                                                  rows="2"
-                                                  placeholder="Enter evidence for completion"></textarea>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label>Evidence Attachment</label>
-
-                                        <div class="evidence-file-box">
-                                            <input type="file"
-                                                   name="EvidenceFiles[1]"
-                                                   class="form-control-file evidence-file"
-                                                   accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
-
-                                            <small>
-                                                PDF, Word, Excel or image. Maximum 10 MB.
-                                            </small>
+                                            <input type="text"
+                                                   name="CounterMeasures[@index].Responsible"
+                                                   class="form-control"
+                                                   value="@responsible" />
                                         </div>
                                     </div>
-                                </div>
 
-                                <div class="col-md-12 reason-section">
-                                    <div class="form-group">
-                                        <label>Reason for Not Closing</label>
+                                    <div class="col-md-2">
+                                        <div class="form-group">
+                                            <label>Target Date</label>
 
-                                        <textarea name="CounterMeasures[1].ReasonForNotClosing"
-                                                  class="form-control"
-                                                  rows="2"
-                                                  placeholder="Enter reason for not closing"></textarea>
+                                            <input type="date"
+                                                   name="CounterMeasures[@index].TargetDate"
+                                                   class="form-control" />
+                                        </div>
                                     </div>
-                                </div>
 
+                                    <div class="col-md-2">
+                                        <div class="form-group">
+                                            <label>Status</label>
+
+                                            <select name="CounterMeasures[@index].CounterMeasureStatus"
+                                                    class="form-control counter-status">
+                                                <option value="Open">Open</option>
+                                                <option value="In Progress">In Progress</option>
+                                                <option value="Closed">Closed</option>
+                                                <option value="Overdue">Overdue</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label>Evidence for Completion</label>
+
+                                            <textarea name="CounterMeasures[@index].EvidenceForCompletion"
+                                                      class="form-control"
+                                                      rows="2"
+                                                      placeholder="Enter evidence for completion"></textarea>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label>Evidence Attachment</label>
+
+                                            <div class="evidence-file-box">
+                                                <input type="file"
+                                                       name="EvidenceFiles[@index]"
+                                                       class="form-control-file evidence-file"
+                                                       accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
+
+                                                <small>
+                                                    PDF, Word, Excel or image. Maximum 10 MB.
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-12 reason-section">
+                                        <div class="form-group">
+                                            <label>Reason for Not Closing</label>
+
+                                            <textarea name="CounterMeasures[@index].ReasonForNotClosing"
+                                                      class="form-control"
+                                                      rows="2"
+                                                      placeholder="Enter reason for not closing"></textarea>
+                                        </div>
+                                    </div>
+
+                                </div>
                             </div>
-                        </div>
-
+                        }
                     </div>
 
                     <div class="text-right mt-3">
 
+                        <span id="countermeasureDuplicate" class="text-danger mr-2" role="status" style="display:none">
+                            This countermeasure is already in the form or has been saved.
+                        </span>
+
                         <button type="submit"
                                 class="btn btn-primary"
-                                @(delayDetail == null || analysisID <= 0 ? "disabled" : "")>
+                                id="btnSaveCountermeasures"
+                                data-can-save="@(delayDetail != null && analysisID > 0 ? "true" : "false")"
+                                @(delayDetail == null || analysisID <= 0 || string.IsNullOrWhiteSpace(actionRows[0].Description) ? "disabled" : "")>
                             <i class="fa fa-save"></i>
                             Save All Countermeasures
                         </button>
@@ -779,155 +597,6 @@
 
     </div>
 
-    <div class="card countermeasure-card">
-        <div class="card-header">
-            Existing Countermeasures
-        </div>
-
-        <div class="card-body">
-            <div class="table-responsive">
-
-                <table class="table table-bordered table-hover table-countermeasure">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            @*<th>Analysis ID</th>*@
-                            <th>Countermeasure</th>
-                            <th>SAP Order No.</th>
-                            <th>Sub Order Number</th>
-                            <th>Responsible</th>
-                            <th>Target Date</th>
-                            <th>Evidence for Completion</th>
-                            <th>Evidence File</th>
-                            <th>Status</th>
-                            <th>Reason for Not Closing</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        @if (Model != null &&
-                             Model.ExistingCounterMeasures != null &&
-                             Model.ExistingCounterMeasures.Any())
-                        {
-                            int serial = 1;
-
-                            foreach (var item in Model.ExistingCounterMeasures)
-                            {
-                                string statusClass =
-                                    item.CounterMeasureStatus == "Closed"
-                                        ? "status-closed"
-                                        : item.CounterMeasureStatus == "Overdue"
-                                            ? "status-overdue"
-                                            : "status-open";
-
-                                <tr class="existing-countermeasure-row"
-                                    data-countermeasure-id="@item.ID">
-                                    <td class="text-center">
-                                        @serial
-                                    </td>
-
-                                    @*<td class="text-center">
-                                            @(item.AnalysisID.HasValue
-                                                ? item.AnalysisID.Value.ToString()
-                                                : "-")
-                                        </td>*@
-
-                                    <td>
-                                        @item.CounterMeasure
-                                    </td>
-
-                                    <td>
-                                        @item.SAPOrderNo
-                                    </td>
-
-                                    <td>
-                                        @item.SubOrderNumber
-                                    </td>
-
-                                    <td>
-                                        @item.Responsible
-                                    </td>
-
-                                    <td>
-                                        @(item.TargetDate.HasValue
-                                            ? item.TargetDate.Value.ToString("dd-MMM-yyyy")
-                                            : "")
-                                    </td>
-
-                                    <td>
-                                        @item.EvidenceForCompletion
-                                    </td>
-
-                                    <td class="text-center">
-                                        @if (!string.IsNullOrWhiteSpace(item.EvidenceFile))
-                                        {
-                                            <a href="@Url.Content(item.EvidenceFile)"
-                                               target="_blank"
-                                               class="btn btn-sm btn-outline-primary evidence-link">
-                                                <i class="fa fa-paperclip"></i>
-                                                @(string.IsNullOrWhiteSpace(item.EvidenceFileName)
-                                                    ? "View File"
-                                                    : item.EvidenceFileName)
-                                            </a>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">-</span>
-                                        }
-                                    </td>
-
-                                    <td class="@statusClass">
-                                        @item.CounterMeasureStatus
-                                    </td>
-
-                                    <td>
-                                        @item.ReasonForNotClosing
-                                    </td>
-
-                                    <td class="text-center">
-                                        <button type="button"
-                                                class="btn btn-sm btn-info btn-edit"
-                                                title="Edit this countermeasure"
-                                                data-id="@item.ID"
-                                                data-countermeasure="@item.CounterMeasure"
-                                                data-saporderno="@item.SAPOrderNo"
-                                                data-subordernumber="@item.SubOrderNumber"
-                                                data-responsible="@item.Responsible"
-                                                data-targetdate="@(item.TargetDate.HasValue ? item.TargetDate.Value.ToString("yyyy-MM-dd") : "")"
-                                                data-status="@item.CounterMeasureStatus"
-                                                data-evidence="@item.EvidenceForCompletion"
-                                                data-evidencefilename="@item.EvidenceFileName"
-                                                data-reason="@item.ReasonForNotClosing">
-                                            <i class="fa fa-edit"></i>
-                                        </button>
-
-                                        <button type="button"
-                                                class="btn btn-sm btn-danger btn-delete"
-                                                data-id="@item.ID">
-                                            <i class="fa fa-trash"></i>
-                                        </button>
-                                    </td>
-                                </tr>
-
-                                serial++;
-                            }
-                        }
-                        else
-                        {
-                            <tr>
-                                <td colspan="11"
-                                    class="text-center text-muted">
-                                    No countermeasure entered against this delay.
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-
-            </div>
-        </div>
-    </div>
 
 </div>
 
@@ -977,7 +646,6 @@
                                     <span class="text-danger">*</span>
                                 </label>
 
-                                <input type="hidden" name="CounterMeasures[${counterIndex}].ID" class="cm-id" value="0" />
                                 <textarea name="CounterMeasures[${counterIndex}].CounterMeasure"
                                           class="form-control"
                                           rows="3"
@@ -1102,176 +770,6 @@
             updateRemoveButtons();
         });
 
-        /*
-         * Edit an already-saved countermeasure.
-         * Loads the saved values into Countermeasure 1, sets its hidden ID,
-         * and removes the other blank/pre-filled entries so that Save
-         * UPDATES the existing record instead of inserting a duplicate.
-         */
-        $(document).on("click", ".btn-edit", function (event) {
-
-            event.preventDefault();
-
-            var b = $(this);
-            var id = parseInt(b.attr("data-id"), 10);
-
-            if (!id || id <= 0) {
-                alert("Invalid countermeasure ID.");
-                return;
-            }
-
-            $(".countermeasure-entry").not(":first").remove();
-            reIndexCounterMeasures();
-            updateRemoveButtons();
-
-            var entry = $(".countermeasure-entry").first();
-
-            entry.find(".cm-id").val(id);
-            entry.find("[name$='.CounterMeasure']").val(b.attr("data-countermeasure") || "");
-            entry.find("[name$='.SAPOrderNo']").val(b.attr("data-saporderno") || "");
-            entry.find("[name$='.SubOrderNumber']").val(b.attr("data-subordernumber") || "");
-            entry.find("[name$='.Responsible']").val(b.attr("data-responsible") || "");
-            entry.find("[name$='.TargetDate']").val(b.attr("data-targetdate") || "");
-            entry.find("[name$='.CounterMeasureStatus']").val(b.attr("data-status") || "Open").trigger("change");
-            entry.find("[name$='.EvidenceForCompletion']").val(b.attr("data-evidence") || "");
-            entry.find("[name$='.ReasonForNotClosing']").val(b.attr("data-reason") || "");
-
-            var fileName = b.attr("data-evidencefilename") || "";
-            entry.find(".cm-existing-file").remove();
-            if (fileName) {
-                entry.find(".evidence-file-box").append(
-                    $('<div class="cm-existing-file text-success" style="font-size:12px;margin-top:4px;"></div>')
-                        .text("Current file kept: " + fileName + " (upload a new file only to replace it)")
-                );
-            }
-
-            entry.find(".entry-number").text("Editing Countermeasure ID " + id);
-            $("#btnAddCounterMeasure").prop("disabled", true);
-
-            $("html, body").animate({ scrollTop: entry.offset().top - 120 }, 250);
-        });
-
-        /*
-         * Delete an already-saved countermeasure.
-         * The anti-forgery token is read from the SaveMultiple form and
-         * posted with the countermeasure ID to the controller Delete action.
-         */
-        $(document).on("click", ".btn-delete", function (event) {
-
-            event.preventDefault();
-
-            var button = $(this);
-
-            if (button.data("deleting") === true) {
-                return;
-            }
-
-            var id = parseInt(button.attr("data-id"), 10);
-
-            if (!id || id <= 0) {
-                alert("Invalid countermeasure ID.");
-                return;
-            }
-
-            if (!window.confirm(
-                "Are you sure you want to delete this countermeasure?"
-            )) {
-                return;
-            }
-
-            var token = $(
-                "#counterMeasureForm input[name='__RequestVerificationToken']"
-            ).val();
-
-            if (!token) {
-                alert(
-                    "Security token is missing. Please refresh the page and try again."
-                );
-                return;
-            }
-
-            var row = button.closest("tr");
-            var originalButtonHtml = button.html();
-
-            button
-                .data("deleting", true)
-                .prop("disabled", true)
-                .html('<i class="fa fa-spinner fa-spin"></i>');
-
-            $.ajax({
-                url: '@Url.Action("Delete", "DelayCounterMeasure")',
-                type: "POST",
-                dataType: "json",
-                data: {
-                    id: id,
-                    __RequestVerificationToken: token
-                }
-            })
-            .done(function (response) {
-
-                if (!response || response.success !== true) {
-                    alert(
-                        response && response.message
-                            ? response.message
-                            : "Countermeasure could not be deleted."
-                    );
-
-                    restoreDeleteButton();
-                    return;
-                }
-
-                row.fadeOut(180, function () {
-                    row.remove();
-                    refreshExistingCounterMeasureTable();
-                });
-            })
-            .fail(function (xhr) {
-
-                var message =
-                    xhr.responseJSON && xhr.responseJSON.message
-                        ? xhr.responseJSON.message
-                        : "Unable to delete countermeasure. Please refresh the page and try again.";
-
-                alert(message);
-                restoreDeleteButton();
-            });
-
-            function restoreDeleteButton() {
-                button
-                    .data("deleting", false)
-                    .prop("disabled", false)
-                    .html(originalButtonHtml);
-            }
-        });
-
-        function refreshExistingCounterMeasureTable() {
-
-            var tableBody =
-                $(".table-countermeasure tbody");
-
-            var rows =
-                tableBody.find("tr.existing-countermeasure-row");
-
-            if (rows.length === 0) {
-                tableBody.html(
-                    '<tr>' +
-                        '<td colspan="11" class="text-center text-muted">' +
-                            'No countermeasure entered against this delay.' +
-                        '</td>' +
-                    '</tr>'
-                );
-
-                return;
-            }
-
-            rows.each(function (index) {
-                $(this)
-                    .children("td")
-                    .first()
-                    .text(index + 1);
-            });
-        }
-
         $(document).on("change", ".counter-status", function () {
 
             var entry =
@@ -1308,6 +806,8 @@
             } else {
                 $(".btn-remove-entry").show();
             }
+
+            updateSaveButton();
         }
 
         function reIndexCounterMeasures() {
@@ -1348,11 +848,43 @@
             updateEntryNumbers();
         }
 
+        function updateSaveButton() {
+            var button = $("#btnSaveCountermeasures");
+            var form = $("#counterMeasureForm");
+            var descriptions = new Set();
+            var saved = new Set(JSON.parse($("#counterMeasureContainer").attr("data-saved-descriptions")).map(function (description) {
+                return description.trim().toLowerCase();
+            }));
+            var valid = $(".countermeasure-entry").length > 0;
+            var duplicate = false;
+
+            $(".countermeasure-entry").each(function () {
+                var entry = $(this);
+                var description = (entry.find("[name$='.CounterMeasure']").val() || "").trim().toLowerCase();
+                if (!description) {
+                    valid = false;
+                    return;
+                }
+                if (descriptions.has(description) || saved.has(description)) {
+                    duplicate = true;
+                }
+                descriptions.add(description);
+            });
+
+            $("#countermeasureDuplicate").toggle(duplicate);
+            var canSave = valid && !duplicate && button.attr("data-can-save") === "true" &&
+                form.data("submitting") !== true;
+            button.prop("disabled", !canSave);
+            return canSave;
+        }
+
+        $("#counterMeasureForm").on("input change", "[name$='.CounterMeasure']", updateSaveButton);
+
         // Prevent repeated/double submits from creating duplicate countermeasures.
         $("#counterMeasureForm").on("submit", function (event) {
             var form = $(this);
 
-            if (form.data("submitting") === true) {
+            if (!updateSaveButton()) {
                 event.preventDefault();
                 return false;
             }

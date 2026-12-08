@@ -376,8 +376,7 @@
         ? Convert.ToDecimal(ViewBag.ProductionPlan)
         : 30000;
 
-    // Monthly accumulated actual:
-    // selected To Date se pehle jitni production hui hai uska total.
+    // Monthly accumulated actual includes the selected To Date.
     DateTime selectedToDateForAccumulation;
 
     bool hasSelectedToDate = DateTime.TryParseExact(
@@ -393,13 +392,6 @@
         selectedToDateForAccumulation = DateTime.Today;
     }
 
-    decimal productionActual = monthlyData
-        .Where(x =>
-            x.Date != DateTime.MinValue &&
-            x.Date.Date < selectedToDateForAccumulation.Date
-        )
-        .Sum(x => x.TheoriticalWeight ?? 0);
-
     // Monthly accumulated Finished Product up to and including
     // the selected report date.
     decimal monthlyAccumulatedFinishedProduct = monthlyData
@@ -409,6 +401,7 @@
         )
         .Sum(x => x.TheoriticalWeight ?? 0);
 
+    decimal productionActual = monthlyAccumulatedFinishedProduct;
     decimal productionDifference = Math.Abs(
         productionTarget - productionActual
     );

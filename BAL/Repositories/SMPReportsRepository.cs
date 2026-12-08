@@ -618,7 +618,204 @@ namespace BAL.Repositories
             }
 
 
+            ApplyDayWiseRules(model);
+
             return model;
+        }
+
+
+        /* =========================================================
+           SMP DASHBOARD RULES (C#, directly from the tables)
+
+           1. KPI averages (Yield, Productivity, Power, TTT, POT,
+              Heat Weight, Performance, Availability, Quality Yield,
+              raw material and utility consumption) are averaged
+              ONLY over days with production (TotalCastedTon > 0).
+              A day with 0 production is not counted.
+           2. Plan / target is counted for EVERY day of the period,
+              including days with 0 production.
+           3. Availability Breakdown uses the day-wise delay columns:
+                Operation  = OperationDelayO + CCMOperationO
+                Mechanical = MechanicalDelayMM
+                Electrical = ElectricalDelayEM
+                Refractory = RefractoryDelayRF
+                Other      = Utility + Cranes + Material Handling
+                             + Procurement + Outside
+              (Planned Maintenance is not a breakdown delay.)
+           4. Top 5 delays come from SMPDelayDaywise grouped by
+              delay description (not by equipment / category).
+           ========================================================= */
+        private void ApplyDayWiseRules(SMPDashboardVM model)
+        {
+            DataTable days =
+                new DBHelper().GetTableFromQuery(
+                    @"SELECT *
+                      FROM   dbo.SMPDayWiseProduction
+                      WHERE  ISNULL(StatusID, 1) = 1
+                             AND [Date] >= @FromDate
+                             AND [Date] <  DATEADD(DAY, 1, @ToDate)",
+                    new SqlParameter("@FromDate", SqlDbType.Date) { Value = model.FromDate.Date },
+                    new SqlParameter("@ToDate", SqlDbType.Date) { Value = model.ToDate.Date });
+
+            if (days == null)
+            {
+                return;
+            }
+
+            List<DataRow> allDays = days.Rows.Cast<DataRow>().ToList();
+            List<DataRow> productionDays =
+                allDays.Where(r => (Nd(r, "TotalCastedTon") ?? 0m) > 0m).ToList();
+
+            model.TotalDays = allDays.Count;
+            model.ProductionDays = productionDays.Count;
+
+            // keep the stored-procedure values for checking
+            model.StoredProcedureValues["Yield"] = model.Yield;
+            model.StoredProcedureValues["Productivity"] = model.Productivity;
+            model.StoredProcedureValues["PowerConsumption"] = model.PowerConsumption;
+            model.StoredProcedureValues["TapToTap"] = model.TapToTap;
+            model.StoredProcedureValues["PowerOnTime"] = model.PowerOnTime;
+            model.StoredProcedureValues["HeatWeight"] = model.HeatWeight;
+            model.StoredProcedureValues["Availability"] = model.Availability;
+            model.StoredProcedureValues["HeatCount"] = model.HeatCount;
+            model.StoredProcedureValues["BilletOutput"] = model.BilletOutput;
+            model.StoredProcedureValues["PeriodTarget"] = model.PeriodTarget;
+            model.StoredProcedureValues["FeSi"] = model.FeSi;
+            model.StoredProcedureValues["LPG"] = model.LPG;
+
+            Func<string, decimal> avgOnProductionDays = column =>
+            {
+                var values = productionDays
+                    .Select(r => Nd(r, column))
+                    .Where(v => v.HasValue)
+                    .Select(v => v.Value)
+                    .ToList();
+
+                return values.Count > 0 ? Math.Round(values.Average(), 2) : 0m;
+            };
+
+            Func<IEnumerable<DataRow>, string, decimal> sum = (rows, column) =>
+                rows.Sum(r => Nd(r, column) ?? 0m);
+
+            // ---- totals ----
+            model.HeatCount = sum(allDays, "NoOfHeats");
+            model.BilletOutput = sum(allDays, "TotalCastedTon");
+
+            // plan counted for every day, also when production = 0
+            model.PeriodTarget = sum(allDays, "ProductionPlan");
+
+            // ---- averages over production days only ----
+            model.Yield = avgOnProductionDays("SMPMaterialYield");
+            model.Productivity = avgOnProductionDays("CCMProductivity");
+            model.PowerConsumption = avgOnProductionDays("EAFLF");
+            model.TapToTap = avgOnProductionDays("NetTapToTap");
+            model.PowerOnTime = avgOnProductionDays("PowerOnTime");
+            model.HeatWeight = avgOnProductionDays("AverageHeatWeight");
+            model.Performance = avgOnProductionDays("PerformanceRate");
+            model.Availability = avgOnProductionDays("Availability");
+            model.QualityYield = avgOnProductionDays("QualityYield");
+
+            model.FeSi = avgOnProductionDays("FeSi");
+            model.SiMn = avgOnProductionDays("SiMn");
+            model.Fluorspar = avgOnProductionDays("Flourspar");
+            model.CalcinedCarbon = avgOnProductionDays("CalcinedCarbon");
+            model.ChargeCoal = avgOnProductionDays("ChargeCoal");
+            model.RiceHusk = avgOnProductionDays("RiceHusk");
+            model.Lime = avgOnProductionDays("Lime");
+            model.DoloLime = avgOnProductionDays("DoloLime");
+
+            model.LPG = avgOnProductionDays("LPG");
+            model.Oxygen = avgOnProductionDays("O2");
+            model.Argon = avgOnProductionDays("Argon");
+            model.Nitrogen = avgOnProductionDays("N2");
+
+            // ---- availability breakdown (delay minutes of the period) ----
+            model.OperationDelayMinutes = sum(allDays, "OperationDelayO") + sum(allDays, "CCMOperationO");
+            model.MechanicalDelayMinutes = sum(allDays, "MechanicalDelayMM");
+            model.ElectricalDelayMinutes = sum(allDays, "ElectricalDelayEM");
+            model.RefractoryDelayMinutes = sum(allDays, "RefractoryDelayRF");
+
+            var otherParts = new List<SMPDelayItemBLL>
+            {
+                new SMPDelayItemBLL { DelayName = "Utility", Minutes = sum(allDays, "UtilityDelayU") },
+                new SMPDelayItemBLL { DelayName = "Cranes", Minutes = sum(allDays, "CranesDelayCR") },
+                new SMPDelayItemBLL { DelayName = "Material Handling", Minutes = sum(allDays, "MaterialHandlingRMH") },
+                new SMPDelayItemBLL { DelayName = "Procurement", Minutes = sum(allDays, "ProcurementPR") },
+                new SMPDelayItemBLL { DelayName = "Outside", Minutes = sum(allDays, "OutsideOS") }
+            };
+
+            model.OtherDelayDetails = otherParts.Where(x => x.Minutes > 0m).ToList();
+            model.OtherDelayMinutes = otherParts.Sum(x => x.Minutes);
+
+            decimal totalDelay =
+                model.OperationDelayMinutes + model.MechanicalDelayMinutes +
+                model.ElectricalDelayMinutes + model.RefractoryDelayMinutes +
+                model.OtherDelayMinutes;
+
+            decimal available = Math.Max(0m, Math.Min(100m, model.Availability));
+            decimal unavailable = 100m - available;
+
+            model.AvailableShare = Math.Round(available, 2);
+            model.OperationShare = model.MechanicalShare = model.ElectricalShare =
+                model.RefractoryShare = model.OtherShare = 0m;
+
+            if (totalDelay > 0m && unavailable > 0m)
+            {
+                model.OperationShare = Math.Round(unavailable * model.OperationDelayMinutes / totalDelay, 2);
+                model.MechanicalShare = Math.Round(unavailable * model.MechanicalDelayMinutes / totalDelay, 2);
+                model.ElectricalShare = Math.Round(unavailable * model.ElectricalDelayMinutes / totalDelay, 2);
+                model.RefractoryShare = Math.Round(unavailable * model.RefractoryDelayMinutes / totalDelay, 2);
+                model.OtherShare = Math.Round(unavailable * model.OtherDelayMinutes / totalDelay, 2);
+            }
+            else if (unavailable > 0m && model.ProductionDays > 0)
+            {
+                model.OtherShare = Math.Round(unavailable, 2);
+            }
+
+            // ---- top 5 delays by delay description (SMPDelayDaywise) ----
+            DataTable top =
+                new DBHelper().GetTableFromQuery(
+                    @"SELECT TOP 5
+                             D.DelayName,
+                             SUM(D.Minutes) AS Minutes,
+                             MAX(D.Agency)  AS Area
+                      FROM
+                      (
+                          SELECT COALESCE(NULLIF(LTRIM(RTRIM(S.DelayDescription1)), N''),
+                                          NULLIF(LTRIM(RTRIM(S.DelayDescription)), N''),
+                                          N'(No description)') AS DelayName,
+                                 CAST(ISNULL(S.TotalMinutes, 0) AS DECIMAL(18, 2)) AS Minutes,
+                                 ISNULL(S.Agency, N'') AS Agency
+                          FROM   dbo.SMPDelayDaywise S
+                          WHERE  ISNULL(S.StatusID, 1) = 1
+                                 AND S.ProductionDate >= @FromDate
+                                 AND S.ProductionDate <  DATEADD(DAY, 1, @ToDate)
+                      ) D
+                      GROUP BY D.DelayName
+                      ORDER BY SUM(D.Minutes) DESC",
+                    new SqlParameter("@FromDate", SqlDbType.Date) { Value = model.FromDate.Date },
+                    new SqlParameter("@ToDate", SqlDbType.Date) { Value = model.ToDate.Date });
+
+            if (top != null)
+            {
+                model.TopDelays = top.Rows.Cast<DataRow>()
+                    .Select(r => new SMPDelayItemBLL
+                    {
+                        DelayName = Convert.ToString(r["DelayName"]),
+                        Minutes = Nd(r, "Minutes") ?? 0m,
+                        Area = Convert.ToString(r["Area"])
+                    })
+                    .ToList();
+            }
+        }
+
+        private static decimal? Nd(DataRow row, string column)
+        {
+            if (row == null || !row.Table.Columns.Contains(column) || row[column] == DBNull.Value)
+                return null;
+
+            decimal value;
+            return decimal.TryParse(Convert.ToString(row[column]), out value) ? value : (decimal?)null;
         }
 
 

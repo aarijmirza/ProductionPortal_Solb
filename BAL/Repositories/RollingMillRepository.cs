@@ -103,6 +103,37 @@ namespace BAL.Repositories
                 );
             }
         }
+        public List<BilletDischargingBLL> GetDashboardDischargeRows(
+            DateTime fromDate, DateTime toDate, string plant, string shift)
+        {
+            var dischargeRows = GetDichargedHeats(fromDate, toDate, plant, shift);
+            var finishedWeightByHeat = GetFinishedProductShiftSummary(fromDate, toDate, plant, shift)
+                .Where(row => row.Date.HasValue)
+                .ToLookup(row => GetProductionHeatKey(row.Date.Value, row.Plant, row.Shift, row.HeatNo),
+                    row => row.FinishedProductWeight);
+
+            foreach (var heat in dischargeRows.GroupBy(row =>
+                GetProductionHeatKey(row.Date, row.Plant, row.Shift, row.HeatNo)))
+            {
+                // Count the reported finished weight once per plant, date, shift and heat.
+                var latestDischarge = heat.OrderByDescending(row => row.ID).First();
+                decimal weight = finishedWeightByHeat[heat.Key].Sum();
+                foreach (var row in heat)
+                {
+                    row.TheoriticalWeight = row == latestDischarge ? weight : 0M;
+                }
+            }
+
+            return dischargeRows;
+        }
+
+        private static Tuple<DateTime, string, string, string> GetProductionHeatKey(
+            DateTime date, string plant, string shift, string heatNumber)
+        {
+            return Tuple.Create(date.Date, (plant ?? "").Trim().ToUpperInvariant(),
+                (shift ?? "").Trim().ToUpperInvariant(), (heatNumber ?? "").Trim().ToUpperInvariant());
+        }
+
         public List<BilletDischargingBLL> GetDichargedHeat(
     DateTime startDate,
     DateTime endDate,

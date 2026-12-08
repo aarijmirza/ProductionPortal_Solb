@@ -135,6 +135,61 @@ namespace BAL.Repositories
         }
 
 
+        public List<string> GetMaintenanceSteelMakingEquipmentList(
+            string area,
+            string selectedEquipment)
+        {
+            string areaName = (area ?? "").Trim().ToUpperInvariant();
+            int areaId;
+            switch (areaName)
+            {
+                case "EAF":
+                    areaId = 2;
+                    break;
+                case "LF":
+                    areaId = 3;
+                    break;
+                case "CCM":
+                    areaId = 4;
+                    break;
+                default:
+                    if (!int.TryParse(areaName, out areaId) || areaId <= 0)
+                    {
+                        areaId = 0;
+                    }
+                    break;
+            }
+
+            var equipment = new List<string>();
+            if (areaName.Length > 0)
+            {
+                DataTable rows = new DBHelper().GetTableFromQuery(@"
+                    SELECT [Description]
+                    FROM [Production_Solb].[dbo].[SMPDelayEquipments]
+                    WHERE [StatusID] = 1
+                      AND UPPER(LTRIM(RTRIM(CONVERT(nvarchar(100), [PlantArea])))) IN (
+                          @AreaName,
+                          CASE WHEN @AreaID > 0 THEN CONVERT(nvarchar(11), @AreaID) END,
+                          CASE @AreaID WHEN 2 THEN N'EAF' WHEN 3 THEN N'LF' WHEN 4 THEN N'CCM' END
+                      )",
+                    new SqlParameter("@AreaName", SqlDbType.NVarChar, 100) { Value = areaName },
+                    new SqlParameter("@AreaID", SqlDbType.Int) { Value = areaId });
+
+                equipment.AddRange(rows.Rows.Cast<DataRow>()
+                    .Select(row => Convert.ToString(row["Description"]).Trim())
+                    .Where(description => description.Length > 0));
+            }
+
+            if (!string.IsNullOrWhiteSpace(selectedEquipment))
+            {
+                equipment.Insert(0, selectedEquipment.Trim());
+            }
+
+            return equipment.Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(description => description)
+                .ToList();
+        }
+
         public int UpdateDelayEquipment(
             int delayID,
             string equipments,
@@ -285,12 +340,17 @@ namespace BAL.Repositories
             }
         };
 
-                DataTable dt =
-                    DBHelper.ExecuteDataTable(
-                        "sp_GetCounterMeasureFollowupTracker",
-                        CommandType.StoredProcedure,
-                        parameters
-                    );
+                DataSet result = DBHelper.ExecuteDataSet(@"
+                    EXEC dbo.sp_GetCounterMeasureFollowupTracker @FromDate, @ToDate, @Plant, @Status;
+                    SELECT [ID], [SAPOrderNo] FROM dbo.DelayCounterMeasure
+                    WHERE ISNULL([StatusID], 1) = 1 AND NULLIF(LTRIM(RTRIM([SAPOrderNo])), N'') IS NOT NULL;",
+                    CommandType.Text, parameters);
+
+                DataTable dt = result.Tables.Count > 0 ? result.Tables[0] : null;
+                var sapOrders = result.Tables.Count > 1
+                    ? result.Tables[1].Rows.Cast<DataRow>().ToDictionary(
+                        row => GetInt(row, "ID"), row => GetString(row, "SAPOrderNo"))
+                    : new Dictionary<int, string>();
 
                 if (
                     dt == null ||
@@ -369,6 +429,9 @@ namespace BAL.Repositories
                                 row["Countermeasure"] != DBNull.Value
                                     ? Convert.ToString(row["Countermeasure"])
                                     : "",
+
+                            SAPOrderNo = sapOrders.TryGetValue(GetInt(row, "CounterMeasureID"), out var sapOrder)
+                                ? sapOrder : null,
 
                             SubOrderNumber =
                                 row.Table.Columns.Contains("SubOrderNumber") &&
@@ -1061,14 +1124,12 @@ new SqlParameter(
             {
                 var lst = new List<PlantDelayBLL>();
 
-                SqlParameter[] p = new SqlParameter[0];
-
-                _dt = (new DBHelper().GetTableFromSP)("sp_GetAllDelayAgency");
-                if (_dt != null)
+                DataTable agencyRows = new DBHelper().GetTableFromSP("sp_GetAllDelayAgency");
+                if (agencyRows != null)
                 {
-                    if (_dt.Rows.Count > 0)
+                    if (agencyRows.Rows.Count > 0)
                     {
-                        lst = JArray.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(_dt)).ToObject<List<PlantDelayBLL>>();
+                        lst = JArray.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(agencyRows)).ToObject<List<PlantDelayBLL>>();
                     }
                 }
 
@@ -2156,15 +2217,27 @@ new SqlParameter(
             }
         }
 
+        public string GetSmpMaintenanceAnalysisCode(int delayId)
+        {
+            DataTable rows = new DBHelper().GetTableFromQuery(@"
+                SELECT [AnalysisCode]
+                FROM dbo.SMPDelayDaywise
+                WHERE [ID] = @DelayID;",
+                new SqlParameter("@DelayID", SqlDbType.Int) { Value = delayId });
+
+            return rows.Rows.Count == 0 ? null : GetString(rows.Rows[0], "AnalysisCode");
+        }
+
         public void SaveSmpMaintenanceAnalysis(FailureAnalysisBLL model, string user, string filePath,
             string fileName, string remarks, string[] mtbf, string[] mttr)
         {
             var actions = new XElement("actions");
             foreach (var group in new[] { new { Type = "IncreaseMTBF", Values = mtbf }, new { Type = "DecreaseMTTR", Values = mttr } })
             {
-                foreach (var value in group.Values ?? new string[0])
-                    if (!string.IsNullOrWhiteSpace(value))
-                        actions.Add(new XElement("action", new XAttribute("type", group.Type), value.Trim()));
+                foreach (var value in (group.Values ?? new string[0])
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => value.Trim()).Distinct(StringComparer.Ordinal))
+                    actions.Add(new XElement("action", new XAttribute("type", group.Type), value));
             }
 
             var parameters = new[]
@@ -2180,12 +2253,103 @@ new SqlParameter(
                 new SqlParameter("@FailureCategory1Component", (object)model.FailureCategory1Component ?? DBNull.Value),
                 new SqlParameter("@FailureCategory2RootCause", (object)model.FailureCategory2RootCause ?? DBNull.Value),
                 new SqlParameter("@Additional", SqlDbType.Xml) { Value = actions.ToString() },
-                new SqlParameter("@FilePath", (object)filePath ?? DBNull.Value),
-                new SqlParameter("@FileName", (object)fileName ?? DBNull.Value),
-                new SqlParameter("@FileRemarks", (object)remarks ?? DBNull.Value),
+                new SqlParameter("@FilePath", string.IsNullOrWhiteSpace(filePath) ? (object)DBNull.Value : filePath),
+                new SqlParameter("@FileName", string.IsNullOrWhiteSpace(fileName) ? (object)DBNull.Value : fileName),
+                new SqlParameter("@FileRemarks", string.IsNullOrWhiteSpace(remarks) ? (object)DBNull.Value : remarks),
                 new SqlParameter("@User", user)
             };
-            new DBHelper().ExecuteNonQueryReturn("sp_SaveSMPMaintenanceAnalysis", parameters);
+            DBHelper.ExecuteNonQuery(@"
+                SET NOCOUNT ON;
+                SET XACT_ABORT ON;
+
+                BEGIN TRY
+                    BEGIN TRANSACTION;
+
+                    DECLARE @LockResult int;
+                    EXEC @LockResult = sys.sp_getapplock
+                        @Resource = N'SMPMaintenanceAnalysisCode',
+                        @LockMode = N'Exclusive',
+                        @LockOwner = N'Transaction',
+                        @LockTimeout = 10000;
+
+                    IF @LockResult < 0
+                        RAISERROR('Unable to lock Steel Making analysis code generation.', 16, 1);
+
+                    DECLARE @SaveMTBF1 nvarchar(max) = @IncreaseMTBF1;
+                    DECLARE @SaveMTTR1 nvarchar(max) = @DecreaseMTTR1;
+                    IF @Additional.exist('/actions/action[@type=""IncreaseMTBF""]') = 1 SET @SaveMTBF1 = NULL;
+                    IF @Additional.exist('/actions/action[@type=""DecreaseMTTR""]') = 1 SET @SaveMTTR1 = NULL;
+
+                    DECLARE @NoDynamicActions xml = N'<actions/>';
+                    EXEC dbo.sp_SaveSMPMaintenanceAnalysis
+                        @DelayID, @LastPMDate, @FailureReportStatus, @SAPBreakdownOrder,
+                        @IncreaseMTBF, @DecreaseMTTR, @SaveMTBF1, @SaveMTTR1,
+                        @FailureCategory1Component, @FailureCategory2RootCause,
+                        @NoDynamicActions, @FilePath, @FileName, @FileRemarks, @User;
+
+                    IF @Additional.exist('/actions/action') = 1
+                    BEGIN
+                        DECLARE @NewLine nchar(2) = NCHAR(13) + NCHAR(10);
+                        DECLARE @ExistingMTBF nvarchar(max), @ExistingMTTR nvarchar(max);
+                        SELECT @ExistingMTBF = NULLIF([IncreaseMTBF1], N''),
+                               @ExistingMTTR = NULLIF([DecreaseMTTR1], N'')
+                        FROM dbo.SMPDelayDaywise WHERE [ID] = @DelayID;
+
+                        DECLARE @AppendMTBF nvarchar(max), @AppendMTTR nvarchar(max);
+                        SELECT @AppendMTBF = (
+                            SELECT @NewLine + a.value('.', 'nvarchar(max)') AS [text()]
+                            FROM @Additional.nodes('/actions/action[@type=""IncreaseMTBF""]') AS n(a)
+                            WHERE CHARINDEX(@NewLine + a.value('.', 'nvarchar(max)') + @NewLine,
+                                @NewLine + COALESCE(@ExistingMTBF, N'') + @NewLine) = 0
+                            FOR XML PATH(''), TYPE
+                        ).value('.', 'nvarchar(max)');
+
+                        SELECT @AppendMTTR = (
+                            SELECT @NewLine + a.value('.', 'nvarchar(max)') AS [text()]
+                            FROM @Additional.nodes('/actions/action[@type=""DecreaseMTTR""]') AS n(a)
+                            WHERE CHARINDEX(@NewLine + a.value('.', 'nvarchar(max)') + @NewLine,
+                                @NewLine + COALESCE(@ExistingMTTR, N'') + @NewLine) = 0
+                            FOR XML PATH(''), TYPE
+                        ).value('.', 'nvarchar(max)');
+
+                        UPDATE dbo.SMPDelayDaywise
+                        SET [IncreaseMTBF1] = CASE WHEN @AppendMTBF <> N''
+                                THEN COALESCE(@ExistingMTBF + @AppendMTBF, STUFF(@AppendMTBF, 1, 2, N''))
+                                ELSE [IncreaseMTBF1] END,
+                            [DecreaseMTTR1] = CASE WHEN @AppendMTTR <> N''
+                                THEN COALESCE(@ExistingMTTR + @AppendMTTR, STUFF(@AppendMTTR, 1, 2, N''))
+                                ELSE [DecreaseMTTR1] END
+                        WHERE [ID] = @DelayID;
+                    END
+
+                    IF EXISTS (
+                        SELECT 1 FROM dbo.SMPDelayDaywise
+                        WHERE [ID] = @DelayID
+                          AND NULLIF(LTRIM(RTRIM([AnalysisCode])), N'') IS NULL
+                    )
+                    BEGIN
+                        DECLARE @Generated TABLE ([AnalysisCode] nvarchar(100));
+                        INSERT INTO @Generated EXEC dbo.sp_GenerateMaintenanceAnalysisCode;
+
+                        DECLARE @Code nvarchar(100);
+                        SELECT @Code = [AnalysisCode] FROM @Generated;
+                        IF NULLIF(LTRIM(RTRIM(@Code)), N'') IS NULL
+                            RAISERROR('No maintenance analysis code was generated.', 16, 1);
+
+                        UPDATE dbo.SMPDelayDaywise
+                        SET [AnalysisCode] = @Code
+                        WHERE [ID] = @DelayID;
+                    END
+
+                    COMMIT TRANSACTION;
+                END TRY
+                BEGIN CATCH
+                    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+                    DECLARE @ErrorMessage nvarchar(2048);
+                    SET @ErrorMessage = ERROR_MESSAGE();
+                    RAISERROR(N'%s', 16, 1, @ErrorMessage);
+                END CATCH;",
+                CommandType.Text, parameters);
         }
 
         public int InsertMaintenanceAnalysis(FailureAnalysisBLL model)
@@ -2472,6 +2636,33 @@ new SqlParameter(
             return Convert.ToInt32(
                 dt.Rows[0]["AffectedRows"]
             );
+        }
+
+        public int UpdateSmpDelayCorrection(PlantDelayBLL model)
+        {
+            DataTable result = new DBHelper().GetTableFromQuery(@"
+                SET NOCOUNT ON;
+
+                UPDATE [Production_Solb].[dbo].[SMPDelayDaywise]
+                SET [DelayDescription1] = @DelayDescription1,
+                    [ReasonForOccurence1] = @ReasonForOccurence1,
+                    [ActionTaken1] = @ActionTaken1,
+                    [UpdatedBy] = @UpdatedBy,
+                    [UpdatedDate] = GETDATE()
+                WHERE [ID] = @DelayID AND [StatusID] = 1;
+
+                SELECT @@ROWCOUNT AS AffectedRows;",
+                new SqlParameter("@DelayID", SqlDbType.Int) { Value = model.ID },
+                new SqlParameter("@DelayDescription1", SqlDbType.NVarChar, -1)
+                    { Value = (object)model.DelayDescription1 ?? DBNull.Value },
+                new SqlParameter("@ReasonForOccurence1", SqlDbType.NVarChar, -1)
+                    { Value = (object)model.ReasonForOccurence1 ?? DBNull.Value },
+                new SqlParameter("@ActionTaken1", SqlDbType.NVarChar, -1)
+                    { Value = (object)model.ActionTaken1 ?? DBNull.Value },
+                new SqlParameter("@UpdatedBy", SqlDbType.NVarChar, 100)
+                    { Value = (object)model.UpdatedBy ?? DBNull.Value });
+
+            return Convert.ToInt32(result.Rows[0]["AffectedRows"]);
         }
 
         public int UpdateDelayCorrection(PlantDelayBLL model)

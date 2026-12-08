@@ -119,29 +119,6 @@ namespace ProductionPortal_Solb.Controllers
                 );
 
 
-            /*
-             * Build source-wise Agency dropdowns.
-             *
-             * IMPORTANT:
-             * Agency list is filtered by Date + selected Plant/Area,
-             * but NOT by selected Agency itself.
-             *
-             * SteelMaking -> SMPDelayDaywise
-             * RollingMill -> PlantDelay
-             */
-            List<PlantDelayBLL> steelAgencyRows =
-                repo.GetMaintenanceRecordsBySource(
-                    steelStartDate.Date,
-                    steelEndDate.Date,
-                    "SteelMaking",
-                    steelPlantCsv,
-                    null,
-                    null,
-                    false
-                )
-                ?? new List<PlantDelayBLL>();
-
-
             List<PlantDelayBLL> rollingAgencyRows =
                 repo.GetMaintenanceRecordsBySource(
                     rollingStartDate.Date,
@@ -156,25 +133,14 @@ namespace ProductionPortal_Solb.Controllers
 
 
             List<PlantDelayBLL> steelAgencies =
-                steelAgencyRows
-                    .Where(x =>
-                        x != null &&
-                        !string.IsNullOrWhiteSpace(
-                            x.AgencyName
-                        )
-                    )
-                    .GroupBy(
-                        x => x.AgencyName.Trim(),
-                        StringComparer.OrdinalIgnoreCase
-                    )
-                    .Select(g =>
-                        g.First()
-                    )
-                    .OrderBy(x =>
-                        x.AgencyName
-                    )
+                (repo.GetAllAgency() ?? new List<PlantDelayBLL>())
+                    .Where(agency => !string.IsNullOrWhiteSpace(agency.AgencyName) &&
+                        string.Equals((agency.Area ?? "").Trim(), "Steel Making Plant",
+                            StringComparison.OrdinalIgnoreCase))
+                    .GroupBy(agency => agency.AgencyName.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .Select(group => group.First())
+                    .OrderBy(agency => agency.AgencyName.Trim())
                     .ToList();
-
 
             List<PlantDelayBLL> rollingAgencies =
                 rollingAgencyRows
@@ -288,6 +254,10 @@ namespace ProductionPortal_Solb.Controllers
 
             ViewBag.RollingMillRecords =
                 rollingMillRecords;
+
+            var submittedCountermeasures = new DelayCounterMeasureRepository().GetSubmittedDelayIds();
+            ViewBag.SteelCountermeasureIds = new HashSet<int>(submittedCountermeasures["SteelMaking"]);
+            ViewBag.RollingCountermeasureIds = new HashSet<int>(submittedCountermeasures["RollingMill"]);
 
 
             List<PlantDelayBLL> records =
@@ -478,6 +448,11 @@ namespace ProductionPortal_Solb.Controllers
                     normalizedSource == "SteelMaking"
                 )
                 {
+                    ViewBag.EquipmentItems = repo.GetMaintenanceSteelMakingEquipmentList(
+                        model.Area,
+                        model.Equipments
+                    );
+
                     /*
                      * Steel Making failure-analysis fields live directly
                      * on SMPDelayDaywise.
@@ -490,6 +465,8 @@ namespace ProductionPortal_Solb.Controllers
 
                             DelayID =
                                 model.ID,
+
+                            AnalysisCode = repo.GetSmpMaintenanceAnalysisCode(model.ID),
 
                             LastPMDate =
                                 model.LastPMDate,
@@ -578,8 +555,13 @@ namespace ProductionPortal_Solb.Controllers
             int DelayID,
             string DelayDescription1,
             string ReasonforOccurence1,
-            string ActionTaken1)
+            string ActionTaken1,
+            string source = "RollingMill")
         {
+            bool isSteelMaking = string.Equals(
+                source, "SteelMaking", StringComparison.OrdinalIgnoreCase);
+            string recordSource = isSteelMaking ? "SteelMaking" : "RollingMill";
+
             try
             {
                 if (DelayID <= 0)
@@ -626,12 +608,12 @@ namespace ProductionPortal_Solb.Controllers
                             DateTime.Now
                     };
 
-                int result =
-                    repo.UpdateDelayCorrection(
-                        model
-                    );
+                int result = isSteelMaking
+                    ? repo.UpdateSmpDelayCorrection(model)
+                    : repo.UpdateDelayCorrection(model);
 
-                if (result < 0)
+                bool updated = isSteelMaking ? result > 0 : result < 0;
+                if (updated)
                 {
                     TempData["SuccessMessage"] =
                         "Delay remarks updated successfully.";
@@ -646,7 +628,8 @@ namespace ProductionPortal_Solb.Controllers
                     "detail",
                     new
                     {
-                        id = DelayID
+                        id = DelayID,
+                        source = recordSource
                     }
                 );
             }
@@ -660,7 +643,8 @@ namespace ProductionPortal_Solb.Controllers
                     "detail",
                     new
                     {
-                        id = DelayID
+                        id = DelayID,
+                        source = recordSource
                     }
                 );
             }
@@ -1040,8 +1024,42 @@ namespace ProductionPortal_Solb.Controllers
             string[] plant,
             string[] agency,
             string[] delayType,
-            string tab = null)
+            string tab = null,
+            // The report page form posts tab-prefixed field names.
+            DateTime? steelFromDate = null,
+            DateTime? steelToDate = null,
+            string[] steelPlant = null,
+            string[] steelAgency = null,
+            string[] steelDelayType = null,
+            DateTime? rollingFromDate = null,
+            DateTime? rollingToDate = null,
+            string[] rollingPlant = null,
+            string[] rollingAgency = null,
+            string[] rollingDelayType = null)
         {
+            // Use the filters of the tab the user exported from.
+            // Previously these were ignored, so the Excel always
+            // contained only today's data with no filters.
+            bool isRollingTab =
+                string.Equals((tab ?? "").Trim(), "rolling", StringComparison.OrdinalIgnoreCase);
+
+            if (isRollingTab)
+            {
+                fromDate = fromDate ?? rollingFromDate;
+                toDate = toDate ?? rollingToDate;
+                plant = plant ?? rollingPlant;
+                agency = agency ?? rollingAgency;
+                delayType = delayType ?? rollingDelayType;
+            }
+            else
+            {
+                fromDate = fromDate ?? steelFromDate;
+                toDate = toDate ?? steelToDate;
+                plant = plant ?? steelPlant;
+                agency = agency ?? steelAgency;
+                delayType = delayType ?? steelDelayType;
+            }
+
             DateTime startDate =
                 fromDate ?? DateTime.Today;
 
@@ -1747,15 +1765,12 @@ namespace ProductionPortal_Solb.Controllers
                             NormalizeTrackerPlant(x.Plant, x.SourceType) == plantFilter)
                         .Where(x =>
                             statusFilter.Length == 0 ||
-                            string.Equals(
-                                string.IsNullOrWhiteSpace(x.Status) ? "Open" : x.Status.Trim(),
-                                statusFilter,
-                                StringComparison.OrdinalIgnoreCase) ||
-                            // SMP rows are filtered on the delay's Failure Report Status
-                            // (same rule as sp_GetCounterMeasureFollowupTracker).
-                            (plantFilter == "SMP" &&
-                             string.Equals((x.FailureReportStatus ?? "").Trim(), statusFilter,
-                                 StringComparison.OrdinalIgnoreCase)))
+                            (plantFilter == "SMP"
+                                ? string.Equals((x.FailureReportStatus ?? "").Trim(), statusFilter,
+                                    StringComparison.OrdinalIgnoreCase)
+                                : x.CounterMeasureID > 0 && string.Equals(
+                                    string.IsNullOrWhiteSpace(x.Status) ? "Open" : x.Status.Trim(),
+                                    statusFilter, StringComparison.OrdinalIgnoreCase)))
                         .ToList();
 
                 // SMP summary = Failure Report Status by delay, counted directly

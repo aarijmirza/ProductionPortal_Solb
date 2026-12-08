@@ -5,6 +5,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
 using System.Linq;
+using System.Xml.Linq;
 using WebAPICode.Helpers;
 using static DAL.Models.ViewModel;
 
@@ -93,6 +94,25 @@ namespace BAL.Repositories
                 return 0;
 
             return Convert.ToInt32(dt.Rows[0]["ID"]);
+        }
+
+        public ILookup<string, int> GetSubmittedDelayIds()
+        {
+            DataTable rows = new DBHelper().GetTableFromQuery(@"
+                SELECT N'SteelMaking' AS RecordSource, [SMPDelayID] AS DelayID
+                FROM dbo.DelayCounterMeasure
+                WHERE [RecordSource] = N'SteelMaking' AND [SMPDelayID] > 0
+                  AND ISNULL([StatusID], 1) = 1
+                  AND NULLIF(LTRIM(RTRIM([CounterMeasure])), N'') IS NOT NULL
+                UNION
+                SELECT N'RollingMill' AS RecordSource, [PlantDelayID] AS DelayID
+                FROM dbo.DelayCounterMeasure
+                WHERE ISNULL([RecordSource], N'RollingMill') = N'RollingMill' AND [PlantDelayID] > 0
+                  AND ISNULL([StatusID], 1) = 1
+                  AND NULLIF(LTRIM(RTRIM([CounterMeasure])), N'') IS NOT NULL;");
+
+            return rows.Rows.Cast<DataRow>().ToLookup(
+                row => (string)row["RecordSource"], row => (int)row["DelayID"]);
         }
 
         public DelayCounterMeasureVM GetPageData(
@@ -293,6 +313,10 @@ namespace BAL.Repositories
                 IncreaseMTBF1 = GetString(row, "IncreaseMTBF1"),
                 DecreaseMTTR = GetString(row, "DecreaseMTTR"),
                 DecreaseMTTR1 = GetString(row, "DecreaseMTTR1"),
+                DelayDescription1 = GetString(row, "DelayDescription1"),
+                ReasonForOccurence1 = GetString(row, "ReasonForOccurence1"),
+                ActionTaken1 = GetString(row, "ActionTaken1"),
+                MaintenanceActions = GetString(row, "MaintenanceActions"),
                 SAPBreakdownOrder = GetString(row, "SAPBreakdownOrder"),
                 FailureCategory1Component = GetString(row, "FailureCategory1Component"),
                 FailureCategory2RootCause = GetString(row, "FailureCategory2RootCause"),
@@ -355,11 +379,11 @@ namespace BAL.Repositories
 
                     IncreaseMTBF =
                         steelRow.IncreaseMTBF,
-                    IncreaseMTBF1 = steelRow.IncreaseMTBF1,
+                    IncreaseMTBF1 = GetAdditionalSteelMakingActions(steelRow.IncreaseMTBF1, steelRow.MaintenanceActions, "IncreaseMTBF"),
 
                     DecreaseMTTR =
                         steelRow.DecreaseMTTR,
-                    DecreaseMTTR1 = steelRow.DecreaseMTTR1,
+                    DecreaseMTTR1 = GetAdditionalSteelMakingActions(steelRow.DecreaseMTTR1, steelRow.MaintenanceActions, "DecreaseMTTR"),
 
                     SAPBreakdownOrder =
                         steelRow.SAPBreakdownOrder,
@@ -480,6 +504,20 @@ namespace BAL.Repositories
             };
         }
 
+
+        private static string GetAdditionalSteelMakingActions(string savedText, string savedXml, string actionType)
+        {
+            if (string.IsNullOrWhiteSpace(savedXml))
+                return savedText;
+
+            var legacyActions = XElement.Parse(savedXml).Elements("action")
+                .Where(action => (string)action.Attribute("type") == actionType)
+                .Select(action => action.Value.Trim());
+
+            return string.Join(Environment.NewLine, new[] { savedText }.Concat(legacyActions)
+                .Where(action => !string.IsNullOrWhiteSpace(action))
+                .Distinct(StringComparer.OrdinalIgnoreCase));
+        }
 
         public List<DelayCounterMeasureBLL> GetByPlantDelayID(int plantDelayID, string source = "RollingMill")
         {

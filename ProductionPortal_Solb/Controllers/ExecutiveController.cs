@@ -40,6 +40,21 @@ namespace ProductionPortal_Solb.Controllers
                         selectedFromDate,
                         selectedToDate);
 
+                // Executive Report - Production, Dispatch and Stock.
+                // A failure here must not break the rest of the dashboard.
+                try
+                {
+                    model.FGReport =
+                        repository.GetExecutiveFGReport(selectedToDate);
+                }
+                catch (Exception fgEx)
+                {
+                    model.FGReport = null;
+                    ViewBag.FGReportError =
+                        "Production, Dispatch and Stock report could not be loaded. " +
+                        fgEx.Message;
+                }
+
                 return View("dashboard", model);
             }
             catch (Exception ex)

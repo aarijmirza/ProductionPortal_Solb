@@ -980,28 +980,13 @@ namespace ProductionPortal_Solb.Controllers
             // PRODUCTION DATA
             // =====================================================
 
-            var dischargedData =
-                rm.GetDichargedHeats(
-                    fromDate,
-                    toDate,
-                    selectedPlant,
-                    selectedShift
-                ) ?? new List<BilletDischargingBLL>();
+            DateTime monthStartDate = new DateTime(toDate.Year, toDate.Month, 1);
+            DateTime productionStart = fromDate < monthStartDate ? fromDate : monthStartDate;
+            var productionRows = rm.GetDashboardDischargeRows(
+                productionStart, toDate, selectedPlant, selectedShift);
 
-            DateTime monthStartDate =
-                new DateTime(
-                    toDate.Year,
-                    toDate.Month,
-                    1
-                );
-
-            var monthlyChartData =
-                rm.GetDichargedHeats(
-                    monthStartDate,
-                    toDate,
-                    selectedPlant,
-                    selectedShift
-                ) ?? new List<BilletDischargingBLL>();
+            var dischargedData = productionRows.Where(row => row.Date.Date >= fromDate).ToList();
+            var monthlyChartData = productionRows.Where(row => row.Date.Date >= monthStartDate).ToList();
 
             // =====================================================
             // DELAY DATA

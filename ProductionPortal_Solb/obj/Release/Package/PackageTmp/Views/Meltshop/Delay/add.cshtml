@@ -51,6 +51,11 @@
 @*End XP Breadcrumbbar*@
 
 <div class="xp-contentbar">
+    @if (TempData["ErrorMessage"] is string)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["ErrorMessage"]</div>
+    }
+
     <form action="/delay/SMPadd" id="addprofileform" method="post">
 
         <div class="row">

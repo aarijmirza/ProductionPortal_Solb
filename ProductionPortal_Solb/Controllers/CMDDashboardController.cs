@@ -86,10 +86,8 @@ namespace ProductionPortal_Solb.Controllers
                     new ProductionSummaryVM();
 
                 // =====================================================
-                // RM1 / RM2 ACTUAL = RM PRODUCTION DASHBOARD RULE
-                // Same Finished Product logic as the Rolling Mill
-                // Production Dashboard (sp_GetDichargedHeat), so both
-                // dashboards show the same RM numbers.
+                // RM1 / RM2 ACTUAL = FINISHED PRODUCT SHIFT SUMMARY
+                // Use the same report source and grouping for the CMD totals.
                 // If the query fails, the stored-procedure values stay.
                 // =====================================================
                 try

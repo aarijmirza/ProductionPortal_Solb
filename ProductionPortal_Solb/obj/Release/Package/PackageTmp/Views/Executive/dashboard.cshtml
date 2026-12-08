@@ -2005,6 +2005,61 @@
            PRINT
         ========================================================= */
 
+
+    /* ===== Executive Report - Production, Dispatch and Stock ===== */
+    .fg-report-section {
+        margin-bottom: 16px;
+        margin-top: 16px;
+    }
+
+    .fg-report-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        font-size: 14px;
+    }
+
+        .fg-report-table caption {
+            caption-side: top;
+            text-align: center;
+            font-weight: 700;
+            color: #111;
+            padding: 10px 6px;
+            border: 1px solid #b9b9b9;
+            border-bottom: none;
+            background: #fff;
+        }
+
+        .fg-report-table th {
+            background: #8b0a2e;
+            color: #fff;
+            font-weight: 700;
+            text-align: center;
+            vertical-align: middle;
+            padding: 12px 8px;
+            border: 1px solid #b9b9b9;
+            line-height: 1.3;
+        }
+
+        .fg-report-table td {
+            text-align: center;
+            vertical-align: middle;
+            padding: 14px 8px;
+            border: 1px solid #b9b9b9;
+            font-weight: 700;
+            color: #111;
+        }
+
+        .fg-report-table tr.fg-total td {
+            background: #e6e6e6;
+        }
+
+    .fg-report-note {
+        font-size: 11px;
+        color: #666;
+        margin-top: 6px;
+    }
+
     @@media print {
         @@page {
             size: A4 landscape;
@@ -2553,6 +2608,77 @@
                 </div>
             </div>
 
+        </section>
+
+        <!-- EXECUTIVE REPORT - PRODUCTION, DISPATCH AND STOCK -->
+        @{
+            var fg = dashboard.FGReport;
+            Func<decimal?, string> fgNum = v => v.HasValue ? v.Value.ToString("N2") : "-";
+        }
+        <section class="dashboard-card fg-report-section">
+            <div class="card-body">
+                @if (ViewBag.FGReportError != null)
+                {
+                    <div class="alert alert-warning no-print" style="font-size:12px;">@ViewBag.FGReportError</div>
+                }
+
+                @if (fg != null)
+                {
+                    <div class="table-responsive">
+                        <table class="fg-report-table">
+                            <caption>
+                                Production, Dispatch and Stock
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th>FG</th>
+                                    <th>Production<br />(Day-Ton)</th>
+                                    <th>Production<br />(Acc.-Month-Ton)</th>
+                                    <th>Dispatch<br />(Day-Ton)</th>
+                                    <th>Dispatch<br />(Acc.-Month-Ton)</th>
+                                    <th>Present Stock<br />(Acc.-Month-Ton)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in fg.Rows)
+                                {
+                                    <tr>
+                                        <td>@row.Product</td>
+                                        <td>@row.ProductionDay.ToString("N2")</td>
+                                        <td>@row.ProductionMonth.ToString("N2")</td>
+                                        <td>@fgNum(row.DispatchDay)</td>
+                                        <td>@fgNum(row.DispatchMonth)</td>
+                                        <td>@fgNum(row.PresentStock)</td>
+                                    </tr>
+                                }
+                                <tr class="fg-total">
+                                    <td>Total</td>
+                                    <td>@fg.TotalProductionDay.ToString("N2")</td>
+                                    <td>@fg.TotalProductionMonth.ToString("N2")</td>
+                                    <td>@fgNum(fg.TotalDispatchDay)</td>
+                                    <td>@fgNum(fg.TotalDispatchMonth)</td>
+                                    <td>@fgNum(fg.TotalStock)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="fg-report-note">
+                        @*Production and dispatch: production day @fg.ProductionDate.ToString("dd-MMM-yyyy")
+                        (month from @(new DateTime(fg.ProductionDate.Year, fg.ProductionDate.Month, 1).ToString("dd-MMM"))).
+                        Stock: Supply Chain report of @fg.ReportDate.ToString("dd-MMM-yyyy").
+                        Dispatch is recorded as a total only.*@
+                        @if (!fg.HasStockRecord)
+                        {
+                            <span style="color:#b91c1c;">No Supply Chain stock record for @fg.ReportDate.ToString("dd-MMM-yyyy").</span>
+                        }
+                        @if (!fg.HasDispatchRecord)
+                        {
+                            <span style="color:#b91c1c;">No Supply Chain dispatch record for @fg.ProductionDate.ToString("dd-MMM-yyyy").</span>
+                        }
+                    </div>
+                }
+            </div>
         </section>
 
         <!-- DATA ASSURANCE -->

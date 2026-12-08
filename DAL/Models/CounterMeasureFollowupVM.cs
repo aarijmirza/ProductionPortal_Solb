@@ -51,6 +51,8 @@ namespace DAL.Models
 
         public string Countermeasure { get; set; }
 
+        public string SAPOrderNo { get; set; }
+
         public string SubOrderNumber { get; set; }
 
         public string Responsible { get; set; }

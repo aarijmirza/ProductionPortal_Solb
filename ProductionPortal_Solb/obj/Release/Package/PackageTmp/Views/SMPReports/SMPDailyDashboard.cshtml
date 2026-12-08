@@ -358,6 +358,68 @@
         font-weight: 700;
     }
 
+    /* ---- top row design fix ---- */
+    .kpi-grid {
+        align-items: stretch;
+    }
+
+    .kpi-card {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .kpi-name {
+        min-height: 28px;
+    }
+
+    .kpi-value {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .kpi-target {
+        margin-top: auto;
+        padding-top: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .kpi-diff {
+        font-size: 11px;
+        font-weight: 900;
+        padding: 2px 7px;
+        border-radius: 10px;
+        background: #f1f3f6;
+        color: #384152;
+        white-space: nowrap;
+    }
+
+        .kpi-diff.good {
+            background: #e6f4ea;
+            color: #1e7b34;
+        }
+
+        .kpi-diff.bad {
+            background: #fde8ea;
+            color: #a91435;
+        }
+
+    .delay-name-min { color:#6b7280; font-weight:600; font-size:11px; white-space:nowrap; }
+    .delay-min { white-space:nowrap; }
+        .delay-total-row {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px dashed #d6dbe2;
+        font-size: 12px;
+        font-weight: 900;
+        color: #202632;
+    }
+
     /* ============================
        COMMON CARDS
     ============================ */
@@ -632,7 +694,7 @@
 
     .delay-row {
         display: grid;
-        grid-template-columns: 28px minmax(105px, 1fr) 76px 40px minmax(95px, 1fr);
+        grid-template-columns: 28px minmax(105px, 1fr) 70px 72px minmax(80px, 1fr);
         gap: 8px;
         align-items: center;
         padding: 9px 8px;
@@ -693,17 +755,6 @@
         font-size: 10px;
         line-height: 1.2;
         font-weight: 650;
-    }
-
-    .delay-note {
-        margin-top: 12px;
-        padding: 10px;
-        border-radius: 8px;
-        background: #f5f6f8;
-        color: #303846;
-        font-size: 10px;
-        line-height: 1.4;
-        font-weight: 700;
     }
 
     /* ============================
@@ -1249,83 +1300,51 @@
             </header>
 
             <!-- KPI CARDS -->
+            @{
+                // higherIsBetter: true  -> actual >= target is good
+                //                 false -> actual <= target is good
+                var kpiCards = new[]
+                {
+                    new { Name = "Heat Count", Badge = "H", Value = m.HeatCount, Target = heatTarget, Unit = "heats", Fmt = "N0", Higher = true },
+                    new { Name = "Billet Output (MT)", Badge = "B", Value = m.BilletOutput, Target = m.PeriodTarget, Unit = "MT", Fmt = "N0", Higher = true },
+                    new { Name = "Yield (%)", Badge = "Y", Value = m.Yield, Target = 87m, Unit = "%", Fmt = "N1", Higher = true },
+                    new { Name = "Productivity (t/hr)", Badge = "P", Value = m.Productivity, Target = 140m, Unit = "t/hr", Fmt = "N1", Higher = true },
+                    new { Name = "Power Consumption (EAF-LF)", Badge = "E", Value = m.PowerConsumption, Target = 602m, Unit = "kWh/t", Fmt = "N1", Higher = false },
+                    new { Name = "TTT Time (min)", Badge = "T", Value = m.TapToTap, Target = 60m, Unit = "min", Fmt = "N1", Higher = false },
+                    new { Name = "Power-on Time (min)", Badge = "O", Value = m.PowerOnTime, Target = 48m, Unit = "min", Fmt = "N1", Higher = false },
+                    new { Name = "Heat Weight (t)", Badge = "W", Value = m.HeatWeight, Target = 140m, Unit = "t", Fmt = "N1", Higher = true }
+                };
+            }
+
             <section class="kpi-grid">
+                @foreach (var k in kpiCards)
+                {
+                    bool hasData = k.Value != 0m;
+                    bool isGood = hasData && k.Target > 0m && (k.Higher ? k.Value >= k.Target : k.Value <= k.Target);
+                    string state = !hasData || k.Target <= 0m ? "" : (isGood ? "good" : "bad");
+                    decimal diff = k.Value - k.Target;
 
-                <div class="kpi-card">
-                    <div class="kpi-head">
-                        <div class="kpi-name">Heat Count</div>
-                        <div class="kpi-badge">H</div>
+                    <div class="kpi-card @state">
+                        <div class="kpi-head">
+                            <div class="kpi-name">@k.Name</div>
+                            <div class="kpi-badge">@k.Badge</div>
+                        </div>
+                        <div class="kpi-value">@k.Value.ToString(k.Fmt)</div>
+                        <div class="kpi-target">
+                            <span>Target: @k.Target.ToString(k.Fmt) @k.Unit</span>
+                            @if (hasData && k.Target > 0m)
+                            {
+                                <span class="kpi-diff @state">@(diff >= 0 ? "+" : "")@diff.ToString(k.Fmt)</span>
+                            }
+                        </div>
                     </div>
-                    <div class="kpi-value">@m.HeatCount.ToString("N0")</div>
-                    <div class="kpi-target">Target: @heatTarget.ToString("N0") heats</div>
-                </div>
-
-                <div class="kpi-card good">
-                    <div class="kpi-head">
-                        <div class="kpi-name">Billet Output (MT)</div>
-                        <div class="kpi-badge">B</div>
-                    </div>
-                    <div class="kpi-value">@m.BilletOutput.ToString("N0")</div>
-                    <div class="kpi-target">
-                        Target: @m.PeriodTarget.ToString("N0") MT
-                    </div>
-                </div>
-
-                <div class="kpi-card">
-                    <div class="kpi-head">
-                        <div class="kpi-name">Yield (%)</div>
-                        <div class="kpi-badge">Y</div>
-                    </div>
-                    <div class="kpi-value">@m.Yield.ToString("N0")</div>
-                    <div class="kpi-target">Target: 87%</div>
-                </div>
-
-                <div class="kpi-card good">
-                    <div class="kpi-head">
-                        <div class="kpi-name">Productivity (t/hr)</div>
-                        <div class="kpi-badge">P</div>
-                    </div>
-                    <div class="kpi-value">@m.Productivity.ToString("N0")</div>
-                    <div class="kpi-target">Target: 140 t/hr</div>
-                </div>
-
-                <div class="kpi-card bad">
-                    <div class="kpi-head">
-                        <div class="kpi-name">Power Consumption (EAF-LF)</div>
-                        <div class="kpi-badge">E</div>
-                    </div>
-                    <div class="kpi-value">@m.PowerConsumption.ToString("N0")</div>
-                    <div class="kpi-target">Target: 602 kWh/t</div>
-                </div>
-
-                <div class="kpi-card">
-                    <div class="kpi-head">
-                        <div class="kpi-name">TTT Time (min)</div>
-                        <div class="kpi-badge">T</div>
-                    </div>
-                    <div class="kpi-value">@m.TapToTap.ToString("N0")</div>
-                    <div class="kpi-target">Target: 60 min</div>
-                </div>
-
-                <div class="kpi-card">
-                    <div class="kpi-head">
-                        <div class="kpi-name">Power-on Time (min)</div>
-                        <div class="kpi-badge">O</div>
-                    </div>
-                    <div class="kpi-value">@m.PowerOnTime.ToString("N0")</div>
-                    <div class="kpi-target">Target: 48 min</div>
-                </div>
-
-                <div class="kpi-card bad">
-                    <div class="kpi-head">
-                        <div class="kpi-name">Heat Weight (t)</div>
-                        <div class="kpi-badge">W</div>
-                    </div>
-                    <div class="kpi-value">@m.HeatWeight.ToString("N0")</div>
-                    <div class="kpi-target">Target: 140 t</div>
-                </div>
-
+                }
             </section>
+
+            @if (m.StoredProcedureValues != null && m.StoredProcedureValues.Count > 0)
+            {
+                @Html.Raw("<!-- SP values: " + string.Join("; ", m.StoredProcedureValues.Select(x => x.Key + "=" + x.Value.ToString("0.####"))) + " -->")
+            }
 
             <!-- OVERVIEW -->
             <section class="overview-grid">
@@ -1440,7 +1459,7 @@
                             <i class="fa-regular fa-clock"></i>
                             Top 5 Delays
                         </h3>
-                        <span class="card-note">Minutes</span>
+                        <span class="card-note">Minutes (Total: @m.TopDelaysTotalMinutes.ToString("N0"))</span>
                     </div>
 
                     <div class="card-body">
@@ -1461,13 +1480,13 @@
                                             @(i + 1)
                                         </div>
 
-                                        <div class="delay-name">@delay.DelayName</div>
+                                        <div class="delay-name" title="@delay.DelayName">@delay.DelayName</div>
 
                                         <div class="delay-track @(i == 0 || i == 4 ? "orange" : "")">
                                             <span style="width:@width.ToString("0.##")%;"></span>
                                         </div>
 
-                                        <div class="delay-min">@delay.Minutes.ToString("N0")</div>
+                                        <div class="delay-min">@delay.Minutes.ToString("N0") <span class="delay-name-min">(min)</span></div>
                                         <div class="delay-area">@delay.Area</div>
                                     </div>
                                 }
@@ -1480,9 +1499,14 @@
                             }
                         </div>
 
-                        <div class="delay-note">
-                            Top delays are calculated from SMP day-wise delay columns.
-                        </div>
+                        @if (topDelays.Count > 0)
+                        {
+                            <div class="delay-total-row">
+                                <span>Total duration (Top 5)</span>
+                                <span>@m.TopDelaysTotalMinutes.ToString("N0") min</span>
+                            </div>
+                        }
+
                     </div>
                 </div>
 
@@ -1568,23 +1592,23 @@
                                 <div class="legend-list">
                                     <div class="legend-item">
                                         <span class="legend-color" style="background:#a91435;"></span>
-                                        Operation — @m.OperationShare.ToString("0.0")%
+                                        Operation — @m.OperationShare.ToString("0.0")% (@m.OperationDelayMinutes.ToString("N0") min)
                                     </div>
                                     <div class="legend-item">
                                         <span class="legend-color" style="background:#245f96;"></span>
-                                        Mechanical — @m.MechanicalShare.ToString("0.0")%
+                                        Mechanical — @m.MechanicalShare.ToString("0.0")% (@m.MechanicalDelayMinutes.ToString("N0") min)
                                     </div>
                                     <div class="legend-item">
                                         <span class="legend-color" style="background:#bfc5ce;"></span>
-                                        Electrical — @m.ElectricalShare.ToString("0.0")%
+                                        Electrical — @m.ElectricalShare.ToString("0.0")% (@m.ElectricalDelayMinutes.ToString("N0") min)
                                     </div>
                                     <div class="legend-item">
                                         <span class="legend-color" style="background:#5d9138;"></span>
-                                        Refractory — @m.RefractoryShare.ToString("0.0")%
+                                        Refractory — @m.RefractoryShare.ToString("0.0")% (@m.RefractoryDelayMinutes.ToString("N0") min)
                                     </div>
                                     <div class="legend-item">
                                         <span class="legend-color" style="background:#efa500;"></span>
-                                        Other — @m.OtherShare.ToString("0.0")%
+                                        Other — @m.OtherShare.ToString("0.0")% (@m.OtherDelayMinutes.ToString("N0") min)
                                     </div>
                                 </div>
                             </div>

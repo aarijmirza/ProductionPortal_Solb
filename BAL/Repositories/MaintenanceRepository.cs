@@ -551,82 +551,33 @@ GROUP BY LTRIM(RTRIM(pd.Plant)), LTRIM(RTRIM(fa.FailureCategory2RootCause));";
         }
 
 
-        // =============================================================
-        // RM1 / RM2 FINISHED PRODUCT - SAME RULE AS RM PRODUCTION DASHBOARD
-        // sp_GetDichargedHeat: every active BilletDischarging row takes the
-        // latest active BundlingSection row with the same HeatNo, same day
-        // and same shift, and its TheoriticalWeight is summed.
-        // Returned per day + plant (RM1 / RM2) so Daily, MTD and YTD can be
-        // summed in the controller.
-        // =============================================================
+        // Use the same date, plant, shift and heat grouping as Finished Product Shift Summary.
         public List<KeyValuePair<DateTime, KeyValuePair<string, decimal>>> GetRollingMillFinishedByDay(
             DateTime fromDate,
             DateTime toDate)
         {
-            const string sql = @"
-SELECT  CAST(bd.[Date] AS DATE) AS ProductionDate,
-        LTRIM(RTRIM(ISNULL(bd.Plant, N''))) AS Plant,
-        SUM(ISNULL(bs.TheoriticalWeight, 0)) AS FinishedTon
-FROM    dbo.BilletDischarging bd
-        OUTER APPLY
-        (
-            SELECT TOP 1 bs1.TheoriticalWeight
-            FROM   dbo.BundlingSection bs1
-            WHERE  LTRIM(RTRIM(bs1.HeatNo)) = LTRIM(RTRIM(bd.HeatNo))
-                   AND bs1.[Date] >= CONVERT(DATE, bd.[Date])
-                   AND bs1.[Date] <  DATEADD(DAY, 1, CONVERT(DATE, bd.[Date]))
-                   AND LTRIM(RTRIM(bs1.[Shift])) = LTRIM(RTRIM(bd.[Shift]))
-                   AND bs1.StatusID = 1
-            ORDER BY bs1.ID DESC
-        ) bs
-WHERE   bd.StatusID = 1
-        AND bd.[Date] >= @FromDate
-        AND bd.[Date] <  DATEADD(DAY, 1, @ToDate)
-GROUP BY CAST(bd.[Date] AS DATE), LTRIM(RTRIM(ISNULL(bd.Plant, N'')));";
-
-            var list = new List<KeyValuePair<DateTime, KeyValuePair<string, decimal>>>();
-
-            using (SqlConnection connection = new SqlConnection(connectionString))
-            using (SqlCommand command = new SqlCommand(sql, connection))
-            {
-                command.CommandType = CommandType.Text;
-                command.CommandTimeout = 120;
-                command.Parameters.Add("@FromDate", SqlDbType.Date).Value = fromDate.Date;
-                command.Parameters.Add("@ToDate", SqlDbType.Date).Value = toDate.Date;
-
-                connection.Open();
-
-                using (SqlDataReader reader = command.ExecuteReader())
+            var rows = new RollingMillRepository().GetFinishedProductShiftSummary(fromDate, toDate, null, null);
+            return rows.Where(row => row.Date.HasValue).Select(row => new
                 {
-                    while (reader.Read())
-                    {
-                        string compact = new string(
-                            GetString(reader, "Plant").Where(char.IsLetterOrDigit).ToArray()
-                        ).ToUpperInvariant();
-
-                        string plant =
-                            compact == "RM2" || compact == "RM02" || compact == "ROLLINGMILL2" || compact == "ROLLINGMILL02"
-                                ? "RM2"
-                                : compact == "RM1" || compact == "RM01" || compact == "ROLLINGMILL1" ||
-                                  compact == "ROLLINGMILL01" || compact == "ROLLINGMILL"
-                                    ? "RM1"
-                                    : null;
-
-                        if (plant == null)
-                        {
-                            continue;
-                        }
-
-                        DateTime day = Convert.ToDateTime(reader["ProductionDate"]).Date;
-
-                        list.Add(new KeyValuePair<DateTime, KeyValuePair<string, decimal>>(
-                            day,
-                            new KeyValuePair<string, decimal>(plant, GetDecimal(reader, "FinishedTon"))));
-                    }
-                }
-            }
-
-            return list;
+                    Date = row.Date.Value.Date,
+                    Plant = new string((row.Plant ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant(),
+                    Weight = row.FinishedProductWeight
+                })
+                .Select(row => new
+                {
+                    row.Date,
+                    Plant = row.Plant == "RM2" || row.Plant == "RM02" ||
+                        row.Plant == "ROLLINGMILL2" || row.Plant == "ROLLINGMILL02" ? "RM2" :
+                        row.Plant == "RM1" || row.Plant == "RM01" || row.Plant == "ROLLINGMILL1" ||
+                        row.Plant == "ROLLINGMILL01" || row.Plant == "ROLLINGMILL" ? "RM1" : null,
+                    row.Weight
+                })
+                .Where(row => row.Plant != null)
+                .GroupBy(row => new { row.Date, row.Plant })
+                .Select(group => new KeyValuePair<DateTime, KeyValuePair<string, decimal>>(
+                    group.Key.Date,
+                    new KeyValuePair<string, decimal>(group.Key.Plant, group.Sum(row => row.Weight))))
+                .ToList();
         }
 
 

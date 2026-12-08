@@ -396,7 +396,7 @@
 
                     <div class="col-md-2">
                         <div class="form-group">
-                            <label>Status</label>
+                            <label>@(smpOnly ? "Failure Report Status" : "Countermeasure Status")</label>
 
                             <select name="status"
                                     class="form-control">
@@ -627,6 +627,7 @@
                             <th>Counter Measure ID</th>
                             <th>Countermeasure / Analysis Actions</th>
                             <th>Failure Report Status</th>
+                            <th>SAP Order No.</th>
                             <th>Sub Order No-Counter Measure</th>
                             <th>Responsible</th>
                             <th>Target Date</th>
@@ -738,6 +739,7 @@
                                     </td>
 
                                     <td>@(string.IsNullOrWhiteSpace(item.FailureReportStatus) ? "-" : item.FailureReportStatus)</td>
+                                    <td class="text-center nowrap">@(string.IsNullOrWhiteSpace(item.SAPOrderNo) ? "-" : item.SAPOrderNo)</td>
                                     <td class="text-center nowrap">
                                         @(string.IsNullOrWhiteSpace(item.SubOrderNumber)
                                             ? "-"

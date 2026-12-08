@@ -448,6 +448,12 @@ namespace ProductionPortal_Solb.Controllers
                         selectedAgency.DelayType;
                 }
 
+                if (RequiresEquipmentSelection(data))
+                {
+                    TempData["ErrorMessage"] = "Select the actual equipment before saving this delay.";
+                    return RedirectToAction("add", new { id = data.ID, date = data.Date, shift = data.Shift, plant = data.Plant });
+                }
+
                 /*
                     Recalculate duration for both Insert and Update.
                     Overnight delays are supported.
@@ -1209,6 +1215,19 @@ namespace ProductionPortal_Solb.Controllers
             }
         }
 
+        private static bool RequiresEquipmentSelection(PlantDelayBLL delay)
+        {
+            string equipment = (delay.Equipments ?? "").Trim();
+            bool isEquipmentFailure =
+                string.Equals(delay.AgencyCode, "MM", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(delay.AgencyCode, "EM", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(delay.AgencyName, "Mechanical", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(delay.AgencyName, "Electrical", StringComparison.OrdinalIgnoreCase);
+
+            return string.Equals(equipment, "Unspecified Equipment", StringComparison.OrdinalIgnoreCase) ||
+                (isEquipmentFailure && string.IsNullOrWhiteSpace(equipment));
+        }
+
         [HttpPost]
         public ActionResult SMPadd(PlantDelayBLL data)
         {
@@ -1226,6 +1245,12 @@ namespace ProductionPortal_Solb.Controllers
                     data.AgencyName = selectedAgency.AgencyName;  // Agency ka Name
                     data.AgencyCode = selectedAgency.AgencyCode;  // Agency ka Code
                     data.DelayType = selectedAgency.DelayType;
+                }
+
+                if (RequiresEquipmentSelection(data))
+                {
+                    TempData["ErrorMessage"] = "Select the actual equipment before saving this delay.";
+                    return RedirectToAction("SMPadd");
                 }
 
                 // Delay Code Auto Generate

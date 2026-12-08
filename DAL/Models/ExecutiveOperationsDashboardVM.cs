@@ -22,11 +22,15 @@ namespace DAL.Models
             ManagementActions = new List<ManagementActionVM>();
             ExecutiveTrend = new List<ExecutiveTrendVM>();
             DataValidationIssues = new List<DataValidationIssueVM>();
+            FGReport = new ExecutiveFGReportVM();
         }
 
         public DateTime FromDate { get; set; }
         public DateTime ToDate { get; set; }
         public DateTime GeneratedOn { get; set; }
+
+        // Executive Report - Production, Dispatch and Stock (Rebar / Wire Rod)
+        public ExecutiveFGReportVM FGReport { get; set; }
 
         public ExecutiveSummaryVM Summary { get; set; }
         public ProductionPeriodVM SelectedProduction { get; set; }
@@ -168,5 +172,52 @@ namespace DAL.Models
         public string IssueMessage { get; set; }
         public int AffectedRows { get; set; }
         public string Severity { get; set; }
+    }
+
+    // =================================================================
+    // EXECUTIVE REPORT - PRODUCTION, DISPATCH AND STOCK
+    // Report Date (7:00am) = dashboard To Date.
+    // Production / Dispatch "Day" = previous production day (Report Date - 1).
+    // =================================================================
+    public class ExecutiveFGReportVM
+    {
+        public ExecutiveFGReportVM()
+        {
+            Rows = new List<ExecutiveFGReportRowVM>();
+        }
+
+        public DateTime ReportDate { get; set; }
+        public DateTime ProductionDate { get; set; }
+        public bool HasStockRecord { get; set; }
+        public bool HasDispatchRecord { get; set; }
+
+        public List<ExecutiveFGReportRowVM> Rows { get; set; }
+
+        // Dispatch is only recorded as a total (SupplyChainDaily).
+        public decimal? TotalDispatchDay { get; set; }
+        public decimal? TotalDispatchMonth { get; set; }
+
+        public decimal TotalProductionDay { get { return Rows.Sum(x => x.ProductionDay); } }
+        public decimal TotalProductionMonth { get { return Rows.Sum(x => x.ProductionMonth); } }
+
+        public decimal? TotalStock
+        {
+            get
+            {
+                return Rows.Any(x => x.PresentStock.HasValue)
+                    ? Rows.Sum(x => x.PresentStock ?? 0m)
+                    : (decimal?)null;
+            }
+        }
+    }
+
+    public class ExecutiveFGReportRowVM
+    {
+        public string Product { get; set; }
+        public decimal ProductionDay { get; set; }
+        public decimal ProductionMonth { get; set; }
+        public decimal? DispatchDay { get; set; }
+        public decimal? DispatchMonth { get; set; }
+        public decimal? PresentStock { get; set; }
     }
 }

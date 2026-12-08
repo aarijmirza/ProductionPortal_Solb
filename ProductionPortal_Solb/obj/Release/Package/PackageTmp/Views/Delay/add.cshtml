@@ -58,6 +58,11 @@
 @*End XP Breadcrumbbar*@
 
 <div class="xp-contentbar">
+    @if (TempData["ErrorMessage"] is string)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["ErrorMessage"]</div>
+    }
+
     @using (Html.BeginForm(
         "add",
         "Delay",

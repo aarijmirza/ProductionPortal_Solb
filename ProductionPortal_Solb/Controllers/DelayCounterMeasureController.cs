@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Transactions;
 using System.Web;
 using System.Web.Mvc;
 using static DAL.Models.ViewModel;
@@ -110,228 +111,107 @@ namespace ProductionPortal_Solb.Controllers
             DelayCounterMeasureVM model, string source = "RollingMill")
         {
             source = NormalizeSource(source);
-
-            int plantDelayID =
-                model != null
-                    ? model.PlantDelayID
-                    : 0;
+            int plantDelayID = model != null ? model.PlantDelayID : 0;
+            var uploadedPaths = new List<string>();
 
             try
             {
-                if (
-                    model == null ||
-                    plantDelayID <= 0
-                )
+                if (!ModelState.IsValid || model == null || plantDelayID <= 0)
+                    throw new ArgumentException("Check the countermeasure fields and enter a valid date.");
+
+                var analysis = repo.GetFailureAnalysisByDelayID(plantDelayID, source);
+                if (analysis == null || analysis.ID <= 0)
+                    throw new ArgumentException("Failure Analysis is required before saving countermeasures.");
+
+                var rows = model.CounterMeasures;
+                if (rows == null || rows.Count == 0)
+                    throw new ArgumentException("At least one countermeasure is required.");
+
+                var statuses = new[] { "Open", "In Progress", "Closed", "Overdue" };
+                var descriptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var editedIds = new HashSet<int>();
+                var existing = repo.GetByPlantDelayID(plantDelayID, source)
+                    .Where(item => item.AnalysisID == analysis.ID).ToList();
+
+                for (int index = 0; index < rows.Count; index++)
                 {
-                    throw new Exception(
-                        "Invalid countermeasure request."
-                    );
-                }
+                    var item = rows[index];
+                    if (item == null || item.ID < 0 || string.IsNullOrWhiteSpace(item.CounterMeasure))
+                        throw new ArgumentException("Enter a description for every countermeasure or remove the empty entry.");
 
+                    item.CounterMeasure = item.CounterMeasure.Trim();
+                    if (!descriptions.Add(item.CounterMeasure) || (item.ID > 0 && !editedIds.Add(item.ID)))
+                        throw new ArgumentException("Remove duplicate countermeasures from the form.");
 
-                FailureAnalysisBLL analysis =
-                    repo.GetFailureAnalysisByDelayID(
-                        plantDelayID,
-                        source
-                    );
+                    var status = string.IsNullOrWhiteSpace(item.CounterMeasureStatus)
+                        ? "Open" : statuses.FirstOrDefault(value => string.Equals(value,
+                            item.CounterMeasureStatus.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (status == null)
+                        throw new ArgumentException("Select a valid countermeasure status.");
+                    item.CounterMeasureStatus = status;
 
-                if (
-                    analysis == null ||
-                    analysis.ID <= 0
-                )
-                {
-                    throw new Exception(
-                        "Failure Analysis is required before saving countermeasures."
-                    );
-                }
+                    if ((item.SAPOrderNo ?? "").Trim().Length > 100 ||
+                        (item.SubOrderNumber ?? "").Trim().Length > 50 ||
+                        (item.Responsible ?? "").Trim().Length > 150)
+                        throw new ArgumentException("SAP order, suborder or responsible exceeds its maximum length.");
 
+                    if (existing.Any(saved => saved.ID != item.ID && string.Equals(
+                        (saved.CounterMeasure ?? "").Trim(), item.CounterMeasure, StringComparison.OrdinalIgnoreCase)))
+                        throw new ArgumentException("Countermeasure " + (index + 1) + " already exists for this analysis.");
 
-                List<DelayCounterMeasureBLL> rows =
-                    model.CounterMeasures
-                    ?? new List<DelayCounterMeasureBLL>();
+                    var current = existing.SingleOrDefault(saved => saved.ID == item.ID);
+                    if (item.ID > 0 && current == null)
+                        throw new ArgumentException("An edited countermeasure does not belong to the selected analysis.");
 
-                if (rows.Count == 0)
-                {
-                    throw new Exception(
-                        "At least one countermeasure is required."
-                    );
-                }
-
-
-                string currentUser =
-                    GetCurrentUser();
-
-                int savedCount =
-                    0;
-
-
-                for (
-                    int index = 0;
-                    index < rows.Count;
-                    index++
-                )
-                {
-                    DelayCounterMeasureBLL item =
-                        rows[index];
-
-                    if (
-                        item == null ||
-                        string.IsNullOrWhiteSpace(
-                            item.CounterMeasure
-                        )
-                    )
-                    {
-                        continue;
-                    }
-
-
-                    // Server-side link. Never trust a posted AnalysisID.
-                    item.PlantDelayID =
-                        plantDelayID;
-
+                    item.PlantDelayID = plantDelayID;
                     item.AnalysisID = analysis.ID;
+                    item.CounterMeasureCode = current == null ? null : current.CounterMeasureCode;
+                    item.CounterMeasureA = analysis.FailureCategory1Component;
+                    item.IncreaseMTBF = analysis.IncreaseMTBF;
+                    item.DecreaseMTTR = analysis.DecreaseMTTR;
+                    item.IncreaseMTBF1 = analysis.IncreaseMTBF1;
+                    item.DecreaseMTTR1 = analysis.DecreaseMTTR1;
+                    item.RootCause = analysis.FailureCategory2RootCause;
+                    item.SAPBreakdownOrder = analysis.SAPBreakdownOrder;
+                    item.FailureReportStatus = analysis.FailureReportStatus;
+                    item.EvidenceFile = null;
+                    item.EvidenceFileName = null;
 
-                    if (string.IsNullOrWhiteSpace(
-                        item.CounterMeasureStatus
-                    ))
+                    var file = Request.Files["EvidenceFiles[" + index + "]"];
+                    string path = SaveEvidenceFile(file, plantDelayID, analysis.ID, index);
+                    if (path != null)
                     {
-                        item.CounterMeasureStatus =
-                            "Open";
+                        uploadedPaths.Add(path);
+                        item.EvidenceFile = path;
+                        item.EvidenceFileName = Path.GetFileName(file.FileName);
+                        if (item.EvidenceFileName.Length > 255)
+                            throw new ArgumentException("The evidence attachment filename cannot exceed 255 characters.");
                     }
-
-
-                    // Editing an existing countermeasure: make sure it belongs
-                    // to this delay, and keep the already-saved attachment when
-                    // no new file is uploaded (previously it was wiped to NULL).
-                    DelayCounterMeasureBLL existing = null;
-
-                    if (item.ID > 0)
-                    {
-                        existing = repo.GetByID(item.ID);
-
-                        if (existing == null || existing.PlantDelayID != plantDelayID)
-                        {
-                            throw new Exception(
-                                "Countermeasure ID " + item.ID +
-                                " does not belong to this delay. Reload the page and try again."
-                            );
-                        }
-
-                        item.EvidenceFile = existing.EvidenceFile;
-                        item.EvidenceFileName = existing.EvidenceFileName;
-                        item.CounterMeasureCode = existing.CounterMeasureCode;
-                    }
-
-
-                    HttpPostedFileBase evidenceFile =
-                        Request.Files[
-                            "EvidenceFiles[" +
-                            index +
-                            "]"
-                        ];
-
-
-                    string savedRelativePath =
-                        null;
-
-                    string originalFileName =
-                        null;
-
-
-                    if (
-                        evidenceFile != null &&
-                        evidenceFile.ContentLength > 0
-                    )
-                    {
-                        originalFileName =
-                            Path.GetFileName(
-                                evidenceFile.FileName
-                            );
-
-                        savedRelativePath =
-                            SaveEvidenceFile(
-                                evidenceFile,
-                                plantDelayID,
-                                analysis.ID,
-                                index
-                            );
-
-                        item.EvidenceFile =
-                            savedRelativePath;
-
-                        item.EvidenceFileName =
-                            originalFileName;
-                    }
-
-
-                    int counterMeasureID =
-                        repo.Save(
-                            item,
-                            currentUser,
-                            source
-                        );
-
-
-                    if (counterMeasureID <= 0)
-                    {
-                        DeleteUploadedFile(
-                            savedRelativePath
-                        );
-
-                        throw new Exception(
-                            "Countermeasure " +
-                            (index + 1) +
-                            " could not be saved."
-                        );
-                    }
-
-
-                    item.ID =
-                        counterMeasureID;
-
-                    savedCount++;
                 }
 
-
-                if (savedCount <= 0)
+                string currentUser = GetCurrentUser();
+                using (var transaction = new TransactionScope())
                 {
-                    throw new Exception(
-                        "No valid countermeasure was available to save."
-                    );
+                    for (int index = 0; index < rows.Count; index++)
+                    {
+                        if (repo.Save(rows[index], currentUser, source) <= 0)
+                            throw new InvalidOperationException("Countermeasure " + (index + 1) + " could not be saved.");
+                    }
+                    transaction.Complete();
                 }
 
-
-                TempData["Success"] =
-                    savedCount +
-                    " countermeasure(s) saved/updated successfully against Analysis ID " +
-                    analysis.ID +
-                    ".";
-
-
-                return RedirectToAction(
-                    "add",
-                    new
-                    {
-                        plantDelayID = plantDelayID,
-                        source = source
-                    }
-                );
+                TempData["Success"] = rows.Count +
+                    " countermeasure(s) saved/updated successfully against Analysis ID " + analysis.ID + ".";
             }
             catch (Exception ex)
             {
-                TempData["Error"] =
-                    "Unable to save countermeasures. Error: " +
-                    ex.Message;
+                foreach (string path in uploadedPaths)
+                    DeleteUploadedFile(path);
 
-                return RedirectToAction(
-                    "add",
-                    new
-                    {
-                        plantDelayID = plantDelayID,
-                        source = source
-                    }
-                );
+                TempData["Error"] = "Unable to save countermeasures. " + ex.Message;
             }
+
+            return RedirectToAction("add", new { plantDelayID, source });
         }
 
 

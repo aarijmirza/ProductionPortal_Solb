@@ -54,3 +54,27 @@ MaintenanceController, DelayRepository, DelayCounterMeasureRepository, PlantDela
 
 ## Agency summary completeness
 SMP agency totals now use sp_GetSMPAgencyReportSummary over active SMPDelayDaywise records. DelayRepository, CounterMeasureFollowupVM, MaintenanceController and the tracker view group by agency, retain zero matches for filters and display unrecorded statuses. Verified 9 agencies, 389 delays, 132 closed, 257 without status, and the Closed/date filter. Build and tracker Razor compilation passed.
+
+## Document recheck on 8 December 2026
+
+| Issue | Current verification |
+|---|---|
+| 1 | CMD accumulated plan and SMP production source agree. Nov 1–24 plan is 0 MT and YTD plan is 86,547 MT. November has zero active SMP daily production rows. An approved November daily plan is required to fill the source. |
+| 2 | CMD now reads Finished Product Shift Summary for selected-period, month-to-date and year-to-date RM actuals. The November 24 YTD totals matched 6,496 MT for RM1 and 150,941.315 MT for RM2. |
+| 3 | No unspecified equipment ranked in the seven months tested. Interactive delay forms now reject the placeholder and require equipment on mechanical and electrical delays. |
+| 4 | SMP RCA returned entries in January, February, March and August. The SMP source has no active delays for September through November 24. |
+| 5 | The selected-period closure query returned August, September, October and November results where stored actions existed. November 1–24 returned one closed RM2 action out of five. |
+| 6 | The SMP tracker uses Failure Report Status for both grid and summary. A Closed filter returned 47 distinct reports in both. |
+| 7 | Chrome opened the existing Failure Report for SMP delay 384 from the countermeasure page. Tracker output also contained its link. |
+| 8 | Controller rollback tests on SMP 376 and RM 1814 saved SAP order, suborder and status, retained the source link and rejected duplicate inserts. The new SAP Order No. tracker column returned the saved order and status for both sources. |
+| 9 | All 1,041 tracker rows in the test range matched their source delay code by source and ID. |
+| 10 | Reversed dates normalized to Aug 1–Nov 24. RM2 returned 15 Open and 37 Closed countermeasures. |
+| 11 | Open and Closed action IDs had zero overlap. Historical delay 1330 has four distinct action IDs. |
+| 12 | Jan–Jul displays 616 analysis rows and zero saved actions. The earliest source countermeasure creation date is August 19. Original Jan–Jul countermeasure records are required for a historical backfill. |
+| 13 | Downloaded and opened the November CMD PDF in Chrome. The SOLB Steel logo was visible on the first page. |
+
+Debug solution build passed. The affected report and entry views passed targeted Razor compilation.
+
+## RM dashboard production parity
+
+The Rolling Mill Shift Production Dashboard now uses the same finished-product weight as CMD and the Finished Product Shift Summary, once per plant, date, shift and heat. The August 31 YTD actual matches at 6,496 MT for RM1 and 103,996.742 MT for RM2. The November 24 YTD RM2 actual matches at 150,941.315 MT. Daily and month-to-date values also matched at both cutoffs. The two March heats causing the prior 195.436 MT difference now use the same finished weights.

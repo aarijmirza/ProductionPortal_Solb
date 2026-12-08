@@ -66,6 +66,16 @@
             )
             .ToList();
 
+    if (isSteelMaking)
+    {
+        hasAnalysis = analysis != null && (
+            !string.IsNullOrWhiteSpace(analysis.AnalysisCode) ||
+            hasLastPMDate || hasFailureReportStatus || hasIncreaseMTBF || hasIncreaseMTBF1 ||
+            hasDecreaseMTTR || hasDecreaseMTTR1 || hasSAPBreakdownOrder ||
+            hasFailureCategory1Component || hasFailureCategory2RootCause ||
+            actions.Count > 0 || attachment != null);
+    }
+
     var equipmentItems =
         ViewBag.EquipmentItems as IEnumerable<string>
         ?? new List<string>();
@@ -503,7 +513,7 @@
                                     {
                                         bool isSelected =
                                             string.Equals(
-                                                Model.Equipments ?? "",
+                                                isSteelMaking ? (Model.Equipments ?? "").Trim() : (Model.Equipments ?? ""),
                                                 equipmentItem ?? "",
                                                 StringComparison.OrdinalIgnoreCase
                                             );
@@ -517,8 +527,14 @@
                                 </select>
 
                                 <small class="form-text text-muted">
-                                    Equipment list is filtered for Plant:
-                                    <strong>@(Model.Plant ?? "-")</strong>
+                                    @if (isSteelMaking)
+                                    {
+                                        <span>Equipment list is filtered for area: <strong>@(Model.Area ?? "-")</strong></span>
+                                    }
+                                    else
+                                    {
+                                        <span>Equipment list is filtered for Plant: <strong>@(Model.Plant ?? "-")</strong></span>
+                                    }
                                 </small>
 
                                 @if (
@@ -712,12 +728,26 @@
                        value="@(isSteelMaking ? "SteelMaking" : "RollingMill")" />
                 <input type="hidden" name="StatusID" value="1" />
 
+                if (isSteelMaking)
+                {
+                    var analysisError = TempData["Error"] as string;
+                    var analysisSuccess = TempData["Success"] as string;
+                    if (!string.IsNullOrWhiteSpace(analysisError))
+                    {
+                        <div class="alert alert-danger" role="alert">@analysisError</div>
+                    }
+                    if (!string.IsNullOrWhiteSpace(analysisSuccess))
+                    {
+                        <div class="alert alert-success" role="status">@analysisSuccess</div>
+                    }
+                }
+
                 if (hasAnalysis)
                 {
                     <div class="alert alert-info">
                         Existing analysis found. Filled fields are locked. Empty fields are available for input.
                         <br />
-                        <b>Analysis Code:</b> @(analysis.AnalysisCode ?? "-")
+                        <b>Analysis Code:</b> @(string.IsNullOrWhiteSpace(analysis.AnalysisCode) && isSteelMaking ? "Generated on save" : (analysis.AnalysisCode ?? "-"))
                     </div>
                 }
 

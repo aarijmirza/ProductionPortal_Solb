@@ -256,6 +256,97 @@ namespace BAL.Repositories
             return model;
         }
 
+        // =============================================================
+        // EXECUTIVE REPORT - PRODUCTION, DISPATCH AND STOCK
+        // Production : dbo.BundlingSection.TheoriticalWeight
+        //              Profile RB = Rebar, WR (W...) = Wire Rod
+        //              Day   = production day before the report date
+        //              Month = 1st of that month .. production day
+        // Dispatch   : dbo.SupplyChainDaily (total only) of the production day
+        // Stock      : dbo.SupplyChainDaily.Rebar / WireRodCoil of the report date
+        // =============================================================
+        public ExecutiveFGReportVM GetExecutiveFGReport(DateTime reportDate)
+        {
+            reportDate = reportDate.Date;
+            DateTime productionDate = reportDate.AddDays(-1);
+            DateTime monthStart = new DateTime(productionDate.Year, productionDate.Month, 1);
+
+            var report = new ExecutiveFGReportVM
+            {
+                ReportDate = reportDate,
+                ProductionDate = productionDate
+            };
+
+            var rebar = new ExecutiveFGReportRowVM { Product = "Rebar" };
+            var wireRod = new ExecutiveFGReportRowVM { Product = "Wire Rod" };
+            report.Rows.Add(rebar);
+            report.Rows.Add(wireRod);
+
+            const string sql = @"
+SELECT  CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(B.Profile, N'')))) LIKE N'W%' THEN N'Wire Rod' ELSE N'Rebar' END AS Product,
+        SUM(CASE WHEN B.[Date] >= @ProductionDate AND B.[Date] < DATEADD(DAY, 1, @ProductionDate)
+                 THEN ISNULL(B.TheoriticalWeight, 0) ELSE 0 END) AS DayTon,
+        SUM(ISNULL(B.TheoriticalWeight, 0)) AS MonthTon
+FROM    dbo.BundlingSection B
+WHERE   B.StatusID = 1
+        AND B.[Date] >= @MonthStart
+        AND B.[Date] <  DATEADD(DAY, 1, @ProductionDate)
+GROUP BY CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(B.Profile, N'')))) LIKE N'W%' THEN N'Wire Rod' ELSE N'Rebar' END;
+
+SELECT TOP 1 S.Rebar, S.WireRodCoil
+FROM    dbo.SupplyChainDaily S
+WHERE   ISNULL(S.StatusID, 1) = 1
+        AND S.ReportDate >= @ReportDate
+        AND S.ReportDate <  DATEADD(DAY, 1, @ReportDate)
+ORDER BY S.ID DESC;
+
+SELECT TOP 1 S.DailyDispatch, S.MTDDispatch
+FROM    dbo.SupplyChainDaily S
+WHERE   ISNULL(S.StatusID, 1) = 1
+        AND S.ReportDate >= @ProductionDate
+        AND S.ReportDate <  DATEADD(DAY, 1, @ProductionDate)
+ORDER BY S.ID DESC;";
+
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            using (SqlCommand command = new SqlCommand(sql, connection))
+            {
+                command.CommandType = CommandType.Text;
+                command.CommandTimeout = 120;
+                command.Parameters.Add("@ReportDate", SqlDbType.Date).Value = reportDate;
+                command.Parameters.Add("@ProductionDate", SqlDbType.Date).Value = productionDate;
+                command.Parameters.Add("@MonthStart", SqlDbType.Date).Value = monthStart;
+
+                connection.Open();
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        var row = GetString(reader, "Product") == "Wire Rod" ? wireRod : rebar;
+                        row.ProductionDay += GetDecimal(reader, "DayTon");
+                        row.ProductionMonth += GetDecimal(reader, "MonthTon");
+                    }
+
+                    if (reader.NextResult() && reader.Read())
+                    {
+                        report.HasStockRecord = true;
+                        rebar.PresentStock = GetNullableDecimal(reader, "Rebar");
+                        wireRod.PresentStock = GetNullableDecimal(reader, "WireRodCoil");
+                    }
+
+                    if (reader.NextResult() && reader.Read())
+                    {
+                        report.HasDispatchRecord = true;
+                        report.TotalDispatchDay = GetNullableDecimal(reader, "DailyDispatch");
+                        report.TotalDispatchMonth = GetNullableDecimal(reader, "MTDDispatch");
+                    }
+                }
+            }
+
+            return report;
+        }
+
+
         private static int GetOrdinal(SqlDataReader reader, string columnName)
         {
             for (int index = 0; index < reader.FieldCount; index++)

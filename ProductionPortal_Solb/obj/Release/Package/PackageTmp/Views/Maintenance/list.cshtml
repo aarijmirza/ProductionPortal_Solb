@@ -16,6 +16,9 @@
         rollingMillRecordsObject as IEnumerable<DAL.Models.PlantDelayBLL>
         ?? Enumerable.Empty<DAL.Models.PlantDelayBLL>();
 
+    var steelCountermeasureIds = (object)ViewBag.SteelCountermeasureIds as HashSet<int> ?? new HashSet<int>();
+    var rollingCountermeasureIds = (object)ViewBag.RollingCountermeasureIds as HashSet<int> ?? new HashSet<int>();
+
     var failureAnalysisStatusObject = (object)ViewBag.FailureAnalysisStatus;
     var failureAnalysisStatus =
         failureAnalysisStatusObject as Dictionary<int, bool>
@@ -648,7 +651,7 @@
                                         {
                                             <option value=""
                                                     disabled="disabled">
-                                                No agency found for selected Area / Date
+                                                No active Steel Making agencies
                                             </option>
                                         }
 
@@ -673,7 +676,7 @@
                                                     data-department="@a.Area"
                                                     data-delaytype="@a.DelayType"
                                                     @(isSelected ? "selected" : "")>
-                                                @a.AgencyName
+                                                @agencyValue
                                             </option>
                                         }
 
@@ -768,8 +771,6 @@
                                         <tr>
                                             <th>Date</th>
                                             <th>Area</th>
-                                            <th>Plant</th>
-                                            <th>Shift</th>
                                             <th>Start Time</th>
                                             <th>End Time</th>
                                             <th>Total Duration</th>
@@ -779,6 +780,7 @@
                                             <th>Equipment</th>
                                             <th>Description</th>
                                             <th>Failure Analysis</th>
+                                            <th>Countermeasure</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>
@@ -798,6 +800,8 @@
                                                     failureAnalysisStatus.ContainsKey(item.ID) &&
                                                     failureAnalysisStatus[item.ID];
 
+                                                bool countermeasureSubmitted = steelCountermeasureIds.Contains(item.ID);
+
                                                 <tr>
                                                     <td>
                                                         @(item.Date?.ToString(
@@ -807,8 +811,6 @@
                                                     </td>
 
                                                     <td>@item.Area</td>
-                                                    <td>@item.Plant</td>
-                                                    <td>@item.Shift</td>
                                                     <td>@item.StartTime</td>
                                                     <td>@item.EndTime</td>
                                                     <td>@item.TotalDuration</td>
@@ -831,6 +833,15 @@
                                                                 @(failureAnalysisFilled ? "Filled" : "Pending")
                                                             </span>
 
+                                                        </span>
+                                                    </td>
+
+                                                    <td class="text-center"
+                                                        data-order="@(countermeasureSubmitted ? 1 : 0)"
+                                                        data-search="@(countermeasureSubmitted ? "Submitted" : "Pending")">
+                                                        <span class="failure-analysis-indicator @(countermeasureSubmitted ? "failure-analysis-filled" : "failure-analysis-pending")">
+                                                            <span class="failure-analysis-light"></span>
+                                                            <span>@(countermeasureSubmitted ? "Submitted" : "Pending")</span>
                                                         </span>
                                                     </td>
 
@@ -1100,8 +1111,6 @@
                                         <tr>
                                             <th>Date</th>
                                             <th>Area</th>
-                                            <th>Plant</th>
-                                            <th>Shift</th>
                                             <th>Start Time</th>
                                             <th>End Time</th>
                                             <th>Total Duration</th>
@@ -1111,6 +1120,7 @@
                                             <th>Equipment</th>
                                             <th>Description</th>
                                             <th>Failure Analysis</th>
+                                            <th>Countermeasure</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>
@@ -1130,6 +1140,8 @@
                                                     failureAnalysisStatus.ContainsKey(item.ID) &&
                                                     failureAnalysisStatus[item.ID];
 
+                                                bool countermeasureSubmitted = rollingCountermeasureIds.Contains(item.ID);
+
                                                 <tr>
                                                     <td>
                                                         @(item.Date?.ToString(
@@ -1139,8 +1151,6 @@
                                                     </td>
 
                                                     <td>@item.Area</td>
-                                                    <td>@item.Plant</td>
-                                                    <td>@item.Shift</td>
                                                     <td>@item.StartTime</td>
                                                     <td>@item.EndTime</td>
                                                     <td>@item.TotalDuration</td>
@@ -1163,6 +1173,15 @@
                                                                 @(failureAnalysisFilled ? "Filled" : "Pending")
                                                             </span>
 
+                                                        </span>
+                                                    </td>
+
+                                                    <td class="text-center"
+                                                        data-order="@(countermeasureSubmitted ? 1 : 0)"
+                                                        data-search="@(countermeasureSubmitted ? "Submitted" : "Pending")">
+                                                        <span class="failure-analysis-indicator @(countermeasureSubmitted ? "failure-analysis-filled" : "failure-analysis-pending")">
+                                                            <span class="failure-analysis-light"></span>
+                                                            <span>@(countermeasureSubmitted ? "Submitted" : "Pending")</span>
                                                         </span>
                                                     </td>
 

@@ -12,6 +12,10 @@ namespace DAL.Models
         {
             TopDelays =
                 new List<SMPDelayItemBLL>();
+            OtherDelayDetails =
+                new List<SMPDelayItemBLL>();
+            StoredProcedureValues =
+                new Dictionary<string, decimal>();
 
             DailyProduction =
                 new List<SMPDailyProductionPointBLL>();
@@ -104,6 +108,27 @@ namespace DAL.Models
         public decimal RefractoryShare { get; set; }
 
         public decimal OtherShare { get; set; }
+
+        // Day counts for the selected period (from SMPDayWiseProduction)
+        public int TotalDays { get; set; }
+        public int ProductionDays { get; set; }
+
+        // Delay minutes behind the Availability Breakdown
+        public decimal OperationDelayMinutes { get; set; }
+        public decimal MechanicalDelayMinutes { get; set; }
+        public decimal ElectricalDelayMinutes { get; set; }
+        public decimal RefractoryDelayMinutes { get; set; }
+        public decimal OtherDelayMinutes { get; set; }
+        public List<SMPDelayItemBLL> OtherDelayDetails { get; set; }
+
+        // Values returned by the stored procedure before the C# rules
+        // (kept only for checking; rendered as an HTML comment)
+        public Dictionary<string, decimal> StoredProcedureValues { get; set; }
+
+        public decimal TopDelaysTotalMinutes
+        {
+            get { return TopDelays == null ? 0m : TopDelays.Sum(x => x.Minutes); }
+        }
 
         public List<SMPDelayItemBLL> TopDelays { get; set; }
 
