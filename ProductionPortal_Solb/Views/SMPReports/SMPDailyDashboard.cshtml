@@ -1229,6 +1229,308 @@
         #smpPdfReport.pdf-export-mode .header-meta i {
             display: none !important;
         }
+
+
+    /* ---- SMP page header (hero) ---- */
+    .dashboard-header.smp-hero {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        text-align: left;
+        margin: -22px -22px 20px;
+        padding: 24px 26px;
+        background: linear-gradient(120deg, #5e0b22 0%, #7d102f 35%, #a91435 70%, #c1121f 100%);
+        color: #fff;
+    }
+
+        .dashboard-header.smp-hero::after {
+            content: "";
+            position: absolute;
+            right: -80px;
+            top: -120px;
+            width: 340px;
+            height: 340px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);
+            pointer-events: none;
+        }
+
+    .smp-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        min-width: 0;
+        position: relative;
+        z-index: 1;
+    }
+
+    .smp-hero-logo {
+        background: #fff;
+        border-radius: 14px;
+        padding: 10px 12px;
+        box-shadow: 0 8px 20px rgba(0,0,0,.18);
+        flex: 0 0 auto;
+    }
+
+        .smp-hero-logo img {
+            display: block;
+            width: 110px;
+            height: auto;
+        }
+
+    .smp-hero-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.75);
+        margin-bottom: 3px;
+    }
+
+    .smp-hero h1 {
+        margin: 0;
+        color: #fff;
+        font-size: 28px;
+        line-height: 1.15;
+        font-weight: 900;
+        letter-spacing: -.4px;
+    }
+
+    .smp-hero-sub {
+        margin: 4px 0 10px;
+        font-size: 12.5px;
+        font-weight: 650;
+        color: rgba(255,255,255,.85);
+    }
+
+    .smp-hero-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .smp-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.14);
+        border: 1px solid rgba(255,255,255,.22);
+        font-size: 12px;
+        font-weight: 700;
+        color: #fff;
+        white-space: nowrap;
+    }
+
+    .smp-hero-right {
+        position: relative;
+        z-index: 1;
+    }
+
+    .smp-filter {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(255,255,255,.12);
+        border: 1px solid rgba(255,255,255,.22);
+    }
+
+    .smp-filter-row {
+        display: flex;
+        gap: 8px;
+    }
+
+    .smp-field {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin: 0;
+        flex: 1 1 0;
+    }
+
+        .smp-field span {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.8);
+        }
+
+        .smp-field input {
+            height: 34px;
+            border: none;
+            border-radius: 9px;
+            padding: 0 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1f2937;
+            background: #fff;
+            min-width: 140px;
+        }
+
+    .smp-btn {
+        flex: 1 1 0;
+        height: 34px;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition: transform .12s ease, box-shadow .12s ease;
+    }
+
+        .smp-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px rgba(0,0,0,.18);
+        }
+
+    .smp-btn-primary {
+        border: none;
+        background: #fff;
+        color: #7d102f;
+    }
+
+    .smp-btn-ghost {
+        border: 1px solid rgba(255,255,255,.6);
+        background: transparent;
+        color: #fff;
+    }
+
+        .smp-btn-ghost:disabled {
+            opacity: .6;
+        }
+
+    .smp-quick {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+    }
+
+        .smp-quick a {
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(0,0,0,.15);
+            text-decoration: none;
+        }
+
+            .smp-quick a:hover {
+                background: rgba(255,255,255,.25);
+                color: #fff;
+            }
+
+    @@media (max-width: 991px) {
+        .dashboard-header.smp-hero {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .smp-hero-left {
+            flex-wrap: wrap;
+        }
+    }
+
+    /* PDF: keep the hero, hide web-font icons (html2canvas) */
+    #smpPdfReport.pdf-export-mode .dashboard-header.smp-hero {
+        display: flex !important;
+        margin: -12px -12px 12px !important;
+    }
+
+    #smpPdfReport.pdf-export-mode .smp-chip i {
+        display: none !important;
+    }
+
+
+    /* ---- Lower sections polish ---- */
+    .dashboard-card {
+        border: 1px solid #e3e8ef;
+        border-radius: 16px;
+        box-shadow: 0 6px 20px rgba(17, 24, 39, .06);
+        transition: box-shadow .18s ease, transform .18s ease;
+    }
+
+        .dashboard-card:hover {
+            box-shadow: 0 12px 28px rgba(17, 24, 39, .10);
+            transform: translateY(-2px);
+        }
+
+    .card-header {
+        position: relative;
+        min-height: 52px;
+        padding: 13px 16px 13px 20px;
+        background: linear-gradient(180deg, #ffffff 0%, #fbf5f6 100%);
+        border-bottom: 1px solid #efe3e6;
+    }
+
+        .card-header::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 12px;
+            bottom: 12px;
+            width: 4px;
+            border-radius: 0 4px 4px 0;
+            background: linear-gradient(180deg, var(--brand) 0%, #d1284e 100%);
+        }
+
+    .card-title {
+        font-size: 15px;
+        letter-spacing: -.1px;
+    }
+
+        .card-title i {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(169, 20, 53, .09);
+            font-size: 13px;
+        }
+
+    .card-note {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #f3f5f8;
+        border: 1px solid #e6eaf0;
+        color: #4b5563;
+        font-size: 10.5px;
+    }
+
+    .variance-table tbody tr:nth-child(even) td {
+        background: #fafbfc;
+    }
+
+    .variance-table tbody tr:hover td {
+        background: #fdf3f5;
+    }
+
+    .legend-color {
+        border-radius: 3px;
+    }
+
+    .legend-item {
+        padding: 2px 0;
+    }
+
+    /* PDF: no hover effects */
+    #smpPdfReport.pdf-export-mode .dashboard-card {
+        transform: none !important;
+    }
 </style>
 
 <div class="xp-breadcrumbbar no-print">
@@ -1251,51 +1553,72 @@
 <div class="xp-contentbar">
     <div class="smp-dashboard">
 
-        <div class="dashboard-actions no-print">
-            <button type="button"
-                    class="print-btn"
-                    onclick="downloadSMPDashboardPDF(this)">
-                <i class="fa-solid fa-file-pdf"></i>
-                Download Single Page PDF
-            </button>
-        </div>
-
         <div class="dashboard-shell" id="smpPdfReport">
 
             <!-- HEADER -->
-            <header class="dashboard-header">
-                <div class="header-logo">
-                    <img src="~/assets/images/logo.png" alt="SOLB Steel" />
+            @{
+                int smpPeriodDays = (m.ToDate.Date - m.FromDate.Date).Days + 1;
+                DateTime smpToday = DateTime.Today;
+                DateTime smpYesterday = smpToday.AddDays(-1);
+                DateTime smpMonthStart = new DateTime(smpToday.Year, smpToday.Month, 1);
+            }
+            <header class="dashboard-header smp-hero">
+                <div class="smp-hero-left">
+                    <div class="smp-hero-logo">
+                        <img src="~/assets/images/logo.png" alt="SOLB Steel" />
+                    </div>
+
+                    <div class="smp-hero-text">
+                        <div class="smp-hero-kicker">Steel Making Plant</div>
+                        <h1>SMP Daily Dashboard</h1>
+                        <div class="smp-hero-sub">Production &middot; Utilities &middot; Reliability</div>
+                        <div class="smp-hero-chips">
+                            <span class="smp-chip">
+                                <i class="fa-regular fa-calendar-days"></i>
+                                @(smpPeriodDays == 1 ? m.FromDate.ToString("dddd, dd MMM yyyy") : m.FromDate.ToString("dd MMM yyyy") + " - " + m.ToDate.ToString("dd MMM yyyy"))
+                            </span>
+                            <span class="smp-chip">
+                                <i class="fa-regular fa-clock"></i>
+                                @(smpPeriodDays == 1 ? "Single day" : smpPeriodDays + " days")
+                            </span>
+                            <span class="smp-chip">
+                                <i class="fa-solid fa-industry"></i>
+                                @m.ProductionDays of @m.TotalDays production day(s)
+                            </span>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="header-title">
-                    <h1>Steel Making Plant Dashboard</h1>
-                    <p>Production / Utilities / Reliability</p>
-                </div>
-
-                <div class="header-meta">
-                    <strong>
-                        <i class="fa-regular fa-calendar-days"></i>
-                        From: @m.FromDate.ToString("dd-MMM-yyyy")
-                        &nbsp; To: @m.ToDate.ToString("dd-MMM-yyyy")
-                    </strong>
-
+                <div class="smp-hero-right no-print">
                     <form method="get"
                           action="@Url.Action("SMPDailyDashboard", "SMPReports")"
-                          class="header-filter no-print">
+                          class="smp-filter">
+                        <div class="smp-filter-row">
+                            <label class="smp-field">
+                                <span>From</span>
+                                <input type="date" name="fromDate" value="@m.FromDate.ToString("yyyy-MM-dd")" />
+                            </label>
+                            <label class="smp-field">
+                                <span>To</span>
+                                <input type="date" name="toDate" value="@m.ToDate.ToString("yyyy-MM-dd")" />
+                            </label>
+                        </div>
 
-                        <input type="date"
-                               name="fromDate"
-                               value="@m.FromDate.ToString("yyyy-MM-dd")" />
+                        <div class="smp-filter-row">
+                            <button type="submit" class="smp-btn smp-btn-primary">
+                                <i class="fa-solid fa-rotate"></i> Load
+                            </button>
+                            <button type="button" class="smp-btn smp-btn-ghost" onclick="downloadSMPDashboardPDF(this)">
+                                <i class="fa-solid fa-file-pdf"></i> Download PDF
+                            </button>
+                        </div>
 
-                        <input type="date"
-                               name="toDate"
-                               value="@m.ToDate.ToString("yyyy-MM-dd")" />
-
-                        <button type="submit">Load</button>
+                        <div class="smp-quick">
+                            <a href="@Url.Action("SMPDailyDashboard", "SMPReports", new { fromDate = smpToday.ToString("yyyy-MM-dd"), toDate = smpToday.ToString("yyyy-MM-dd") })">Today</a>
+                            <a href="@Url.Action("SMPDailyDashboard", "SMPReports", new { fromDate = smpYesterday.ToString("yyyy-MM-dd"), toDate = smpYesterday.ToString("yyyy-MM-dd") })">Yesterday</a>
+                            <a href="@Url.Action("SMPDailyDashboard", "SMPReports", new { fromDate = smpMonthStart.ToString("yyyy-MM-dd"), toDate = smpToday.ToString("yyyy-MM-dd") })">This Month</a>
+                        </div>
                     </form>
-
-                    Date Range Management View
                 </div>
             </header>
 
@@ -1575,7 +1898,7 @@
                                         HBI — @m.HBIShare.ToString("0.0")%
                                     </div>
                                     <div class="legend-item">
-                                        <span class="legend-color" style="background:#c7c7c7;"></span>
+                                        <span class="legend-color" style="background:#efa500;"></span>
                                         Scrap — @m.ScrapShare.ToString("0.0")%
                                     </div>
                                 </div>
@@ -1586,7 +1909,7 @@
 
                                 <div class="mini-donut-wrap">
                                     <canvas id="availabilityChart"></canvas>
-                                    <div class="mini-center">@m.Availability.ToString("0.0")%</div>
+                                    <div class="mini-center">@m.AvailableShare.ToString("0.0")%</div>
                                 </div>
 
                                 <div class="legend-list">
@@ -1610,6 +1933,12 @@
                                         <span class="legend-color" style="background:#efa500;"></span>
                                         Other — @m.OtherShare.ToString("0.0")% (@m.OtherDelayMinutes.ToString("N0") min)
                                     </div>
+                                    @if (m.OtherDelayDetails != null && m.OtherDelayDetails.Count > 0)
+                                    {
+                                        <div class="legend-item" style="font-size:10px;color:#6b7280;">
+                                            Other = @string.Join(", ", m.OtherDelayDetails.Select(x => x.DelayName + " " + x.Minutes.ToString("N0") + " min"))
+                                        </div>
+                                    }
                                 </div>
                             </div>
 
@@ -2052,7 +2381,7 @@
                 backgroundColor: [
                     redColor,
                     blueColor,
-                    "#c7c7c7"
+                    "#efa500"
                 ],
                 borderWidth: 0
             }]

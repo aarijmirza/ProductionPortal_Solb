@@ -1,26 +1,733 @@
-﻿@{
-    ViewBag.Title = "Home Page";
+﻿@model BAL.Repositories.PlantDailySummaryVM
+@using System
+@{
+    ViewBag.Title = "Dashboard";
+
+    var s = Model ?? new BAL.Repositories.PlantDailySummaryVM { Date = DateTime.Today, MonthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1) };
+    var smp = s.SMP;
+    DateTime d = s.Date;
+    DateTime today = DateTime.Today;
+    string dIso = d.ToString("yyyy-MM-dd");
+    string monthText = s.MonthStart.ToString("dd MMM") + " - " + d.ToString("dd MMM");
+
+    Func<decimal, string> n0 = v => v.ToString("N0");
+    Func<decimal, string> n1 = v => v.ToString("N1");
+    Func<decimal, decimal, decimal> pct = (a, b) => b > 0m ? Math.Min(100m, Math.Round(a * 100m / b, 1)) : 0m;
+    Func<decimal, string> hm = m => m <= 0m ? "0 min" : (m >= 60m ? ((int)(m / 60m)) + " h " + ((int)(m % 60m)) + " min" : n0(m) + " min");
+
+    decimal smpDayPct = pct(smp.DayProduction, smp.DayPlan);
+    decimal smpMtdPct = pct(smp.MTDProduction, smp.MTDPlan);
+    decimal dispatchPct = pct(s.MTDDispatch, s.MTDDispatchTarget);
+
+    bool anyData = smp.DayProduction > 0m || s.RM1.DayProduction > 0m || s.RM2.DayProduction > 0m ||
+                   smp.DayDowntimeMinutes > 0m || s.RM1.DayDowntimeMinutes > 0m || s.RM2.DayDowntimeMinutes > 0m;
+
+    var rms = new[] { s.RM1, s.RM2 };
 }
 
-<!-- Start XP Breadcrumbbar -->
+<style>
+    .hs-page {
+        max-width: 1480px;
+        margin: 0 auto;
+    }
+
+    /* ---- Header ---- */
+    .hs-hero {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        padding: 22px 26px;
+        margin-bottom: 18px;
+        border-radius: 18px;
+        color: #fff;
+        background: linear-gradient(120deg, #5e0b22 0%, #7d102f 35%, #a6173f 70%, #c1121f 100%);
+        box-shadow: 0 12px 28px rgba(127, 18, 48, .22);
+    }
+
+        .hs-hero::after {
+            content: "";
+            position: absolute;
+            right: -80px;
+            top: -120px;
+            width: 340px;
+            height: 340px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);
+            pointer-events: none;
+        }
+
+    .hs-hero-left {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        min-width: 0;
+    }
+
+    .hs-logo {
+        background: #fff;
+        border-radius: 14px;
+        padding: 10px 12px;
+        box-shadow: 0 8px 20px rgba(0,0,0,.18);
+        flex: 0 0 auto;
+    }
+
+        .hs-logo img {
+            display: block;
+            width: 104px;
+            height: auto;
+        }
+
+    .hs-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.75);
+        margin-bottom: 3px;
+    }
+
+    .hs-hero h1 {
+        margin: 0 0 10px;
+        color: #fff;
+        font-size: 26px;
+        font-weight: 900;
+        line-height: 1.15;
+    }
+
+    .hs-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .hs-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.14);
+        border: 1px solid rgba(255,255,255,.22);
+        font-size: 12px;
+        font-weight: 700;
+        color: #fff;
+        white-space: nowrap;
+    }
+
+    .hs-filter {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        margin: 0;
+        border-radius: 14px;
+        background: rgba(255,255,255,.12);
+        border: 1px solid rgba(255,255,255,.22);
+    }
+
+    .hs-filter-row {
+        display: flex;
+        gap: 8px;
+        align-items: flex-end;
+    }
+
+    .hs-field {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin: 0;
+    }
+
+        .hs-field span {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.8);
+        }
+
+        .hs-field input {
+            height: 34px;
+            border: none;
+            border-radius: 9px;
+            padding: 0 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1f2937;
+            background: #fff;
+            min-width: 170px;
+        }
+
+    .hs-btn {
+        height: 34px;
+        padding: 0 16px;
+        border: none;
+        border-radius: 9px;
+        background: #fff;
+        color: #7d102f;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    .hs-quick {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+    }
+
+        .hs-quick a {
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(0,0,0,.15);
+            text-decoration: none;
+        }
+
+            .hs-quick a:hover {
+                background: rgba(255,255,255,.25);
+                color: #fff;
+            }
+
+    /* ---- Top strip ---- */
+    .hs-strip {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+    }
+
+    .hs-stat {
+        position: relative;
+        overflow: hidden;
+        padding: 14px 16px 14px 20px;
+        border: 1px solid #e6eaf0;
+        border-radius: 16px;
+        background: linear-gradient(160deg, #ffffff 0%, #ffffff 60%, #fbf3f5 100%);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, .06);
+    }
+
+        .hs-stat::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: var(--hs-accent, #a6173f);
+        }
+
+    .hs-stat-label {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: .7px;
+        text-transform: uppercase;
+        color: #6b7280;
+    }
+
+    .hs-stat-value {
+        margin-top: 6px;
+        font-size: 24px;
+        font-weight: 900;
+        color: #1f2937;
+        line-height: 1.1;
+    }
+
+        .hs-stat-value small {
+            font-size: 12px;
+            font-weight: 700;
+            color: #6b7280;
+        }
+
+    .hs-stat-sub {
+        margin-top: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #6b7280;
+    }
+
+    /* ---- Plant cards ---- */
+    .hs-plants {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .hs-plant {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid #e6eaf0;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, .06);
+        transition: box-shadow .18s ease, transform .18s ease;
+    }
+
+        .hs-plant:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 30px rgba(15, 23, 42, .10);
+        }
+
+    .hs-plant-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 18px;
+        color: #fff;
+        background: linear-gradient(120deg, var(--hs-c1) 0%, var(--hs-c2) 100%);
+    }
+
+        .hs-plant-head h3 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 900;
+            color: #fff;
+        }
+
+        .hs-plant-head small {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            opacity: .85;
+        }
+
+    .hs-badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.18);
+        border: 1px solid rgba(255,255,255,.3);
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .hs-plant-body {
+        flex: 1;
+        padding: 16px 18px 14px;
+    }
+
+    .hs-main {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .hs-main-value {
+        font-size: 32px;
+        font-weight: 900;
+        line-height: 1;
+        color: var(--hs-c1);
+    }
+
+        .hs-main-value small {
+            font-size: 13px;
+            font-weight: 700;
+            color: #6b7280;
+        }
+
+    .hs-main-label {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: .6px;
+        color: #6b7280;
+        text-align: right;
+    }
+
+    .hs-bar {
+        height: 8px;
+        border-radius: 999px;
+        background: #eef0f4;
+        overflow: hidden;
+        margin: 10px 0 4px;
+    }
+
+        .hs-bar span {
+            display: block;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--hs-c1), var(--hs-c2));
+        }
+
+    .hs-bar-note {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 700;
+        color: #6b7280;
+    }
+
+    .hs-metrics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    .hs-metric {
+        padding: 10px 12px;
+        border: 1px solid #eef0f4;
+        border-radius: 12px;
+        background: #fafbfc;
+    }
+
+        .hs-metric span {
+            display: block;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+            color: #6b7280;
+        }
+
+        .hs-metric strong {
+            display: block;
+            margin-top: 3px;
+            font-size: 16px;
+            font-weight: 900;
+            color: #1f2937;
+        }
+
+        .hs-metric em {
+            font-style: normal;
+            font-size: 11px;
+            font-weight: 700;
+            color: #6b7280;
+        }
+
+        .hs-metric.bad strong {
+            color: #c1121f;
+        }
+
+        .hs-metric.good strong {
+            color: #198754;
+        }
+
+    .hs-delay {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: #fdf4f6;
+        border: 1px solid #f3dde3;
+        font-size: 12px;
+        color: #374151;
+    }
+
+        .hs-delay b {
+            color: #7d102f;
+        }
+
+        .hs-delay.none {
+            background: #f3faf6;
+            border-color: #d6efe1;
+            color: #198754;
+            font-weight: 700;
+        }
+
+    .hs-plant-foot {
+        padding: 10px 18px 14px;
+    }
+
+        .hs-plant-foot a {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--hs-c1);
+            text-decoration: none;
+        }
+
+            .hs-plant-foot a:hover {
+                text-decoration: underline;
+            }
+
+    .hs-empty {
+        margin-bottom: 16px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: #fff8e6;
+        border: 1px solid #f5e0a8;
+        color: #8a5a00;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+        .hs-empty a {
+            font-weight: 800;
+            color: #7d102f;
+        }
+
+    @@media (max-width: 1199px) {
+        .hs-strip {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .hs-plants {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (max-width: 767px) {
+        .hs-hero {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .hs-hero-left {
+            flex-wrap: wrap;
+        }
+
+        .hs-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+</style>
+
 <div class="xp-breadcrumbbar">
-    <div class="row">
-        <div class="col-md-6 col-lg-6">
-            <h4 class="xp-page-title">Dashboard</h4>
-        </div>
-        <div class="col-md-6 col-lg-6">
-            <div class="xp-breadcrumb">
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="index.html"><i class="icon-home"></i></a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
-                </ol>
+    @*<div class="row">
+                <div class="col-md-6 col-lg-6">
+                    <h4 class="xp-page-title">Dashboard</h4>
+                </div>
+                <div class="col-md-6 col-lg-6">
+                    <div class="xp-breadcrumb">
+                        <ol class="breadcrumb">
+                            <li class="breadcrumb-item"><a href="@Url.Action("Index", "Home")"><i class="icon-home"></i></a></li>
+                            <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
+                        </ol>
+                    </div>
+                </div>
             </div>
+        </div>*@
+
+    <div class="xp-contentbar">
+        <div class="hs-page">
+
+            <!-- HEADER -->
+            <header class="hs-hero">
+                <div class="hs-hero-left">
+                    <div>
+                        <div class="hs-kicker">Daily Summary &middot; SMP &middot; RM1 &middot; RM2</div>
+                        <h1>Plant Summary Dashboard</h1>
+                        <div class="hs-chips">
+                            <span class="hs-chip"><i class="fa fa-calendar"></i> @d.ToString("dddd, dd MMM yyyy")</span>
+                            <span class="hs-chip"><i class="fa fa-calendar-o"></i> Month to date: @monthText</span>
+                            @if (d == today)
+                            {
+                                <span class="hs-chip"><i class="fa fa-clock-o"></i> Today (live)</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <form method="get" action="@Url.Action("Index", "Home")" class="hs-filter">
+                    <div class="hs-filter-row">
+                        <label class="hs-field">
+                            <span>Date</span>
+                            <input type="date" name="date" value="@dIso" />
+                        </label>
+                        <button type="submit" class="hs-btn"><i class="fa fa-refresh"></i> Load</button>
+                    </div>
+                    <div class="hs-quick">
+                        <a href="@Url.Action("Index", "Home", new { date = today.ToString("yyyy-MM-dd") })">Today</a>
+                        <a href="@Url.Action("Index", "Home", new { date = today.AddDays(-1).ToString("yyyy-MM-dd") })">Yesterday</a>
+                    </div>
+                </form>
+            </header>
+
+            @if (ViewBag.SummaryError != null)
+            {
+                <div class="alert alert-warning" style="font-size:12px;">@ViewBag.SummaryError</div>
+            }
+
+            @if (!anyData)
+            {
+                <div class="hs-empty">
+                    No production or delay has been recorded yet for @d.ToString("dd MMM yyyy").
+                    <a href="@Url.Action("Index", "Home", new { date = d.AddDays(-1).ToString("yyyy-MM-dd") })">Show @d.AddDays(-1).ToString("dd MMM")</a>
+                </div>
+            }
+
+            <!-- TOP STRIP -->
+            <section class="hs-strip">
+                <div class="hs-stat" style="--hs-accent:#a6173f;">
+                    <div class="hs-stat-label">SMP Billet (Day)</div>
+                    <div class="hs-stat-value">@n0(smp.DayProduction) <small>MT</small></div>
+                    <div class="hs-stat-sub">MTD @n0(smp.MTDProduction) MT</div>
+                </div>
+                <div class="hs-stat" style="--hs-accent:#245f96;">
+                    <div class="hs-stat-label">RM1 Finished (Day)</div>
+                    <div class="hs-stat-value">@n0(s.RM1.DayProduction) <small>MT</small></div>
+                    <div class="hs-stat-sub">MTD @n0(s.RM1.MTDProduction) MT</div>
+                </div>
+                <div class="hs-stat" style="--hs-accent:#0f766e;">
+                    <div class="hs-stat-label">RM2 Finished (Day)</div>
+                    <div class="hs-stat-value">@n0(s.RM2.DayProduction) <small>MT</small></div>
+                    <div class="hs-stat-sub">MTD @n0(s.RM2.MTDProduction) MT</div>
+                </div>
+                <div class="hs-stat" style="--hs-accent:#efa500;">
+                    <div class="hs-stat-label">Dispatch (Day)</div>
+                    <div class="hs-stat-value">@n0(s.DailyDispatch) <small>MT</small></div>
+                    <div class="hs-stat-sub">MTD @n0(s.MTDDispatch) of @n0(s.MTDDispatchTarget) MT (@n1(dispatchPct)%)</div>
+                </div>
+                <div class="hs-stat" style="--hs-accent:#6f42c1;">
+                    <div class="hs-stat-label">Finished Goods Stock</div>
+                    <div class="hs-stat-value">@n0(s.FinishedGoodsStock) <small>MT</small></div>
+                    <div class="hs-stat-sub">
+                        @(s.SupplyReportDate.HasValue ? "Supply Chain report " + s.SupplyReportDate.Value.ToString("dd MMM yyyy") : "No Supply Chain report")
+                    </div>
+                </div>
+            </section>
+
+            <!-- PLANT CARDS -->
+            <section class="hs-plants">
+
+                <!-- SMP -->
+                <article class="hs-plant" style="--hs-c1:#7d102f; --hs-c2:#c1121f;">
+                    <div class="hs-plant-head">
+                        <div>
+                            <h3>Steel Making Plant</h3>
+                            <small>SMP &middot; Billet production</small>
+                        </div>
+                        <span class="hs-badge">@(smp.DayPlan > 0m ? n1(smpDayPct) + "% of plan" : "No plan")</span>
+                    </div>
+
+                    <div class="hs-plant-body">
+                        <div class="hs-main">
+                            <div class="hs-main-value">@n0(smp.DayProduction) <small>MT</small></div>
+                            <div class="hs-main-label">Day production<br />Plan @n0(smp.DayPlan) MT</div>
+                        </div>
+                        <div class="hs-bar"><span style="width:@(smpDayPct.ToString(System.Globalization.CultureInfo.InvariantCulture))%;"></span></div>
+                        <div class="hs-bar-note">
+                            <span>MTD @n0(smp.MTDProduction) / @n0(smp.MTDPlan) MT</span>
+                            <span>@n1(smpMtdPct)%</span>
+                        </div>
+
+                        <div class="hs-metrics">
+                            <div class="hs-metric">
+                                <span>Heats</span>
+                                <strong>@n0(smp.DayHeats)</strong>
+                                <em>MTD @n0(smp.MTDHeats)</em>
+                            </div>
+                            <div class="hs-metric @(smp.Yield <= 0m ? "" : smp.Yield >= 87m ? "good" : "bad")">
+                                <span>Yield</span>
+                                <strong>@n1(smp.Yield)%</strong>
+                                <em>Target 87.0%</em>
+                            </div>
+                            <div class="hs-metric">
+                                <span>Availability</span>
+                                <strong>@n1(smp.Availability)%</strong>
+                                <em>SMP day-wise</em>
+                            </div>
+                            <div class="hs-metric @(smp.PowerEAFLF <= 0m ? "" : smp.PowerEAFLF <= 602m ? "good" : "bad")">
+                                <span>Power (EAF-LF)</span>
+                                <strong>@n1(smp.PowerEAFLF)</strong>
+                                <em>kWh/t &middot; target 602</em>
+                            </div>
+                            <div class="hs-metric @(smp.TapToTap <= 0m ? "" : smp.TapToTap <= 60m ? "good" : "bad")">
+                                <span>Tap to Tap</span>
+                                <strong>@n1(smp.TapToTap)</strong>
+                                <em>min &middot; target 60</em>
+                            </div>
+                            <div class="hs-metric @(smp.DayDowntimeMinutes > 0m ? "bad" : "")">
+                                <span>Downtime</span>
+                                <strong>@hm(smp.DayDowntimeMinutes)</strong>
+                                <em>MTD @hm(smp.MTDDowntimeMinutes)</em>
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(smp.TopDelay))
+                        {
+                            <div class="hs-delay">
+                                <b>Biggest delay:</b> @smp.TopDelay
+                                (@n0(smp.TopDelayMinutes) min@(string.IsNullOrWhiteSpace(smp.TopDelayAgency) ? "" : ", " + smp.TopDelayAgency))
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="hs-delay none">No delay recorded for this day.</div>
+                        }
+                    </div>
+
+                    <div class="hs-plant-foot">
+                        <a href="@Url.Action("SMPDailyDashboard", "SMPReports", new { fromDate = dIso, toDate = dIso })">Open SMP Daily Dashboard &rarr;</a>
+                    </div>
+                </article>
+
+                @foreach (var p in rms)
+                {
+                    bool isRm2 = p.Plant == "RM2";
+                    string c1 = isRm2 ? "#0b4f57" : "#1c4a7a";
+                    string c2 = isRm2 ? "#0f766e" : "#245f96";
+                    string plantName = isRm2 ? "Rolling Mill 2" : "Rolling Mill 1";
+                    bool powerKnown = p.PowerKwhPerTon > 0m;
+
+                    <!-- @p.Plant -->
+                    <article class="hs-plant" style="--hs-c1:@c1; --hs-c2:@c2;">
+                        <div class="hs-plant-head">
+                            <div>
+                                <h3>@plantName</h3>
+                                <small>@p.Plant &middot; Finished production</small>
+                            </div>
+                            <span class="hs-badge">@(p.DayProduction > 0m ? "Running" : "No production")</span>
+                        </div>
+
+                        <div class="hs-plant-body">
+                            <div class="hs-main">
+                                <div class="hs-main-value">@n0(p.DayProduction) <small>MT</small></div>
+                                <div class="hs-main-label">Day production<br />Bundling section</div>
+                            </div>
+                            <div class="hs-bar"><span style="width:@(p.DayProduction > 0m ? "100" : "0")%;"></span></div>
+                            <div class="hs-bar-note">
+                                <span>MTD @n0(p.MTDProduction) MT</span>
+                                <span>@monthText</span>
+                            </div>
+
+                            <div class="hs-metrics">
+                                <div class="hs-metric @(!powerKnown || p.PowerTarget <= 0m ? "" : p.PowerKwhPerTon <= p.PowerTarget ? "good" : "bad")">
+                                    <span>Power</span>
+                                    <strong>@(powerKnown ? n1(p.PowerKwhPerTon) : "-")</strong>
+                                    <em>kWh/t@(p.PowerTarget > 0m ? " · target " + n0(p.PowerTarget) : "")</em>
+                                </div>
+                                <div class="hs-metric @(p.DayDowntimeMinutes > 0m ? "bad" : "")">
+                                    <span>Downtime</span>
+                                    <strong>@hm(p.DayDowntimeMinutes)</strong>
+                                    <em>MTD @hm(p.MTDDowntimeMinutes)</em>
+                                </div>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(p.TopDelay))
+                            {
+                                <div class="hs-delay">
+                                    <b>Biggest delay:</b> @p.TopDelay
+                                    (@n0(p.TopDelayMinutes) min@(string.IsNullOrWhiteSpace(p.TopDelayAgency) ? "" : ", " + p.TopDelayAgency))
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="hs-delay none">No delay recorded for this day.</div>
+                            }
+                        </div>
+
+                        <div class="hs-plant-foot">
+                            <a href="@Url.Action("ShiftProductionDashboard", "Reporting", new { fromdate = dIso, todate = dIso, plant = plantName, download = "false" })">Open @plantName Dashboard &rarr;</a>
+                        </div>
+                    </article>
+                }
+            </section>
         </div>
     </div>
 </div>
-<!-- End XP Breadcrumbbar -->
-<!-- Start XP Contentbar -->
-<div class="xp-contentbar">
-
-</div>
-<!-- End XP Contentbar -->

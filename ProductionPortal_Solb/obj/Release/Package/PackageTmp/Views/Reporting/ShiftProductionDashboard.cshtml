@@ -1785,6 +1785,378 @@
             margin: 8mm;
         }
     }
+
+
+    /* ---- RM dashboard header (same style as CMD / SMP) ---- */
+    .dashboard-header.rm-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        border-radius: 16px;
+        padding: 22px 26px;
+        background: linear-gradient(120deg, #5e0b22 0%, #7d102f 35%, #a6173f 70%, #c1121f 100%);
+    }
+
+        .dashboard-header.rm-hero::after {
+            right: -80px;
+            top: -120px;
+            width: 340px;
+            height: 340px;
+            background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);
+        }
+
+    .rm-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        min-width: 0;
+        flex: 1 1 520px;
+        position: relative;
+        z-index: 1;
+    }
+
+    .rm-hero-logo {
+        background: #fff;
+        border-radius: 14px;
+        padding: 10px 12px;
+        box-shadow: 0 8px 20px rgba(0,0,0,.18);
+        flex: 0 0 auto;
+    }
+
+        .rm-hero-logo img {
+            display: block;
+            width: 110px;
+            height: auto;
+        }
+
+    .rm-hero-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.75);
+        margin-bottom: 3px;
+    }
+
+    .dashboard-header.rm-hero h3 {
+        font-size: 26px;
+        line-height: 1.15;
+        margin: 0 0 10px;
+    }
+
+    .rm-hero-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .rm-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.14);
+        border: 1px solid rgba(255,255,255,.22);
+        font-size: 12px;
+        font-weight: 700;
+        color: #fff;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rm-hero-right {
+        position: relative;
+        z-index: 1;
+    }
+
+    .rm-filter {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(255,255,255,.12);
+        border: 1px solid rgba(255,255,255,.22);
+        margin: 0;
+    }
+
+    .rm-filter-row {
+        display: flex;
+        gap: 8px;
+    }
+
+    .rm-field {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin: 0;
+        flex: 1 1 0;
+    }
+
+        .rm-field span {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.8);
+        }
+
+        .rm-field input {
+            height: 34px;
+            border: none;
+            border-radius: 9px;
+            padding: 0 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1f2937;
+            background: #fff;
+            min-width: 140px;
+        }
+
+    .rm-btn {
+        flex: 1 1 0;
+        height: 34px;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        padding: 0 12px;
+        transition: transform .12s ease, box-shadow .12s ease;
+    }
+
+        .rm-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px rgba(0,0,0,.18);
+        }
+
+    .rm-btn-primary {
+        border: none;
+        background: #fff;
+        color: #7d102f;
+    }
+
+    .rm-btn-ghost {
+        border: 1px solid rgba(255,255,255,.6);
+        background: transparent;
+        color: #fff;
+    }
+
+        .rm-btn-ghost:disabled {
+            opacity: .6;
+        }
+
+    .rm-quick {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+    }
+
+        .rm-quick a {
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(0,0,0,.15);
+            text-decoration: none;
+        }
+
+            .rm-quick a:hover {
+                background: rgba(255,255,255,.25);
+                color: #fff;
+            }
+
+    @@media (max-width: 991px) {
+        .dashboard-header.rm-hero {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .rm-hero-left {
+            flex-wrap: wrap;
+            flex-basis: auto;
+        }
+    }
+
+    /* PDF capture: web-font icons can turn into boxes */
+    .pdf-exporting .rm-chip i {
+        display: none !important;
+    }
+
+
+    /* ---- Lower sections polish (cards, charts, pills) ---- */
+    .kpi-card {
+        border-radius: 18px;
+        background: linear-gradient(160deg, #ffffff 0%, #ffffff 60%, #fbf3f5 100%);
+    }
+
+        .kpi-card::after {
+            content: "";
+            position: absolute;
+            right: -30px;
+            bottom: -30px;
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: rgba(166, 23, 63, .05);
+            pointer-events: none;
+        }
+
+        .kpi-card .card-body {
+            position: relative;
+            display: block !important;
+        }
+
+        .kpi-card .kpi-icon {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+        }
+
+        .kpi-card .kpi-title {
+            padding-right: 48px;
+            min-height: 30px;
+        }
+
+    .kpi-title {
+        font-size: 10.5px;
+        letter-spacing: .7px;
+    }
+
+    .kpi-value {
+        font-size: 28px;
+        font-weight: 900;
+        color: #7d102f;
+    }
+
+    .kpi-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        font-size: 12px;
+        box-shadow: 0 6px 14px rgba(15, 23, 42, .15);
+    }
+
+    .section-card {
+        border: 1px solid #e6eaf0;
+        border-radius: 18px;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, .06);
+        transition: box-shadow .18s ease, transform .18s ease;
+    }
+
+        .section-card:hover {
+            box-shadow: 0 14px 30px rgba(15, 23, 42, .10);
+            transform: translateY(-2px);
+        }
+
+        .section-card .card-header {
+            position: relative;
+            padding: 15px 18px 14px 24px;
+            background: linear-gradient(180deg, #ffffff 0%, #fbf5f6 100%);
+            border-bottom: 1px solid #f0e4e7;
+            font-size: 15px;
+            font-weight: 900;
+            color: #1f2937;
+        }
+
+            .section-card .card-header::after {
+                content: "";
+                position: absolute;
+                left: 0;
+                top: 14px;
+                bottom: 14px;
+                width: 4px;
+                border-radius: 0 4px 4px 0;
+                background: linear-gradient(180deg, #7d102f 0%, #c1121f 100%);
+            }
+
+    .modern-chart-card::before {
+        height: 3px;
+        background: linear-gradient(90deg, #5e0b22, #a6173f, #c1121f, rgba(193, 18, 31, 0));
+    }
+
+    .modern-chart-card .chart-subtitle {
+        font-size: 11.5px;
+        margin-top: 4px;
+    }
+
+    .chart-metric-pill {
+        border-radius: 12px;
+        background: #fbfbfc;
+    }
+
+        .chart-metric-pill strong {
+            font-size: 12px;
+            white-space: normal;
+            word-break: break-word;
+        }
+
+    .chart-metric-pill {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        min-width: 0;
+    }
+
+        .chart-metric-pill.target-value {
+            background: #fdf4f6;
+        }
+
+    .variance-strip {
+        border-radius: 12px;
+        background: linear-gradient(90deg, #f8fafc 0%, #ffffff 100%);
+    }
+
+        .variance-strip strong {
+            font-size: 13px;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+
+            .variance-strip strong.variance-positive {
+                background: rgba(25, 135, 84, .10);
+            }
+
+            .variance-strip strong.variance-negative {
+                background: rgba(193, 18, 31, .10);
+            }
+
+    .summary-box {
+        border-radius: 16px;
+        border-left: 5px solid #a6173f;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, .06);
+    }
+
+
+    /* KPI row: 2 per line on medium screens, 1 on small */
+    @@media (max-width: 1199px) {
+        .kpi-row > [class*="col-"] {
+            flex: 0 0 50%;
+            max-width: 50%;
+        }
+    }
+
+    @@media (max-width: 575px) {
+        .kpi-row > [class*="col-"] {
+            flex: 0 0 100%;
+            max-width: 100%;
+        }
+    }
+
+    /* PDF capture: no hover movement */
+    .pdf-exporting .kpi-card,
+    .pdf-exporting .section-card {
+        transform: none !important;
+    }
 </style>
 
 <div class="xp-breadcrumbbar no-print">
@@ -1806,35 +2178,101 @@
 
 <div class="xp-contentbar" id="pdfReportArea">
 
-    <div class="dashboard-header">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <h3>SOLB Steel - Rolling Mill Production Dashboard</h3>
-                <small>
-                    <b>
-                        QFM-RM2-1007 |
-                        Date: @ViewBag.ReportDate |
-                        Plant: @(ViewBag.ReportPlant ?? ViewBag.Plant) |
-                        Shift: @ViewBag.ReportShift |
-                        Team: @ViewBag.ReportTeam |
-                        Shift Incharge: @ViewBag.ReportShiftIncharge
-                    </b>
-                </small>
+    @{
+        DateTime rmFrom = ViewBag.From is DateTime ? (DateTime)ViewBag.From : DateTime.Today;
+        DateTime rmTo = ViewBag.To is DateTime ? (DateTime)ViewBag.To : rmFrom;
+        int rmPeriodDays = (rmTo.Date - rmFrom.Date).Days + 1;
+        DateTime rmToday = DateTime.Today;
+        DateTime rmYesterday = rmToday.AddDays(-1);
+        DateTime rmMonthStart = new DateTime(rmToday.Year, rmToday.Month, 1);
+        string rmPlantFilter = Convert.ToString(ViewBag.SelectedPlant);
+        string rmShiftFilter = Convert.ToString(ViewBag.SelectedShift);
+        string rmPlantText = Convert.ToString(ViewBag.ReportPlant ?? ViewBag.Plant);
+        string rmShiftText = Convert.ToString(ViewBag.ReportShift);
+        string rmTeamText = Convert.ToString(ViewBag.ReportTeam);
+        string rmInchargeText = Convert.ToString(ViewBag.ReportShiftIncharge);
+    }
+
+    <div class="dashboard-header rm-hero">
+        <div class="rm-hero-left">
+            <div class="rm-hero-logo">
+                <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" />
             </div>
-            <div class="col-md-4 text-right no-print">
-                <button type="button"
-                        class="btn btn-light btn-sm"
-                        id="btnSaveOnePagePdf"
-                        onclick="saveDashboardAsOnePagePdf(this)">
-                    <i class="fa fa-file-pdf-o"></i>
-                    Save One-Page PDF
-                </button>
+
+            <div class="rm-hero-text">
+                <div class="rm-hero-kicker">Rolling Mill &middot; QFM-RM2-1007</div>
+                <h3>Rolling Mill Production Dashboard</h3>
+                <div class="rm-hero-chips">
+                    <span class="rm-chip">
+                        <i class="fa fa-calendar"></i>
+                        @(rmPeriodDays == 1 ? rmFrom.ToString("dddd, dd MMM yyyy") : rmFrom.ToString("dd MMM yyyy") + " - " + rmTo.ToString("dd MMM yyyy"))
+                    </span>
+                    <span class="rm-chip">
+                        <i class="fa fa-industry"></i>
+                        Plant: @(string.IsNullOrWhiteSpace(rmPlantText) ? "All" : rmPlantText)
+                    </span>
+                    <span class="rm-chip">
+                        <i class="fa fa-clock-o"></i>
+                        Shift: @(string.IsNullOrWhiteSpace(rmShiftText) ? "All" : rmShiftText)
+                    </span>
+                    <span class="rm-chip">
+                        <i class="fa fa-users"></i>
+                        Team: @(string.IsNullOrWhiteSpace(rmTeamText) ? "-" : rmTeamText)
+                    </span>
+                    <span class="rm-chip">
+                        <i class="fa fa-user"></i>
+                        Shift Incharge: @(string.IsNullOrWhiteSpace(rmInchargeText) ? "-" : rmInchargeText)
+                    </span>
+                </div>
             </div>
+        </div>
+
+        <div class="rm-hero-right no-print">
+            <form method="get" action="@Url.Action("ShiftProductionDashboard", "Reporting")" class="rm-filter">
+                @if (!string.IsNullOrWhiteSpace(rmPlantFilter))
+                {
+                    <input type="hidden" name="plant" value="@rmPlantFilter" />
+                }
+                @if (!string.IsNullOrWhiteSpace(rmShiftFilter))
+                {
+                    <input type="hidden" name="shift" value="@rmShiftFilter" />
+                }
+                <input type="hidden" name="download" value="false" />
+
+                <div class="rm-filter-row">
+                    <label class="rm-field">
+                        <span>From</span>
+                        <input type="date" name="fromdate" value="@rmFrom.ToString("yyyy-MM-dd")" />
+                    </label>
+                    <label class="rm-field">
+                        <span>To</span>
+                        <input type="date" name="todate" value="@rmTo.ToString("yyyy-MM-dd")" />
+                    </label>
+                </div>
+
+                <div class="rm-filter-row">
+                    <button type="submit" class="rm-btn rm-btn-primary">
+                        <i class="fa fa-refresh"></i> Load
+                    </button>
+                    <button type="button"
+                            class="rm-btn rm-btn-ghost"
+                            id="btnSaveOnePagePdf"
+                            onclick="saveDashboardAsOnePagePdf(this)">
+                        <i class="fa fa-file-pdf-o"></i> Save One-Page PDF
+                    </button>
+                </div>
+
+                <div class="rm-quick">
+                    <a href="@Url.Action("ShiftProductionDashboard", "Reporting", new { fromdate = rmToday.ToString("yyyy-MM-dd"), todate = rmToday.ToString("yyyy-MM-dd"), plant = rmPlantFilter, shift = rmShiftFilter, download = "false" })">Today</a>
+                    <a href="@Url.Action("ShiftProductionDashboard", "Reporting", new { fromdate = rmYesterday.ToString("yyyy-MM-dd"), todate = rmYesterday.ToString("yyyy-MM-dd"), plant = rmPlantFilter, shift = rmShiftFilter, download = "false" })">Yesterday</a>
+                    <a href="@Url.Action("ShiftProductionDashboard", "Reporting", new { fromdate = rmMonthStart.ToString("yyyy-MM-dd"), todate = rmToday.ToString("yyyy-MM-dd"), plant = rmPlantFilter, shift = rmShiftFilter, download = "false" })">This Month</a>
+                </div>
+            </form>
         </div>
     </div>
 
     <!-- KPI CARDS -->
-    <div class="row">
+    <div class="row kpi-row">
 
         <div class="col-md-3">
             <div class="card kpi-card">

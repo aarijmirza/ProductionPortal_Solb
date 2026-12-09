@@ -213,6 +213,7 @@
                                 }
                                 <ul class="xp-vertical-submenu">
                                     <li><a href="@Url.Action("list", "Executive")">EXECUTIVE DASHBOARD</a></li>
+                                    <li><a href="@Url.Action("FGReport", "Executive")">PRODUCTION, DISPATCH &amp; STOCK</a></li>
                                 </ul>
                             </li>
 
@@ -401,7 +402,7 @@
                             }
 
                             @* CMD MAINTENANCE - No separate CMD role available, so kept Admin/User *@
-                            if (isAdmin || isUser)
+                            if (isAdmin || isUser || isSteelMaking)
                             {
                                 <li>
                                     <a href="javascript:void(0);">

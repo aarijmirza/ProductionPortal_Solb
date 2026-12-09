@@ -71,6 +71,206 @@
             font-size: 13px;
         }
 
+    /* ---- CMD page header ---- */
+    .cmd-hero {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        background: linear-gradient(120deg, #5e0b22 0%, #7d102f 35%, #a6173f 70%, #c1121f 100%);
+        padding: 22px 26px;
+    }
+
+        .cmd-hero::after {
+            content: "";
+            position: absolute;
+            right: -80px;
+            top: -120px;
+            width: 340px;
+            height: 340px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);
+            pointer-events: none;
+        }
+
+    .cmd-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        min-width: 0;
+        position: relative;
+        z-index: 1;
+    }
+
+    .cmd-hero-logo {
+        background: #fff;
+        border-radius: 14px;
+        padding: 10px 12px;
+        box-shadow: 0 8px 20px rgba(0,0,0,.18);
+        flex: 0 0 auto;
+    }
+
+        .cmd-hero-logo img {
+            display: block;
+            width: 110px;
+            height: auto;
+        }
+
+    .cmd-hero-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.75);
+        margin-bottom: 4px;
+    }
+
+    .cmd-hero h3 {
+        font-size: 24px;
+        line-height: 1.2;
+        margin: 0 0 10px;
+    }
+
+    .cmd-hero-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .cmd-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.14);
+        border: 1px solid rgba(255,255,255,.22);
+        font-size: 12px;
+        font-weight: 700;
+        color: #fff;
+        white-space: nowrap;
+    }
+
+    .cmd-hero-right {
+        position: relative;
+        z-index: 1;
+    }
+
+    .cmd-filter {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(255,255,255,.12);
+        border: 1px solid rgba(255,255,255,.22);
+        backdrop-filter: blur(4px);
+    }
+
+    .cmd-filter-row {
+        display: flex;
+        gap: 8px;
+    }
+
+    .cmd-field {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin: 0;
+        flex: 1 1 0;
+    }
+
+        .cmd-field span {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.8);
+        }
+
+        .cmd-field input {
+            height: 34px;
+            border: none;
+            border-radius: 9px;
+            padding: 0 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1f2937;
+            background: #fff;
+            min-width: 140px;
+        }
+
+    .cmd-btn {
+        flex: 1 1 0;
+        height: 34px;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition: transform .12s ease, box-shadow .12s ease;
+    }
+
+        .cmd-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px rgba(0,0,0,.18);
+        }
+
+    .cmd-btn-primary {
+        border: none;
+        background: #fff;
+        color: #7d102f;
+    }
+
+    .cmd-btn-ghost {
+        border: 1px solid rgba(255,255,255,.6);
+        background: transparent;
+        color: #fff;
+    }
+
+        .cmd-btn-ghost:disabled {
+            opacity: .6;
+        }
+
+    .cmd-quick {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+    }
+
+        .cmd-quick a {
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(0,0,0,.15);
+            text-decoration: none;
+        }
+
+            .cmd-quick a:hover {
+                background: rgba(255,255,255,.25);
+                color: #fff;
+            }
+
+    @@media (max-width: 991px) {
+        .cmd-hero {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .cmd-hero-left {
+            flex-wrap: wrap;
+        }
+    }
+
     .top-grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -441,8 +641,80 @@
     }
 
     .downtime-body {
-        padding: 40px 14px 14px;
+        padding: 18px 14px 14px;
     }
+
+    /* ---- Downtime card header ---- */
+    .downtime-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        text-align: left;
+        padding: 12px 16px;
+        background: linear-gradient(120deg, #7d102f 0%, #a6173f 55%, #c1121f 100%);
+        border-bottom: 3px solid rgba(255, 255, 255, .18);
+        box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .08);
+    }
+
+    .downtime-head .dh-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .downtime-head .dh-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, .16);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex: 0 0 auto;
+    }
+
+    .downtime-head .dh-title {
+        font-size: 15px;
+        font-weight: 900;
+        line-height: 1.15;
+        white-space: nowrap;
+    }
+
+    .downtime-head .dh-sub {
+        font-size: 10.5px;
+        font-weight: 600;
+        opacity: .85;
+        margin-top: 2px;
+        white-space: nowrap;
+    }
+
+    .downtime-head .dh-pill {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        padding: 5px 10px;
+        border-radius: 10px;
+        background: #fff;
+        line-height: 1.1;
+        flex: 0 0 auto;
+    }
+
+    .downtime-head .dh-pill-value {
+        font-size: 14px;
+        font-weight: 900;
+    }
+
+    .downtime-head .dh-pill-target {
+        font-size: 9.5px;
+        font-weight: 700;
+        color: #66717d;
+    }
+
+    .downtime-head .dh-pill.target-exceeded .dh-pill-value { color: #c1121f; }
+    .downtime-head .dh-pill.target-ok .dh-pill-value { color: #198754; }
 
     .downtime-caption {
         color: #66717d;
@@ -1526,47 +1798,67 @@
 
 <div class="xp-contentbar" id="cmdDashboardPDF">
 
-    <div class="dashboard-header">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" style="display:block; max-width:140px; width:100%; height:auto; background:#fff; border-radius:4px; padding:5px; margin-bottom:8px;" />
-                <h3>SOLB Steel - CMD Daily Performance Dashboard</h3>
-                <small>
-                    <b>
-                        Date: @Model.FromDate.ToString("dd MMM yyyy") - @Model.ToDate.ToString("dd MMM yyyy") |
-                        Report: CMD Daily Performance Report
-                    </b>
-                </small>
+    @{
+        int cmdPeriodDays = (Model.ToDate.Date - Model.FromDate.Date).Days + 1;
+        DateTime cmdToday = DateTime.Today;
+        DateTime cmdYesterday = cmdToday.AddDays(-1);
+        DateTime cmdMonthStart = new DateTime(cmdToday.Year, cmdToday.Month, 1);
+    }
+
+    <div class="dashboard-header cmd-hero">
+        <div class="cmd-hero-left">
+            <div class="cmd-hero-logo">
+                <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" />
             </div>
 
-            <div class="col-md-4 text-right no-print">
-                <form method="get"
-                      action="@Url.Action("dashboard")"
-                      class="form-inline justify-content-end">
-
-                    <input type="date"
-                           name="fromDate"
-                           value="@Model.FromDate.ToString("yyyy-MM-dd")"
-                           class="form-control form-control-sm mr-2" />
-
-                    <input type="date"
-                           name="toDate"
-                           value="@Model.ToDate.ToString("yyyy-MM-dd")"
-                           class="form-control form-control-sm mr-2" />
-
-                    <button type="submit"
-                            class="btn btn-light btn-sm mr-2">
-                        Load
-                    </button>
-
-                    <button type="button"
-                            class="btn btn-light btn-sm"
-                            onclick="printCMDReport(event)">
-                        <i class="fa fa-file-pdf-o"></i>
-                        Download PDF
-                    </button>
-                </form>
+            <div class="cmd-hero-text">
+                <div class="cmd-hero-kicker">Central Maintenance Department</div>
+                <h3>CMD Daily Performance Dashboard</h3>
+                <div class="cmd-hero-chips">
+                    <span class="cmd-chip">
+                        <i class="fa fa-calendar"></i>
+                        @(cmdPeriodDays == 1 ? Model.FromDate.ToString("dddd, dd MMM yyyy") : Model.FromDate.ToString("dd MMM yyyy") + " - " + Model.ToDate.ToString("dd MMM yyyy"))
+                    </span>
+                    <span class="cmd-chip">
+                        <i class="fa fa-clock-o fa-clock"></i>
+                        @(cmdPeriodDays == 1 ? "Single day" : cmdPeriodDays + " days")
+                    </span>
+                    <span class="cmd-chip">
+                        <i class="fa fa-industry"></i>
+                        SMP &middot; RM1 &middot; RM2
+                    </span>
+                </div>
             </div>
+        </div>
+
+        <div class="cmd-hero-right no-print">
+            <form method="get" action="@Url.Action("dashboard")" class="cmd-filter">
+                <div class="cmd-filter-row">
+                    <label class="cmd-field">
+                        <span>From</span>
+                        <input type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" />
+                    </label>
+                    <label class="cmd-field">
+                        <span>To</span>
+                        <input type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" />
+                    </label>
+                </div>
+
+                <div class="cmd-filter-row">
+                    <button type="submit" class="cmd-btn cmd-btn-primary">
+                        <i class="fa fa-refresh fa-rotate"></i> Load
+                    </button>
+                    <button type="button" class="cmd-btn cmd-btn-ghost" onclick="printCMDReport(event)">
+                        <i class="fa fa-file-pdf-o fa-file-pdf"></i> Download PDF
+                    </button>
+                </div>
+
+                <div class="cmd-quick">
+                    <a href="@Url.Action("dashboard", new { fromDate = cmdToday.ToString("yyyy-MM-dd"), toDate = cmdToday.ToString("yyyy-MM-dd") })">Today</a>
+                    <a href="@Url.Action("dashboard", new { fromDate = cmdYesterday.ToString("yyyy-MM-dd"), toDate = cmdYesterday.ToString("yyyy-MM-dd") })">Yesterday</a>
+                    <a href="@Url.Action("dashboard", new { fromDate = cmdMonthStart.ToString("yyyy-MM-dd"), toDate = cmdToday.ToString("yyyy-MM-dd") })">This Month</a>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -1774,7 +2066,22 @@
             string mtdTotalStatusClass = mtdTotal > totalTarget ? "target-exceeded" : "target-ok";
 
             <div class="pie-box downtime-card">
-                <div class="red-head pie-title">@plant Downtime %</div>
+                <div class="red-head pie-title downtime-head">
+                    <div class="dh-left">
+                        <span class="dh-icon"><i class="fa fa-clock-o fa-clock"></i></span>
+                        <div class="dh-text">
+                            <div class="dh-title">@plant Downtime %</div>
+                            <div class="dh-sub">
+                                DTD @Model.FromDate.ToString("dd MMM")@(Model.ToDate.Date != Model.FromDate.Date ? " - " + Model.ToDate.ToString("dd MMM") : "")
+                                &middot; MTD from 01 @Model.ToDate.ToString("MMM")
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dh-pill @dtdTotalStatusClass" title="DTD total downtime vs target">
+                        <span class="dh-pill-value">@dtdTotal.ToString("0.00")%</span>
+                        <span class="dh-pill-target">Target @totalTarget.ToString("0.00")%</span>
+                    </div>
+                </div>
 
                 <div class="downtime-body">
                     @*<div class="downtime-caption">

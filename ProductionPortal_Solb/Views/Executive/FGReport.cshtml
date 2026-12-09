@@ -1,0 +1,672 @@
+﻿@model DAL.Models.ExecutiveFGReportVM
+@using System
+@using System.Linq
+
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewBag.Title = "Production, Dispatch and Stock";
+
+    var fg = Model ?? new DAL.Models.ExecutiveFGReportVM { ReportDate = DateTime.Today, ProductionDate = DateTime.Today.AddDays(-1) };
+    Func<decimal?, string> fgNum = v => v.HasValue ? v.Value.ToString("N2") : "-";
+
+    DateTime fgToday = DateTime.Today;
+    DateTime fgYesterday = fgToday.AddDays(-1);
+    DateTime fgMonthStart = new DateTime(fg.ProductionDate.Year, fg.ProductionDate.Month, 1);
+    string pdfFileName = "Production_Dispatch_Stock_" + fg.ReportDate.ToString("yyyyMMdd") + ".pdf";
+}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+    .fgr-page {
+        max-width: 1480px;
+        margin: 0 auto;
+    }
+
+    .fgr-shell {
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 8px 28px rgba(17, 24, 39, .08);
+        overflow: hidden;
+    }
+
+    /* ---- Header (same style as CMD / SMP / RM dashboards) ---- */
+    .fgr-hero {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        padding: 24px 26px;
+        color: #fff;
+        background: linear-gradient(120deg, #5e0b22 0%, #7d102f 35%, #a6173f 70%, #c1121f 100%);
+    }
+
+        .fgr-hero::after {
+            content: "";
+            position: absolute;
+            right: -80px;
+            top: -120px;
+            width: 340px;
+            height: 340px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);
+            pointer-events: none;
+        }
+
+    .fgr-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        min-width: 0;
+        position: relative;
+        z-index: 1;
+    }
+
+    .fgr-hero-logo {
+        background: #fff;
+        border-radius: 14px;
+        padding: 10px 12px;
+        box-shadow: 0 8px 20px rgba(0,0,0,.18);
+        flex: 0 0 auto;
+    }
+
+        .fgr-hero-logo img {
+            display: block;
+            width: 110px;
+            height: auto;
+        }
+
+    .fgr-hero-kicker {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.75);
+        margin-bottom: 3px;
+    }
+
+    .fgr-hero h1 {
+        margin: 0 0 10px;
+        color: #fff;
+        font-size: 28px;
+        line-height: 1.15;
+        font-weight: 900;
+        letter-spacing: -.4px;
+    }
+
+    .fgr-hero-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .fgr-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.14);
+        border: 1px solid rgba(255,255,255,.22);
+        font-size: 12px;
+        font-weight: 700;
+        color: #fff;
+        white-space: nowrap;
+    }
+
+    .fgr-hero-right {
+        position: relative;
+        z-index: 1;
+    }
+
+    .fgr-filter {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        margin: 0;
+        border-radius: 14px;
+        background: rgba(255,255,255,.12);
+        border: 1px solid rgba(255,255,255,.22);
+    }
+
+    .fgr-filter-row {
+        display: flex;
+        gap: 8px;
+    }
+
+    .fgr-field {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin: 0;
+        flex: 1 1 0;
+    }
+
+        .fgr-field span {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .8px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.8);
+        }
+
+        .fgr-field input {
+            height: 34px;
+            border: none;
+            border-radius: 9px;
+            padding: 0 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1f2937;
+            background: #fff;
+            min-width: 180px;
+        }
+
+    .fgr-btn {
+        flex: 1 1 0;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition: transform .12s ease, box-shadow .12s ease;
+    }
+
+        .fgr-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px rgba(0,0,0,.18);
+        }
+
+        .fgr-btn:disabled {
+            opacity: .6;
+        }
+
+    .fgr-btn-primary {
+        border: none;
+        background: #fff;
+        color: #7d102f;
+    }
+
+    .fgr-btn-ghost {
+        border: 1px solid rgba(255,255,255,.6);
+        background: transparent;
+        color: #fff;
+    }
+
+    .fgr-quick {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+    }
+
+        .fgr-quick a {
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(0,0,0,.15);
+            text-decoration: none;
+        }
+
+            .fgr-quick a:hover {
+                background: rgba(255,255,255,.25);
+                color: #fff;
+            }
+
+    /* ---- Summary tiles ---- */
+    .fgr-body {
+        padding: 22px 24px 24px;
+    }
+
+    .fgr-tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 20px;
+    }
+
+    .fgr-tile {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid #e6eaf0;
+        border-radius: 16px;
+        padding: 16px 18px 16px 20px;
+        background: linear-gradient(160deg, #ffffff 0%, #ffffff 60%, #fbf3f5 100%);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, .06);
+    }
+
+        .fgr-tile::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(180deg, #7d102f 0%, #c1121f 100%);
+        }
+
+    .fgr-tile-label {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: .7px;
+        text-transform: uppercase;
+        color: #6b7280;
+    }
+
+    .fgr-tile-value {
+        margin-top: 8px;
+        font-size: 26px;
+        font-weight: 900;
+        color: #7d102f;
+        line-height: 1.1;
+    }
+
+        .fgr-tile-value small {
+            font-size: 12px;
+            font-weight: 700;
+            color: #6b7280;
+        }
+
+    .fgr-tile-sub {
+        margin-top: 4px;
+        font-size: 11px;
+        color: #6b7280;
+        font-weight: 600;
+    }
+
+    /* ---- Table card ---- */
+    .fgr-card {
+        border: 1px solid #e6eaf0;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, .06);
+    }
+
+    .fgr-card-head {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px 14px 24px;
+        background: linear-gradient(180deg, #ffffff 0%, #fbf5f6 100%);
+        border-bottom: 1px solid #f0e4e7;
+    }
+
+        .fgr-card-head::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 12px;
+            bottom: 12px;
+            width: 4px;
+            border-radius: 0 4px 4px 0;
+            background: linear-gradient(180deg, #7d102f 0%, #c1121f 100%);
+        }
+
+        .fgr-card-head h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 900;
+            color: #1f2937;
+        }
+
+    .fgr-card-note {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #f3f5f8;
+        border: 1px solid #e6eaf0;
+        color: #4b5563;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .fgr-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        background: #fff;
+    }
+
+        .fgr-table th {
+            background: #8b0a2e;
+            color: #fff;
+            font-weight: 800;
+            text-align: center;
+            vertical-align: middle;
+            padding: 13px 10px;
+            line-height: 1.3;
+            border-right: 1px solid rgba(255,255,255,.18);
+        }
+
+            .fgr-table th:last-child {
+                border-right: none;
+            }
+
+            .fgr-table th small {
+                display: block;
+                font-size: 11px;
+                font-weight: 600;
+                opacity: .85;
+            }
+
+        .fgr-table td {
+            text-align: center;
+            vertical-align: middle;
+            padding: 15px 10px;
+            border-bottom: 1px solid #eef0f4;
+            font-weight: 700;
+            color: #111827;
+        }
+
+            .fgr-table td:first-child {
+                text-align: left;
+                padding-left: 22px;
+                font-weight: 900;
+            }
+
+        .fgr-table tbody tr:hover td {
+            background: #fdf3f5;
+        }
+
+        .fgr-table tr.fgr-total td {
+            background: #f3f4f6;
+            font-weight: 900;
+            color: #7d102f;
+            border-bottom: none;
+            border-top: 2px solid #d1d5db;
+        }
+
+    .fgr-dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-right: 8px;
+        vertical-align: middle;
+    }
+
+    .fgr-notes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px 18px;
+        font-size: 11.5px;
+        color: #6b7280;
+        font-weight: 600;
+        border-top: 1px solid #eef0f4;
+        background: #fafbfc;
+    }
+
+        .fgr-notes .fgr-warn {
+            color: #b91c1c;
+            font-weight: 800;
+        }
+
+    @@media (max-width: 991px) {
+        .fgr-hero {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .fgr-hero-left {
+            flex-wrap: wrap;
+        }
+
+        .fgr-tiles {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @@media (max-width: 575px) {
+        .fgr-tiles {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* PDF capture */
+    .fgr-pdf-mode .no-print {
+        display: none !important;
+    }
+
+    .fgr-pdf-mode .fgr-chip i {
+        display: none !important;
+    }
+</style>
+
+<div class="xp-breadcrumbbar no-print">
+    <div class="row">
+        <div class="col-md-9">
+            <h4 class="xp-page-title">Production, Dispatch and Stock</h4>
+        </div>
+        <div class="col-md-3 text-right">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item">
+                    <a href="@Url.Action("Index", "Home")"><i class="icon-home"></i></a>
+                </li>
+                <li class="breadcrumb-item">Dashboard's</li>
+                <li class="breadcrumb-item active">Production, Dispatch &amp; Stock</li>
+            </ol>
+        </div>
+    </div>
+</div>
+
+<div class="xp-contentbar">
+    <div class="fgr-page">
+        <div class="fgr-shell" id="fgReportArea">
+
+            <!-- HEADER -->
+            <header class="fgr-hero">
+                <div class="fgr-hero-left">
+                    <div class="fgr-hero-logo">
+                        <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" />
+                    </div>
+
+                    <div>
+                        <div class="fgr-hero-kicker">Executive Report &middot; Finished Goods</div>
+                        <h1>Production, Dispatch and Stock</h1>
+                        <div class="fgr-hero-chips">
+                            <span class="fgr-chip">
+                                <i class="fa fa-calendar"></i>
+                                Report date: @fg.ReportDate.ToString("dddd, dd MMM yyyy")
+                            </span>
+                            <span class="fgr-chip">
+                                <i class="fa fa-industry"></i>
+                                Production day: @fg.ProductionDate.ToString("dd MMM yyyy")
+                            </span>
+                            <span class="fgr-chip">
+                                <i class="fa fa-calendar-o"></i>
+                                Month: @fgMonthStart.ToString("dd MMM") - @fg.ProductionDate.ToString("dd MMM yyyy")
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fgr-hero-right no-print">
+                    <form method="get" action="@Url.Action("FGReport", "Executive")" class="fgr-filter">
+                        <div class="fgr-filter-row">
+                            <label class="fgr-field">
+                                <span>Report date</span>
+                                <input type="date" name="date" value="@fg.ReportDate.ToString("yyyy-MM-dd")" />
+                            </label>
+                        </div>
+
+                        <div class="fgr-filter-row">
+                            <button type="submit" class="fgr-btn fgr-btn-primary">
+                                <i class="fa fa-refresh"></i> Load
+                            </button>
+                            <button type="button" class="fgr-btn fgr-btn-ghost" onclick="downloadFGReportPDF(this)">
+                                <i class="fa fa-file-pdf-o"></i> Download PDF
+                            </button>
+                        </div>
+
+                        <div class="fgr-quick">
+                            <a href="@Url.Action("FGReport", "Executive", new { date = fgToday.ToString("yyyy-MM-dd") })">Today</a>
+                            <a href="@Url.Action("FGReport", "Executive", new { date = fgYesterday.ToString("yyyy-MM-dd") })">Yesterday</a>
+                        </div>
+                    </form>
+                </div>
+            </header>
+
+            <div class="fgr-body">
+
+                @if (ViewBag.FGReportError != null)
+                {
+                    <div class="alert alert-warning no-print" style="font-size:12px;">@ViewBag.FGReportError</div>
+                }
+
+                <!-- SUMMARY TILES -->
+                <section class="fgr-tiles">
+                    <div class="fgr-tile">
+                        <div class="fgr-tile-label">Production (Day)</div>
+                        <div class="fgr-tile-value">@fg.TotalProductionDay.ToString("N2") <small>Ton</small></div>
+                        <div class="fgr-tile-sub">@fg.ProductionDate.ToString("dd MMM yyyy")</div>
+                    </div>
+                    <div class="fgr-tile">
+                        <div class="fgr-tile-label">Production (Acc. Month)</div>
+                        <div class="fgr-tile-value">@fg.TotalProductionMonth.ToString("N2") <small>Ton</small></div>
+                        <div class="fgr-tile-sub">@fgMonthStart.ToString("dd MMM") - @fg.ProductionDate.ToString("dd MMM")</div>
+                    </div>
+                    <div class="fgr-tile">
+                        <div class="fgr-tile-label">Dispatch (Day / Acc. Month)</div>
+                        <div class="fgr-tile-value">@fgNum(fg.TotalDispatchDay) <small>Ton</small></div>
+                        <div class="fgr-tile-sub">Month: @fgNum(fg.TotalDispatchMonth) Ton</div>
+                    </div>
+                    <div class="fgr-tile">
+                        <div class="fgr-tile-label">Present Stock</div>
+                        <div class="fgr-tile-value">@fgNum(fg.TotalStock) <small>Ton</small></div>
+                        <div class="fgr-tile-sub">As of @fg.ReportDate.ToString("dd MMM yyyy")</div>
+                    </div>
+                </section>
+
+                <!-- TABLE -->
+                <section class="fgr-card">
+                    <div class="fgr-card-head">
+                        <h3>Production, Dispatch and Stock</h3>
+                        <span class="fgr-card-note">Ton</span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="fgr-table">
+                            <thead>
+                                <tr>
+                                    <th style="text-align:left;padding-left:22px;">FG</th>
+                                    <th>Production<small>Day-Ton</small></th>
+                                    <th>Production<small>Acc.-Month-Ton</small></th>
+                                    <th>Dispatch<small>Day-Ton</small></th>
+                                    <th>Dispatch<small>Acc.-Month-Ton</small></th>
+                                    <th>Present Stock<small>Acc.-Month-Ton</small></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in fg.Rows)
+                                {
+                                    string dot = row.Product == "Wire Rod" ? "#245f96" : "#a6173f";
+                                    <tr>
+                                        <td><span class="fgr-dot" style="background:@dot;"></span>@row.Product</td>
+                                        <td>@row.ProductionDay.ToString("N2")</td>
+                                        <td>@row.ProductionMonth.ToString("N2")</td>
+                                        <td>@fgNum(row.DispatchDay)</td>
+                                        <td>@fgNum(row.DispatchMonth)</td>
+                                        <td>@fgNum(row.PresentStock)</td>
+                                    </tr>
+                                }
+                                <tr class="fgr-total">
+                                    <td>Total</td>
+                                    <td>@fg.TotalProductionDay.ToString("N2")</td>
+                                    <td>@fg.TotalProductionMonth.ToString("N2")</td>
+                                    <td>@fgNum(fg.TotalDispatchDay)</td>
+                                    <td>@fgNum(fg.TotalDispatchMonth)</td>
+                                    <td>@fgNum(fg.TotalStock)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="fgr-notes">
+                        <span>Dispatch is recorded as a total only.</span>
+                        @if (!fg.HasStockRecord)
+                        {
+                            <span class="fgr-warn">No Supply Chain stock record for @fg.ReportDate.ToString("dd-MMM-yyyy").</span>
+                        }
+                        @if (!fg.HasDispatchRecord)
+                        {
+                            <span class="fgr-warn">No Supply Chain dispatch record for @fg.ProductionDate.ToString("dd-MMM-yyyy").</span>
+                        }
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function downloadFGReportPDF(button) {
+        var report = document.getElementById("fgReportArea");
+        if (!report) { alert("Report area was not found."); return; }
+
+        if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
+            alert("PDF libraries could not be loaded. Please check the internet connection and try again.");
+            return;
+        }
+
+        var oldHtml = button ? button.innerHTML : "";
+
+        try {
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Preparing PDF...';
+            }
+
+            report.classList.add("fgr-pdf-mode");
+            await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+
+            var canvas = await html2canvas(report, {
+                backgroundColor: "#ffffff",
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                scrollX: 0,
+                scrollY: -window.scrollY
+            });
+
+            var jsPDF = window.jspdf.jsPDF;
+            var pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+
+            var pageW = pdf.internal.pageSize.getWidth();
+            var pageH = pdf.internal.pageSize.getHeight();
+            var margin = 8;
+            var maxW = pageW - margin * 2;
+            var maxH = pageH - margin * 2;
+            var ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+            var w = canvas.width * ratio;
+            var h = canvas.height * ratio;
+
+            pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", (pageW - w) / 2, margin, w, h);
+            pdf.save("@pdfFileName");
+        }
+        catch (err) {
+            alert("PDF could not be created. " + (err && err.message ? err.message : err));
+        }
+        finally {
+            report.classList.remove("fgr-pdf-mode");
+            if (button) {
+                button.disabled = false;
+                button.innerHTML = oldHtml;
+            }
+        }
+    }
+</script>

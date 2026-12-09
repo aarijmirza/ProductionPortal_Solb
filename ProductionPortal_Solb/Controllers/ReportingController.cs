@@ -1108,12 +1108,34 @@ namespace ProductionPortal_Solb.Controllers
             // UTILITY DATA
             // =====================================================
 
-            var utilityData =
-                crepo.GetUtilityDataByDate(
-                    fromDate,
-                    toDate,
-                    utilityPlantName
-                ) ?? new PlantConsumptionBLL();
+            PlantConsumptionBLL utilityData;
+
+            if (string.IsNullOrWhiteSpace(selectedPlant))
+            {
+                // No plant selected: the production is RM1 + RM2, so the
+                // utility consumption must be RM1 + RM2 as well
+                // (it used to take RM1 only, which made kWh/t far too low).
+                var rm1Utility =
+                    crepo.GetUtilityDataByDate(fromDate, toDate, "RM1") ?? new PlantConsumptionBLL();
+                var rm2Utility =
+                    crepo.GetUtilityDataByDate(fromDate, toDate, "RM2") ?? new PlantConsumptionBLL();
+
+                utilityData = new PlantConsumptionBLL
+                {
+                    FuelConsumption = (rm1Utility.FuelConsumption ?? 0) + (rm2Utility.FuelConsumption ?? 0),
+                    PowerConsumption = (rm1Utility.PowerConsumption ?? 0) + (rm2Utility.PowerConsumption ?? 0),
+                    WaterConsumption = (rm1Utility.WaterConsumption ?? 0) + (rm2Utility.WaterConsumption ?? 0)
+                };
+            }
+            else
+            {
+                utilityData =
+                    crepo.GetUtilityDataByDate(
+                        fromDate,
+                        toDate,
+                        utilityPlantName
+                    ) ?? new PlantConsumptionBLL();
+            }
 
             // RM1/RM2 ka fuel FuelConsumption field mein hai.
             decimal totalFuelConsumption =

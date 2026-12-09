@@ -190,6 +190,31 @@ namespace ProductionPortal_Solb.Controllers
                     model.TopDelays ??
                     new List<CMDTopDelayVM>();
 
+                // Failure Equipment Top 5 and Top 5 Delays: SMP from
+                // SMPDelayDaywise, RM1/RM2 from PlantDelay (selected From..To).
+                // If a query fails, the stored-procedure result stays.
+                try
+                {
+                    model.EquipmentFailures =
+                        mrepo.GetEquipmentFailuresFromTables(selectedFromDate, selectedToDate);
+                }
+                catch (Exception eqEx)
+                {
+                    ViewBag.RCAWarning =
+                        "Equipment table query failed, showing stored-procedure data: " + eqEx.Message;
+                }
+
+                try
+                {
+                    model.TopDelays =
+                        mrepo.GetTopDelaysFromTables(selectedFromDate, selectedToDate);
+                }
+                catch (Exception tdEx)
+                {
+                    ViewBag.RCAWarning =
+                        "Top delays table query failed, showing stored-procedure data: " + tdEx.Message;
+                }
+
                 // =====================================================
                 // PRODUCTION TARGET PERIODS
                 // =====================================================

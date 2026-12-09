@@ -2652,6 +2652,7 @@
     <Content Include="Views\Executive\list.cshtml" />
     <Content Include="Views\SMPReports\SMPDailyDashboard - Copy.cshtml" />
     <Content Include="Views\Executive\dashboard.cshtml" />
+    <Content Include="Views\Executive\FGReport.cshtml" />
     <Content Include="Views\Shared\_Layout - Copy.cshtml" />
     <Content Include="Views\Target\add.cshtml" />
     <Content Include="Views\Target\list.cshtml" />
