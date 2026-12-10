@@ -685,7 +685,8 @@ namespace ProductionPortal_Solb.Controllers
             }
             else
             {
-                model = repo.GetSlagByID(id.Value) ?? new SlagByProductAnalysisBLL();
+                model = repo.GetSlagByID(id.Value);
+                if (model == null) return HttpNotFound();
                 model.Samples = repo.GetSlagSamplesById(id.Value) ?? new List<SlagSampleAnalysisBLL>();
             }
 
@@ -694,6 +695,7 @@ namespace ProductionPortal_Solb.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Route("AddSlagByProduct")]
         public ActionResult AddSlagByProduct(SlagByProductAnalysisBLL data)
         {
             if (data == null)
@@ -863,12 +865,24 @@ namespace ProductionPortal_Solb.Controllers
             };
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         [Route("SlagByProductDelete")]
         public ActionResult SlagByProductDelete(int id)
         {
-            string updatedBy = GetCurrentUser();
-            repo.SlagByProductDelete(id, updatedBy);
-            repo.DeleteSlagSamplesBySlagID(id, updatedBy);
+            using (var transaction = new System.Transactions.TransactionScope())
+            {
+                string updatedBy = GetCurrentUser();
+                if (repo.GetSlagByID(id) == null || repo.SlagByProductDelete(id, updatedBy) <= 0)
+                {
+                    TempData["ErrorMessage"] = "Record could not be deleted.";
+                    return RedirectToAction("SlagByProductList");
+                }
+
+                repo.DeleteSlagSamplesBySlagID(id, updatedBy);
+                transaction.Complete();
+            }
+
             TempData["SuccessMessage"] = "Data deleted successfully";
             return RedirectToAction("SlagByProductList");
         }

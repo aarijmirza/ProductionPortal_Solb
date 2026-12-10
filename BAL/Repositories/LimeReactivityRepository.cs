@@ -189,10 +189,7 @@ namespace BAL.Repositories
                 new SqlParameter("@UpdatedBy", SqlDbType.NVarChar, 100) { Value = DbValue(updatedBy) }
             };
 
-            return new DBHelper().ExecuteNonQueryReturn(
-                "sp_QC_DeleteLimeReactivityReport",
-                p
-            );
+            return Convert.ToInt32(new DBHelper().ExecuteScalar("sp_QC_DeleteLimeReactivityReport", p));
         }
 
         private static QCLimeReactivitySampleBLL MapSample(DataRow r)

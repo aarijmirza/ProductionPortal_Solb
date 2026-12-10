@@ -559,7 +559,7 @@ namespace BAL.Repositories
                 SqlParameter[] p = { new SqlParameter("@id", id) };
                 _dt = new DBHelper().GetTableFromSP("sp_GetSlagByProductByID", p);
                 if (_dt != null && _dt.Rows.Count > 0)
-                    obj = JArray.Parse(JsonConvert.SerializeObject(_dt)).ToObject<List<SlagByProductAnalysisBLL>>().FirstOrDefault();
+                    obj = JArray.Parse(JsonConvert.SerializeObject(_dt)).ToObject<List<SlagByProductAnalysisBLL>>().FirstOrDefault(row => row.StatusID == 1);
                 return obj;
             }
             catch
@@ -576,7 +576,7 @@ namespace BAL.Repositories
                 SqlParameter[] p = { new SqlParameter("@id", id) };
                 _dt = new DBHelper().GetTableFromSP("sp_GetSlagSampleByID", p);
                 if (_dt != null && _dt.Rows.Count > 0)
-                    lst = JArray.Parse(JsonConvert.SerializeObject(_dt)).ToObject<List<SlagSampleAnalysisBLL>>();
+                    lst = JArray.Parse(JsonConvert.SerializeObject(_dt)).ToObject<List<SlagSampleAnalysisBLL>>().Where(row => row.StatusID == 1).ToList();
                 return lst;
             }
             catch
@@ -1797,7 +1797,7 @@ namespace BAL.Repositories
                     new SqlParameter("@UpdatedBy", SqlDbType.NVarChar, 100) { Value = DbString(updatedBy) }
                 };
 
-                return new DBHelper().ExecuteNonQueryReturn("sp_DeleteHBIDRIAnalysis", parameters);
+                return Convert.ToInt32(new DBHelper().ExecuteScalar("sp_DeleteHBIDRIAnalysis", parameters));
             }
             catch
             {
