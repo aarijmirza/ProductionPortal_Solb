@@ -72,6 +72,10 @@ namespace DAL.Models
     {
         public string Plant { get; set; }
 
+        public decimal DTDBaseMinutes { get; set; }
+
+        public List<DowntimeAgencyVM> Agencies { get; set; } = new List<DowntimeAgencyVM>();
+
         public decimal DTDMechanical { get; set; }
 
         public decimal DTDElectrical { get; set; }
@@ -87,6 +91,16 @@ namespace DAL.Models
         public decimal MTDCranes { get; set; }
 
         public decimal MTDUtilities { get; set; }
+    }
+
+    public class DowntimeAgencyVM
+    {
+        public string Name { get; set; }
+        public decimal DTDMinutes { get; set; }
+        public decimal MTDMinutes { get; set; }
+        public decimal DTDPercentage { get; set; }
+        public decimal MTDPercentage { get; set; }
+        public bool Scheduled { get; set; }
     }
 
     public class TopFailureVM

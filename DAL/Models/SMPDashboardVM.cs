@@ -97,6 +97,8 @@ namespace DAL.Models
 
         public decimal ScrapShare { get; set; }
 
+        public DowntimeSummaryVM DelayBreakdown { get; set; } = new DowntimeSummaryVM();
+
         public decimal AvailableShare { get; set; }
 
         public decimal OperationShare { get; set; }

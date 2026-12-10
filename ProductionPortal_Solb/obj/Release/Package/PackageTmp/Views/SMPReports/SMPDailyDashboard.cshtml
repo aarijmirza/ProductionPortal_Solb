@@ -1,4 +1,4 @@
-﻿@model DAL.Models.SMPDashboardVM
+@model DAL.Models.SMPDashboardVM
 
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
@@ -9,6 +9,19 @@
             FromDate = DateTime.Today,
             ToDate = DateTime.Today
         };
+
+    var delayColors = new[] { "#a91435", "#245f96", "#d97706", "#5d9138", "#7250a8", "#0c6370" };
+    var delaySlices = m.DelayBreakdown.Agencies.Where(row => !row.Scheduled && row.DTDMinutes > 0m)
+        .Select((row, index) => new
+        {
+            row.Name,
+            row.DTDMinutes,
+            row.DTDPercentage,
+            Color = delayColors[index % delayColors.Length]
+        }).ToList();
+    decimal loggedDelayPercentage = delaySlices.Sum(row => row.DTDPercentage);
+    decimal remainingPercentage = Math.Max(0m, 100m - loggedDelayPercentage);
+    bool showAvailabilityChart = m.DelayBreakdown.DTDBaseMinutes > 0m && loggedDelayPercentage <= 100m;
 
     var topDelays =
         m.TopDelays ?? new List<DAL.Models.SMPDelayItemBLL>();
@@ -1860,7 +1873,7 @@
                             <i class="fa-solid fa-bolt"></i>
                             Utility Consumption
                         </h3>
-                        <span class="card-note">Nm³/t</span>
+                        <span class="card-note">Nm&sup3;/t</span>
                     </div>
 
                     <div class="card-body">
@@ -1891,15 +1904,15 @@
                                 <div class="legend-list">
                                     <div class="legend-item">
                                         <span class="legend-color" style="background:#d60000;"></span>
-                                        DRI — @m.DRIShare.ToString("0.0")%
+                                        DRI &mdash; @m.DRIShare.ToString("0.0")%
                                     </div>
                                     <div class="legend-item">
                                         <span class="legend-color" style="background:#245f96;"></span>
-                                        HBI — @m.HBIShare.ToString("0.0")%
+                                        HBI &mdash; @m.HBIShare.ToString("0.0")%
                                     </div>
                                     <div class="legend-item">
                                         <span class="legend-color" style="background:#efa500;"></span>
-                                        Scrap — @m.ScrapShare.ToString("0.0")%
+                                        Scrap &mdash; @m.ScrapShare.ToString("0.0")%
                                     </div>
                                 </div>
                             </div>
@@ -1907,37 +1920,28 @@
                             <div class="mini-donut-card">
                                 <div class="mini-donut-title">Availability Breakdown</div>
 
-                                <div class="mini-donut-wrap">
-                                    <canvas id="availabilityChart"></canvas>
-                                    <div class="mini-center">@m.AvailableShare.ToString("0.0")%</div>
-                                </div>
+                                @if (showAvailabilityChart)
+                                {
+                                    <div class="mini-donut-wrap">
+                                        <canvas id="availabilityChart"
+                                                data-labels="@Json.Encode(new[] { "Available after logged delays" }.Concat(delaySlices.Select(row => row.Name)))"
+                                                data-values="@Json.Encode(new[] { remainingPercentage }.Concat(delaySlices.Select(row => row.DTDPercentage)))"
+                                                data-colors="@Json.Encode(new[] { "#d8d8d8" }.Concat(delaySlices.Select(row => row.Color)))"></canvas>
+                                        <div class="mini-center" title="Available after logged delays">@remainingPercentage.ToString("0.0")%</div>
+                                    </div>
+                                }
 
                                 <div class="legend-list">
-                                    <div class="legend-item">
-                                        <span class="legend-color" style="background:#a91435;"></span>
-                                        Operation — @m.OperationShare.ToString("0.0")% (@m.OperationDelayMinutes.ToString("N0") min)
-                                    </div>
-                                    <div class="legend-item">
-                                        <span class="legend-color" style="background:#245f96;"></span>
-                                        Mechanical — @m.MechanicalShare.ToString("0.0")% (@m.MechanicalDelayMinutes.ToString("N0") min)
-                                    </div>
-                                    <div class="legend-item">
-                                        <span class="legend-color" style="background:#bfc5ce;"></span>
-                                        Electrical — @m.ElectricalShare.ToString("0.0")% (@m.ElectricalDelayMinutes.ToString("N0") min)
-                                    </div>
-                                    <div class="legend-item">
-                                        <span class="legend-color" style="background:#5d9138;"></span>
-                                        Refractory — @m.RefractoryShare.ToString("0.0")% (@m.RefractoryDelayMinutes.ToString("N0") min)
-                                    </div>
-                                    <div class="legend-item">
-                                        <span class="legend-color" style="background:#efa500;"></span>
-                                        Other — @m.OtherShare.ToString("0.0")% (@m.OtherDelayMinutes.ToString("N0") min)
-                                    </div>
-                                    @if (m.OtherDelayDetails != null && m.OtherDelayDetails.Count > 0)
+                                    @foreach (var delay in delaySlices)
                                     {
-                                        <div class="legend-item" style="font-size:10px;color:#6b7280;">
-                                            Other = @string.Join(", ", m.OtherDelayDetails.Select(x => x.DelayName + " " + x.Minutes.ToString("N0") + " min"))
+                                        <div class="legend-item">
+                                            <span class="legend-color" style="background:@delay.Color;"></span>
+                                            @delay.Name &mdash; @delay.DTDPercentage.ToString("0.00")% (@delay.DTDMinutes.ToString("N0") min)
                                         </div>
+                                    }
+                                    @if (!delaySlices.Any())
+                                    {
+                                        <div class="legend-item">No recorded delays</div>
                                     }
                                 </div>
                             </div>
@@ -1967,7 +1971,7 @@
             </section>
 
             <footer class="dashboard-footer">
-                <strong>Solb Steel</strong> &nbsp;•&nbsp; SMP Dashboard
+                <strong>Solb Steel</strong> &nbsp;&bull;&nbsp; SMP Dashboard
             </footer>
 
         </div>
@@ -2280,7 +2284,7 @@
     new Chart(document.getElementById("utilityChart"), {
         type: "bar",
         data: {
-            labels: ["LPG", "O₂", "Argon", "N₂"],
+            labels: ["LPG", "O\u2082", "Argon", "N\u2082"],
             datasets: [
                 {
                     label: "Target",
@@ -2399,49 +2403,27 @@
         }
     });
 
-    new Chart(document.getElementById("availabilityChart"), {
-        type: "doughnut",
-        data: {
-            labels: [
-                "Available",
-                "Operation",
-                "Mechanical",
-                "Electrical",
-                "Refractory",
-                "Other"
-            ],
-            datasets: [{
-                data: [
-                    @m.AvailableShare.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    @m.OperationShare.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    @m.MechanicalShare.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    @m.ElectricalShare.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    @m.RefractoryShare.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    @m.OtherShare.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                ],
-                backgroundColor: [
-                    "#d8d8d8",
-                    "#a91435",
-                    blueColor,
-                    "#bfc5ce",
-                    "#5d9138",
-                    "#efa500"
-                ],
-                borderWidth: 0
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: "57%",
-            animation: false,
-            plugins: {
-                legend: {
-                    display: false
-                }
+    const availabilityChart = document.getElementById("availabilityChart");
+    if (availabilityChart) {
+        new Chart(availabilityChart, {
+            type: "doughnut",
+            data: {
+                labels: JSON.parse(availabilityChart.dataset.labels),
+                datasets: [{
+                    data: JSON.parse(availabilityChart.dataset.values),
+                    backgroundColor: JSON.parse(availabilityChart.dataset.colors),
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "57%",
+                animation: false,
+                plugins: { legend: { display: false } }
             }
-        }
-    });
+        });
+    }
 
     new Chart(document.getElementById("dailyProductionChart"), {
         type: "bar",

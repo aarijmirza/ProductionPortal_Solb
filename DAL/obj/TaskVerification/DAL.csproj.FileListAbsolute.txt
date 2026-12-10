@@ -1,0 +1,8 @@
+C:\Users\aarij\AppData\Local\Temp\ProductionPortal-Schedule-580a35d08e0d4fcbb2ff5aa687864489\DAL.dll.config
+C:\Users\aarij\AppData\Local\Temp\ProductionPortal-Schedule-580a35d08e0d4fcbb2ff5aa687864489\DAL.dll
+C:\Users\aarij\AppData\Local\Temp\ProductionPortal-Schedule-580a35d08e0d4fcbb2ff5aa687864489\DAL.pdb
+D:\Projects\ProductionPortal_GIT\DAL\obj\TaskVerification\DAL.csproj.AssemblyReference.cache
+D:\Projects\ProductionPortal_GIT\DAL\obj\TaskVerification\DAL.csproj.CoreCompileInputs.cache
+D:\Projects\ProductionPortal_GIT\DAL\obj\TaskVerification\DAL.csproj.Up2Date
+D:\Projects\ProductionPortal_GIT\DAL\obj\TaskVerification\DAL.dll
+D:\Projects\ProductionPortal_GIT\DAL\obj\TaskVerification\DAL.pdb

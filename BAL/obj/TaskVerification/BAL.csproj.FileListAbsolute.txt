@@ -1,0 +1,8 @@
+C:\Users\aarij\AppData\Local\Temp\ProductionPortal-Schedule-580a35d08e0d4fcbb2ff5aa687864489\BAL.dll.config
+C:\Users\aarij\AppData\Local\Temp\ProductionPortal-Schedule-580a35d08e0d4fcbb2ff5aa687864489\BAL.dll
+C:\Users\aarij\AppData\Local\Temp\ProductionPortal-Schedule-580a35d08e0d4fcbb2ff5aa687864489\BAL.pdb
+D:\Projects\ProductionPortal_GIT\BAL\obj\TaskVerification\BAL.csproj.AssemblyReference.cache
+D:\Projects\ProductionPortal_GIT\BAL\obj\TaskVerification\BAL.csproj.CoreCompileInputs.cache
+D:\Projects\ProductionPortal_GIT\BAL\obj\TaskVerification\BAL.csproj.Up2Date
+D:\Projects\ProductionPortal_GIT\BAL\obj\TaskVerification\BAL.dll
+D:\Projects\ProductionPortal_GIT\BAL\obj\TaskVerification\BAL.pdb

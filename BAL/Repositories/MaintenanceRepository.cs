@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -632,281 +632,148 @@ WHERE   ISNULL(S.StatusID, 1) = 1
         // SMP      -> dbo.SMPDelayDaywise (Scheduled/Unscheduled from
         //             dbo.DelayAgency.DelayType of the SMP agency)
         // RM1/RM2  -> dbo.PlantDelay (DelayType on the delay row)
-        // Formula (same as sp_GetCMDPerformanceDashboard):
-        //   Downtime % = Unscheduled agency minutes /
-        //                (Base minutes - Scheduled minutes) * 100
-        //   Selected base = selected days * 1440, MTD base = elapsed days * 1440
+        // Each agency uses the plant's available minutes for the same period.
         // =============================================================
-        public List<DowntimeSummaryVM> GetDowntimeFromTables(DateTime fromDate, DateTime toDate)
+        public List<DowntimeSummaryVM> GetDowntimeFromTables(DateTime fromDate, DateTime toDate, bool steelMakingOnly = false)
         {
-            // "DTD" box = selected From..To (one day when From = To),
-            // "MTD" box = month start..To Date.
             fromDate = fromDate.Date;
             toDate = toDate.Date;
-            if (fromDate > toDate) { DateTime tmp = fromDate; fromDate = toDate; toDate = tmp; }
-            DateTime mtdStart = new DateTime(toDate.Year, toDate.Month, 1);
-            DateTime queryFrom = fromDate < mtdStart ? fromDate : mtdStart;
-
-            const string sql = @"
-SELECT  'SMP' AS Plant,
-        CAST(S.ProductionDate AS DATE) AS DelayDate,
-        ISNULL(S.Agency, N'') AS Agency,
-        ISNULL(A.DelayType, N'') AS DelayType,
-        SUM(CAST(ISNULL(S.TotalMinutes, 0) AS DECIMAL(18, 4))) AS Minutes
-FROM    dbo.SMPDelayDaywise S
-        OUTER APPLY
-        (
-            SELECT TOP 1 DA.DelayType
-            FROM   dbo.DelayAgency DA
-            WHERE  ISNULL(DA.StatusID, 1) = 1
-                   AND UPPER(REPLACE(ISNULL(DA.Area, N''), N' ', N'')) LIKE N'%STEEL%'
-                   AND (LTRIM(RTRIM(DA.AgencyCode)) = LTRIM(RTRIM(S.AgencyCode))
-                        OR LTRIM(RTRIM(DA.AgencyName)) = LTRIM(RTRIM(S.Agency)))
-            ORDER BY CASE WHEN LTRIM(RTRIM(DA.AgencyCode)) = LTRIM(RTRIM(S.AgencyCode)) THEN 0 ELSE 1 END
-        ) A
-WHERE   ISNULL(S.StatusID, 1) = 1
-        AND S.ProductionDate >= @FromDate
-        AND S.ProductionDate <  DATEADD(DAY, 1, @ToDate)
-GROUP BY CAST(S.ProductionDate AS DATE), ISNULL(S.Agency, N''), ISNULL(A.DelayType, N'')
-
-UNION ALL
-
-SELECT  LTRIM(RTRIM(ISNULL(PD.Plant, N''))) AS Plant,
-        CAST(PD.[Date] AS DATE) AS DelayDate,
-        ISNULL(PD.AgencyName, N'') AS Agency,
-        ISNULL(PD.DelayType, N'') AS DelayType,
-        SUM(CAST(ISNULL(PD.TotalDuration, 0) AS DECIMAL(18, 4))) AS Minutes
-FROM    dbo.PlantDelay PD
-WHERE   ISNULL(PD.StatusID, 1) = 1
-        AND PD.[Date] >= @FromDate
-        AND PD.[Date] <  DATEADD(DAY, 1, @ToDate)
-GROUP BY LTRIM(RTRIM(ISNULL(PD.Plant, N''))), CAST(PD.[Date] AS DATE), ISNULL(PD.AgencyName, N''), ISNULL(PD.DelayType, N'');";
-
-            // plant -> [dtdMech, dtdElec, dtdCrane, dtdUtil, dtdSched, mtdMech, mtdElec, mtdCrane, mtdUtil, mtdSched]
-            var totals = new Dictionary<string, decimal[]>
+            if (fromDate > toDate)
             {
-                { "SMP", new decimal[10] },
-                { "RM1", new decimal[10] },
-                { "RM2", new decimal[10] }
-            };
+                DateTime previousFrom = fromDate;
+                fromDate = toDate;
+                toDate = previousFrom;
+            }
 
-            // ---- production days ----
-            // DTD / MTD are calculated on production days only:
-            // SMP = SMPDayWiseProduction.TotalCastedTon > 0,
-            // RM1 / RM2 = finished production > 0.
-            // Delays of a day without production are not counted.
-            // If a period has no production day at all, calendar days are used.
-            // SMP: day-wise Availability (SMPDayWiseProduction) and all
-            // unscheduled SMP delay minutes, for the SMP Dashboard formula.
-            var smpAvailability = new List<KeyValuePair<DateTime, decimal>>();
-            decimal smpAllDelayDtd = 0m, smpAllDelayMtd = 0m;
-
-            var productionDays = new Dictionary<string, HashSet<DateTime>>
+            DateTime monthStart = new DateTime(toDate.Year, toDate.Month, 1);
+            DateTime queryStart = fromDate < monthStart ? fromDate : monthStart;
+            string[] plants = steelMakingOnly ? new[] { "SMP" } : new[] { "SMP", "RM1", "RM2" };
+            const decimal fullDayMinutes = 1440m;
+            var dailyCapacity = plants.ToDictionary(plant => plant, plant => new Dictionary<DateTime, decimal>());
+            var db = new WebAPICode.Helpers.DBHelper();
+            var dateParameters = new Func<SqlParameter[]>(() => new[]
             {
-                { "SMP", new HashSet<DateTime>() },
-                { "RM1", new HashSet<DateTime>() },
-                { "RM2", new HashSet<DateTime>() }
-            };
+                new SqlParameter("@FromDate", SqlDbType.Date) { Value = queryStart },
+                new SqlParameter("@ToDate", SqlDbType.Date) { Value = toDate }
+            });
 
-            using (SqlConnection connection = new SqlConnection(connectionString))
-            using (SqlCommand command = new SqlCommand(@"
-SELECT CAST(P.[Date] AS DATE) AS ProductionDay,
-       P.Availability
-FROM   dbo.SMPDayWiseProduction P
-WHERE  ISNULL(P.StatusID, 1) = 1
-       AND ISNULL(P.TotalCastedTon, 0) > 0
-       AND P.[Date] >= @FromDate
-       AND P.[Date] <  DATEADD(DAY, 1, @ToDate);", connection))
+            DataTable smpDays = db.GetTableFromQuery(@"
+                SELECT CAST([Date] AS date) AS ProductionDay,
+                       MAX(CASE WHEN ScheduleTime BETWEEN 0 AND 1440 THEN ScheduleTime
+                                WHEN PlannedMaintenance BETWEEN 0 AND 1440 THEN 1440 - PlannedMaintenance
+                                ELSE 1440 END) AS AvailableMinutes
+                FROM dbo.SMPDayWiseProduction
+                WHERE ISNULL(StatusID, 1) = 1
+                  AND [Date] >= @FromDate AND [Date] < DATEADD(day, 1, @ToDate)
+                GROUP BY CAST([Date] AS date);",
+                dateParameters());
+            foreach (DataRow row in smpDays.Rows)
+                dailyCapacity["SMP"][(DateTime)row["ProductionDay"]] = Convert.ToDecimal(row["AvailableMinutes"]);
+
+            if (!steelMakingOnly)
             {
-                command.CommandType = CommandType.Text;
-                command.CommandTimeout = 120;
-                command.Parameters.Add("@FromDate", SqlDbType.Date).Value = queryFrom;
-                command.Parameters.Add("@ToDate", SqlDbType.Date).Value = toDate;
-                connection.Open();
-
-                using (SqlDataReader reader = command.ExecuteReader())
+                foreach (var row in GetRollingMillFinishedByDay(queryStart, toDate))
                 {
-                    while (reader.Read())
+                    if (row.Value.Value > 0m)
+                        dailyCapacity[row.Value.Key][row.Key.Date] = fullDayMinutes;
+                }
+            }
+
+            string sql = @"
+                SELECT N'SMP' AS Plant, CAST(S.ProductionDate AS date) AS DelayDate,
+                       ISNULL(S.Agency, N'') AS Agency, ISNULL(S.AgencyCode, N'') AS AgencyCode,
+                       ISNULL(A.DelayType, N'') AS DelayType, ISNULL(S.TotalMinutes, 0) AS Minutes
+                FROM dbo.SMPDelayDaywise S" + CmdSmpAgencyApplySql + @"
+                WHERE ISNULL(S.StatusID, 1) = 1 AND S.ProductionDate >= @FromDate
+                  AND S.ProductionDate < DATEADD(day, 1, @ToDate)";
+
+            if (!steelMakingOnly)
+            {
+                sql += @"
+                    UNION ALL
+                    SELECT LTRIM(RTRIM(P.Plant)), CAST(P.[Date] AS date), ISNULL(P.AgencyName, N''),
+                           ISNULL(P.AgencyCode, N''), ISNULL(P.DelayType, N''), ISNULL(P.TotalDuration, 0)
+                    FROM dbo.PlantDelay P
+                    WHERE ISNULL(P.StatusID, 1) = 1 AND P.[Date] >= @FromDate
+                      AND P.[Date] < DATEADD(day, 1, @ToDate)
+                      AND UPPER(REPLACE(ISNULL(P.Plant, N''), N' ', N'')) <> N'SMP'";
+            }
+
+            var entries = db.GetTableFromQuery(sql, dateParameters()).Rows.Cast<DataRow>()
+                .Select(row =>
+                {
+                    string delayType = new string(Convert.ToString(row["DelayType"])
+                        .Where(char.IsLetter).ToArray()).ToUpperInvariant();
+                    return new
                     {
-                        DateTime pday = Convert.ToDateTime(reader["ProductionDay"]).Date;
-                        productionDays["SMP"].Add(pday);
-
-                        decimal availabilityValue;
-                        if (reader["Availability"] != DBNull.Value &&
-                            decimal.TryParse(Convert.ToString(reader["Availability"]), out availabilityValue))
-                        {
-                            smpAvailability.Add(new KeyValuePair<DateTime, decimal>(pday, availabilityValue));
-                        }
-                    }
-                }
-            }
-
-            try
-            {
-                foreach (var rm in GetRollingMillFinishedByDay(queryFrom, toDate))
-                {
-                    if (rm.Value.Value > 0m && productionDays.ContainsKey(rm.Value.Key))
-                        productionDays[rm.Value.Key].Add(rm.Key.Date);
-                }
-            }
-            catch
-            {
-                // RM production not available: RM1 / RM2 fall back to calendar days.
-            }
-
-            Func<string, DateTime, int> prodDayCount = (plantKey, start) =>
-                productionDays[plantKey].Count(d => d >= start && d <= toDate);
-
-            var dtdAllDays = new Dictionary<string, bool>();
-            var mtdAllDays = new Dictionary<string, bool>();
-            foreach (string plantKey in productionDays.Keys)
-            {
-                dtdAllDays[plantKey] = prodDayCount(plantKey, fromDate) == 0;
-                mtdAllDays[plantKey] = prodDayCount(plantKey, mtdStart) == 0;
-            }
-
-            using (SqlConnection connection = new SqlConnection(connectionString))
-            using (SqlCommand command = new SqlCommand(sql, connection))
-            {
-                command.CommandType = CommandType.Text;
-                command.CommandTimeout = 120;
-                command.Parameters.Add("@FromDate", SqlDbType.Date).Value = queryFrom;
-                command.Parameters.Add("@ToDate", SqlDbType.Date).Value = toDate;
-
-                connection.Open();
-
-                using (SqlDataReader reader = command.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        string rawPlant = GetString(reader, "Plant");
-                        string compact = new string(rawPlant.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
-
-                        string plant;
-                        if (rawPlant == "SMP")
-                            plant = "SMP";                       // only from SMPDelayDaywise
-                        else if (compact.Contains("RM2") || compact.Contains("ROLLINGMILL2"))
-                            plant = "RM2";
-                        else if (compact.Contains("RM1") || compact.Contains("ROLLINGMILL1") || compact == "ROLLINGMILL" || compact == "RM")
-                            plant = "RM1";
-                        else
-                            continue;                            // SMP rows in PlantDelay are ignored
-
-                        string agency = GetString(reader, "Agency").ToUpperInvariant();
-                        string delayType = new string(GetString(reader, "DelayType").Where(char.IsLetter).ToArray()).ToUpperInvariant();
-                        bool scheduled = !delayType.Contains("UNSCHEDULED") &&
-                                         (delayType.Contains("SCHEDULED") || delayType.Contains("PLANNED"));
-
-                        int category =
-                            agency.Contains("MECHAN") ? 0 :
-                            agency.Contains("ELECTR") ? 1 :
-                            agency.Contains("CRANE") ? 2 :
-                            agency.Contains("UTILIT") ? 3 : -1;
-
-                        DateTime day = Convert.ToDateTime(reader["DelayDate"]).Date;
-                        decimal minutes = GetDecimal(reader, "Minutes");
-                        bool isProductionDay = productionDays[plant].Contains(day);
-
-                        // SMP: total of ALL unscheduled delays (every agency),
-                        // same total the SMP Dashboard splits the downtime over.
-                        if (plant == "SMP" && !scheduled)
-                        {
-                            if (day >= mtdStart && (mtdAllDays[plant] || isProductionDay))
-                                smpAllDelayMtd += minutes;
-                            if (day >= fromDate && day <= toDate && (dtdAllDays[plant] || isProductionDay))
-                                smpAllDelayDtd += minutes;
-                        }
-
-                        // Only Mechanical, Electrical, Cranes and Utility are used.
-                        if (category < 0)
-                            continue;
-
-                        decimal[] t = totals[plant];
-
-                        // MTD
-                        if (day >= mtdStart && (mtdAllDays[plant] || isProductionDay))
-                        {
-                            if (scheduled) t[9] += minutes;
-                            else if (category >= 0) t[5 + category] += minutes;
-                        }
-
-                        // Selected period (From..To)
-                        if (day >= fromDate && day <= toDate && (dtdAllDays[plant] || isProductionDay))
-                        {
-                            if (scheduled) t[4] += minutes;
-                            else if (category >= 0) t[category] += minutes;
-                        }
-                    }
-                }
-            }
-
-            int dtdCalendarDays = (toDate - fromDate).Days + 1;
-            int mtdCalendarDays = (toDate - mtdStart).Days + 1;
-
-            Func<decimal, decimal, decimal> pct = (mins, available) =>
-                available > 0m ? Math.Round(mins * 100m / available, 2) : 0m;
+                        Plant = CmdTablePlant(Convert.ToString(row["Plant"]), Convert.ToString(row["Plant"]) == "SMP"),
+                        Day = (DateTime)row["DelayDate"],
+                        Agency = DowntimeAgencyName(Convert.ToString(row["Agency"]), Convert.ToString(row["AgencyCode"])),
+                        Scheduled = !delayType.Contains("UNSCHEDULED") &&
+                            (delayType.Contains("SCHEDULED") || delayType.Contains("PLANNED")),
+                        Minutes = Convert.ToDecimal(row["Minutes"])
+                    };
+                })
+                .Where(row => row.Plant != null && row.Minutes > 0m)
+                .ToList();
 
             var result = new List<DowntimeSummaryVM>();
-
-            foreach (string plant in new[] { "SMP", "RM1", "RM2" })
+            foreach (string plant in plants)
             {
-                decimal[] t = totals[plant];
-                decimal dtdBase = (dtdAllDays[plant] ? dtdCalendarDays : prodDayCount(plant, fromDate)) * 1440m;
-                decimal mtdBase = (mtdAllDays[plant] ? mtdCalendarDays : prodDayCount(plant, mtdStart)) * 1440m;
-                decimal dtdAvailable = dtdBase - t[4];
-                decimal mtdAvailable = mtdBase - t[9];
-
-                if (plant == "SMP")
+                var days = dailyCapacity[plant];
+                var plantEntries = entries.Where(row => row.Plant == plant).ToList();
+                foreach (var day in plantEntries.GroupBy(row => row.Day))
                 {
-                    // Same formula as the SMP Daily Dashboard:
-                    //   downtime = 100 - average Availability of the production days
-                    //   split over the delays by their minutes.
-                    Func<DateTime, decimal> avgAvailability = start =>
-                    {
-                        var values = smpAvailability
-                            .Where(x => x.Key >= start && x.Key <= toDate)
-                            .Select(x => x.Value)
-                            .ToList();
-                        decimal avg = values.Count > 0 ? Math.Round(values.Average(), 2) : 100m;
-                        return Math.Max(0m, Math.Min(100m, avg));
-                    };
+                    // SMP ScheduleTime already accounts for planned maintenance.
+                    if (plant == "SMP" && days.ContainsKey(day.Key))
+                        continue;
 
-                    decimal dtdDown = 100m - avgAvailability(fromDate);
-                    decimal mtdDown = 100m - avgAvailability(mtdStart);
-
-                    Func<decimal, decimal, decimal, decimal> share = (mins, down, total) =>
-                        total > 0m ? Math.Round(down * mins / total, 2) : 0m;
-
-                    result.Add(new DowntimeSummaryVM
-                    {
-                        Plant = plant,
-                        DTDMechanical = share(t[0], dtdDown, smpAllDelayDtd),
-                        DTDElectrical = share(t[1], dtdDown, smpAllDelayDtd),
-                        DTDCranes = share(t[2], dtdDown, smpAllDelayDtd),
-                        DTDUtilities = share(t[3], dtdDown, smpAllDelayDtd),
-                        MTDMechanical = share(t[5], mtdDown, smpAllDelayMtd),
-                        MTDElectrical = share(t[6], mtdDown, smpAllDelayMtd),
-                        MTDCranes = share(t[7], mtdDown, smpAllDelayMtd),
-                        MTDUtilities = share(t[8], mtdDown, smpAllDelayMtd)
-                    });
-                    continue;
+                    decimal plannedMinutes = day.Where(row => row.Scheduled).Sum(row => row.Minutes);
+                    days[day.Key] = Math.Max(0m, fullDayMinutes - plannedMinutes);
                 }
 
-                result.Add(new DowntimeSummaryVM
-                {
-                    Plant = plant,
-                    DTDMechanical = pct(t[0], dtdAvailable),
-                    DTDElectrical = pct(t[1], dtdAvailable),
-                    DTDCranes = pct(t[2], dtdAvailable),
-                    DTDUtilities = pct(t[3], dtdAvailable),
-                    MTDMechanical = pct(t[5], mtdAvailable),
-                    MTDElectrical = pct(t[6], mtdAvailable),
-                    MTDCranes = pct(t[7], mtdAvailable),
-                    MTDUtilities = pct(t[8], mtdAvailable)
-                });
+                decimal selectedMinutes = days.Where(day => day.Key >= fromDate).Sum(day => day.Value);
+                decimal monthMinutes = days.Where(day => day.Key >= monthStart).Sum(day => day.Value);
+
+                var agencies = plantEntries
+                    .GroupBy(row => new { Name = row.Agency.ToUpperInvariant(), row.Scheduled })
+                    .Select(group =>
+                    {
+                        decimal selected = group.Where(row => row.Day >= fromDate).Sum(row => row.Minutes);
+                        decimal month = group.Where(row => row.Day >= monthStart).Sum(row => row.Minutes);
+                        return new DowntimeAgencyVM
+                        {
+                            Name = group.First().Agency,
+                            Scheduled = group.Key.Scheduled,
+                            DTDMinutes = selected,
+                            MTDMinutes = month,
+                            DTDPercentage = selectedMinutes > 0m ? selected * 100m / selectedMinutes : 0m,
+                            MTDPercentage = monthMinutes > 0m ? month * 100m / monthMinutes : 0m
+                        };
+                    })
+                    .Where(row => row.DTDMinutes > 0m || row.MTDMinutes > 0m)
+                    .OrderBy(row => row.Name)
+                    .ThenBy(row => row.Scheduled)
+                    .ToList();
+
+                result.Add(new DowntimeSummaryVM { Plant = plant, DTDBaseMinutes = selectedMinutes, Agencies = agencies });
             }
 
             return result;
+        }
+
+        private static string DowntimeAgencyName(string agency, string code)
+        {
+            string name = agency.Trim();
+            string key = name.ToUpperInvariant();
+            code = code.Trim().ToUpperInvariant();
+            if (key == "PRODUCTION" || key == "OPERATIONS" || key == "OPERATION") return "Operation";
+            if (key == "MECHANICAL" || code == "MM") return "Mechanical";
+            if (key == "ELECTRICAL" || code == "EM") return "Electrical";
+            if (key == "CRANE" || key == "CRANES" || code == "CR") return "Cranes";
+            if (key == "UTILITY" || key == "UTILITIES" || code == "UT" || code == "U") return "Utility";
+            if (name.Length > 0) return name;
+            return code.Length > 0 ? code : "Not specified";
         }
 
 

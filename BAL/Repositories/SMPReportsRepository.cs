@@ -730,7 +730,7 @@ namespace BAL.Repositories
                     .Where(r => r["Date"] != DBNull.Value)
                     .Select(r => Convert.ToDateTime(r["Date"]).Date));
 
-            ApplyAvailabilityFromDelayDaywise(model, productionDates);
+            model.DelayBreakdown = new MaintenanceRepository().GetDowntimeFromTables(model.FromDate, model.ToDate, steelMakingOnly: true).Single();
 
             // ---- top 5 delays by delay description (SMPDelayDaywise) ----
             DataTable top =
@@ -777,136 +777,6 @@ namespace BAL.Repositories
              (production days only, scheduled delays left out).
            The CMD Dashboard uses its own formula (min / 1440).
            ========================================================= */
-        private void ApplyAvailabilityFromDelayDaywise(SMPDashboardVM model, HashSet<DateTime> productionDates)
-        {
-            DateTime fromDate = model.FromDate.Date;
-            DateTime toDate = model.ToDate.Date;
-            if (fromDate > toDate) { DateTime tmp = fromDate; fromDate = toDate; toDate = tmp; }
-
-            DataTable rows =
-                new DBHelper().GetTableFromQuery(
-                    @"SELECT CAST(S.ProductionDate AS DATE) AS DelayDay,
-                             ISNULL(S.Agency, N'')     AS Agency,
-                             ISNULL(S.AgencyCode, N'') AS AgencyCode,
-                             ISNULL(A.DelayType, N'')  AS DelayType,
-                             SUM(CAST(ISNULL(S.TotalMinutes, 0) AS DECIMAL(18, 4))) AS Minutes
-                      FROM   dbo.SMPDelayDaywise S
-                             OUTER APPLY
-                             (
-                                 SELECT TOP 1 DA.DelayType
-                                 FROM   dbo.DelayAgency DA
-                                 WHERE  ISNULL(DA.StatusID, 1) = 1
-                                        AND UPPER(REPLACE(ISNULL(DA.Area, N''), N' ', N'')) LIKE N'%STEEL%'
-                                        AND (LTRIM(RTRIM(DA.AgencyCode)) = LTRIM(RTRIM(S.AgencyCode))
-                                             OR LTRIM(RTRIM(DA.AgencyName)) = LTRIM(RTRIM(S.Agency)))
-                                 ORDER BY CASE WHEN LTRIM(RTRIM(DA.AgencyCode)) = LTRIM(RTRIM(S.AgencyCode)) THEN 0 ELSE 1 END
-                             ) A
-                      WHERE  ISNULL(S.StatusID, 1) = 1
-                             AND S.ProductionDate >= @FromDate
-                             AND S.ProductionDate <  DATEADD(DAY, 1, @ToDate)
-                      GROUP BY CAST(S.ProductionDate AS DATE), ISNULL(S.Agency, N''), ISNULL(S.AgencyCode, N''), ISNULL(A.DelayType, N'')",
-                    new SqlParameter("@FromDate", SqlDbType.Date) { Value = fromDate },
-                    new SqlParameter("@ToDate", SqlDbType.Date) { Value = toDate });
-
-            if (rows == null)
-            {
-                return;
-            }
-
-            decimal operation = 0m, mechanical = 0m, electrical = 0m, refractory = 0m, scheduled = 0m;
-            var other = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-
-            // Same rule as CMD: production days only; if the period has
-            // no production day at all, calendar days are used.
-            bool useAllDays = productionDates == null || productionDates.Count == 0;
-
-            foreach (DataRow r in rows.Rows)
-            {
-                if (!useAllDays && !productionDates.Contains(Convert.ToDateTime(r["DelayDay"]).Date))
-                {
-                    continue;
-                }
-
-                string agencyName = Convert.ToString(r["Agency"]).Trim();
-                string agency = agencyName.ToUpperInvariant();
-                string code = Convert.ToString(r["AgencyCode"]).Trim().ToUpperInvariant();
-                string delayType = new string(Convert.ToString(r["DelayType"]).Where(char.IsLetter).ToArray()).ToUpperInvariant();
-                decimal minutes = Nd(r, "Minutes") ?? 0m;
-
-                bool isScheduled = !delayType.Contains("UNSCHEDULED") &&
-                                   (delayType.Contains("SCHEDULED") || delayType.Contains("PLANNED"));
-
-                bool isFourAgencies =
-                    agency.Contains("MECHAN") || agency.Contains("ELECTR") ||
-                    agency.Contains("CRANE") || agency.Contains("UTILIT");
-
-                if (isScheduled)
-                {
-                    // same base as CMD: only scheduled minutes of the 4 agencies
-                    if (isFourAgencies) scheduled += minutes;
-                }
-                else if (agency.Contains("MECHAN") || code == "MM")
-                {
-                    mechanical += minutes;
-                }
-                else if (agency.Contains("ELECTR") || code == "EM")
-                {
-                    electrical += minutes;
-                }
-                else if (agency.Contains("REFRACT") || code == "RF")
-                {
-                    refractory += minutes;
-                }
-                else if (agency.Contains("OPERAT") || agency.Contains("PRODUC") || code == "O")
-                {
-                    operation += minutes;
-                }
-                else
-                {
-                    string key = agencyName.Length > 0 ? agencyName : "Not specified";
-                    decimal current;
-                    other.TryGetValue(key, out current);
-                    other[key] = current + minutes;
-                }
-            }
-
-            // SMP Dashboard rule (different from CMD on purpose):
-            //   Available   = SMPDayWiseProduction.Availability (avg of production days)
-            //   Unavailable = 100 - Available, split over the delay categories
-            //                 by their SMPDelayDaywise minutes.
-            decimal availablePct = Math.Max(0m, Math.Min(100m, model.Availability));
-            decimal unavailablePct = 100m - availablePct;
-            decimal totalDelay = operation + mechanical + electrical + refractory + other.Values.Sum();
-
-            Func<decimal, decimal> pct = mins =>
-                totalDelay > 0m ? Math.Round(unavailablePct * mins / totalDelay, 2) : 0m;
-
-            model.OperationDelayMinutes = operation;
-            model.MechanicalDelayMinutes = mechanical;
-            model.ElectricalDelayMinutes = electrical;
-            model.RefractoryDelayMinutes = refractory;
-            model.OtherDelayMinutes = other.Values.Sum();
-            model.OtherDelayDetails = other
-                .Where(x => x.Value > 0m)
-                .OrderByDescending(x => x.Value)
-                .Select(x => new SMPDelayItemBLL { DelayName = x.Key, Minutes = x.Value })
-                .ToList();
-
-            model.OperationShare = pct(operation);
-            model.MechanicalShare = pct(mechanical);
-            model.ElectricalShare = pct(electrical);
-            model.RefractoryShare = pct(refractory);
-            model.OtherShare = pct(model.OtherDelayMinutes);
-
-            model.AvailableShare = Math.Round(availablePct, 2);
-
-            // no delay rows but availability below 100: keep the gap visible as Other
-            if (totalDelay <= 0m && unavailablePct > 0m && model.ProductionDays > 0)
-            {
-                model.OtherShare = Math.Round(unavailablePct, 2);
-            }
-        }
-
         private static decimal? Nd(DataRow row, string column)
         {
             if (row == null || !row.Table.Columns.Contains(column) || row[column] == DBNull.Value)

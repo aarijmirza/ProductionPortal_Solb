@@ -212,7 +212,7 @@
                                     </ul>
                                 }
                                 <ul class="xp-vertical-submenu">
-                                    <li><a href="@Url.Action("list", "Executive")">EXECUTIVE DASHBOARD</a></li>
+                                    <li><a href="@Url.Action("Dashboard", "Executive")">EXECUTIVE DASHBOARD</a></li>
                                     <li><a href="@Url.Action("FGReport", "Executive")">PRODUCTION, DISPATCH &amp; STOCK</a></li>
                                 </ul>
                             </li>
@@ -440,7 +440,7 @@
                             }
 
                             @* UTILITY - Only Admin and Utility *@
-                            if (isAdmin || isUtility || isUser)
+                            if (isAdmin || isUtility || isUser || isSteelMaking)
                             {
                                 <li>
                                     <a href="javascript:void(0);">

@@ -1,4 +1,4 @@
-﻿@model DAL.Models.CMDPerformanceDashboardVM
+@model DAL.Models.CMDPerformanceDashboardVM
 @using System
 @using System.Globalization
 @using System.Linq
@@ -1961,11 +1961,11 @@
                         {
                             if (Model.FromDate.Date == Model.ToDate.Date)
                             {
-                                <span> · @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</span>
+                                <span> &middot; @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</span>
                             }
                             else
                             {
-                                <span> · @Model.FromDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) to @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</span>
+                                <span> &middot; @Model.FromDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) to @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</span>
                             }
                         }
                     </div>
@@ -2032,38 +2032,25 @@
     <div class="pie-grid">
         @foreach (var plant in new[] { "SMP", "RM1", "RM2" })
         {
-            var d = Model.Downtime != null
-                ? Model.Downtime.FirstOrDefault(x => x.Plant == plant)
-                : null;
-
-            if (d == null)
+            var downtime = (Model.Downtime ?? new List<DAL.Models.DowntimeSummaryVM>())
+                .FirstOrDefault(row => row.Plant == plant);
+            var downtimeRows = downtime == null ? new List<DAL.Models.DowntimeAgencyVM>() : downtime.Agencies;
+            decimal maintenanceTarget = plant == "SMP" ? 3.80m : (plant == "RM1" ? 3.40m : 3.90m);
+            var chartRows = new[]
             {
-                d = new DAL.Models.DowntimeSummaryVM { Plant = plant };
+                new { Name = "Mechanical", Key = "Mechanical", Color = "#4f8a10", Target = maintenanceTarget },
+                new { Name = "Electrical", Key = "Electrical", Color = "#e66b00", Target = maintenanceTarget },
+                new { Name = "Crane", Key = "Cranes", Color = "#7250a8", Target = plant == "SMP" ? 0.40m : 0.10m },
+                new { Name = "Utility", Key = "Utility", Color = "#0c6370", Target = plant == "RM1" ? 0.20m : 0.30m }
             }
-
-            // Downtime targets as per approved target table
-            // SMP: Mechanical 3.80%, Electrical 3.80%, Cranes 0.40%, Utility 0.20%
-            // RM1: Mechanical 3.40%, Electrical 3.40%, Cranes 0.10%, Utility 0.20%
-            // RM2: Mechanical 3.90%, Electrical 3.90%, Cranes 0.10%, Utility 0.20%
-            decimal mechanicalTarget = plant == "SMP" ? 3.80m : (plant == "RM1" ? 3.40m : 3.90m);
-            decimal electricalTarget = plant == "SMP" ? 3.80m : (plant == "RM1" ? 3.40m : 3.90m);
-            decimal cranesTarget = plant == "SMP" ? 0.40m : 0.10m;
-            decimal utilityTarget = 0.20m;
-
-            var downtimeRows = new[]
+            .Select(agency => new
             {
-                new { Agency = "Mechanical", DTD = d.DTDMechanical, MTD = d.MTDMechanical, Target = mechanicalTarget, Color = "#4f8a10" },
-                new { Agency = "Electrical", DTD = d.DTDElectrical, MTD = d.MTDElectrical, Target = electricalTarget, Color = "#e66b00" },
-                new { Agency = "Cranes", DTD = d.DTDCranes, MTD = d.MTDCranes, Target = cranesTarget, Color = "#7250a8" },
-                new { Agency = "Utility", DTD = d.DTDUtilities, MTD = d.MTDUtilities, Target = utilityTarget, Color = "#0c6370" }
-            };
-
-            decimal dtdTotal = downtimeRows.Sum(x => Math.Max(0m, x.DTD));
-            decimal mtdTotal = downtimeRows.Sum(x => Math.Max(0m, x.MTD));
-            decimal totalTarget = downtimeRows.Sum(x => x.Target);
-
-            string dtdTotalStatusClass = dtdTotal > totalTarget ? "target-exceeded" : "target-ok";
-            string mtdTotalStatusClass = mtdTotal > totalTarget ? "target-exceeded" : "target-ok";
+                agency.Name,
+                agency.Color,
+                agency.Target,
+                Row = downtimeRows.FirstOrDefault(row => !row.Scheduled && row.Name == agency.Key)
+                    ?? new DAL.Models.DowntimeAgencyVM()
+            }).ToList();
 
             <div class="pie-box downtime-card">
                 <div class="red-head pie-title downtime-head">
@@ -2077,162 +2064,68 @@
                             </div>
                         </div>
                     </div>
-                    <div class="dh-pill @dtdTotalStatusClass" title="DTD total downtime vs target">
-                        <span class="dh-pill-value">@dtdTotal.ToString("0.00")%</span>
-                        <span class="dh-pill-target">Target @totalTarget.ToString("0.00")%</span>
-                    </div>
                 </div>
-
                 <div class="downtime-body">
-                    @*<div class="downtime-caption">
-                            Pie = agency share of total downtime | Centre = actual total downtime %
-                        </div>*@
-
                     <div class="downtime-donuts">
-                        <div class="donut-panel">
-                            <div class="donut-title">DTD</div>
-                            <div class="donut-chart"
-                                 title="DTD agency share of total downtime">
-                                <svg class="donut-chart-svg"
-                                     viewBox="0 0 132 132"
-                                     role="img"
-                                     aria-label="DTD agency share of total downtime">
-                                    <circle class="donut-track"
-                                            cx="66"
-                                            cy="66"
-                                            r="49"></circle>
-                                    @{
-                                        decimal dtdOffset = 0m;
-                                    }
-                                    @foreach (var row in downtimeRows)
-                                    {
-                                        decimal dtdSlice = dtdTotal > 0m
-                                            ? Math.Max(0m, row.DTD) * 100m / dtdTotal
-                                            : 0m;
-                                        string dtdDashArray = string.Format(
-                                            CultureInfo.InvariantCulture,
-                                            "{0:0.####} {1:0.####}",
-                                            dtdSlice,
-                                            100m - dtdSlice
-                                        );
-                                        string dtdDashOffset = (-dtdOffset)
-                                            .ToString("0.####", CultureInfo.InvariantCulture);
-
-                                        if (dtdSlice > 0m)
-                                        {
-                                            <circle class="donut-slice"
-                                                    cx="66"
-                                                    cy="66"
-                                                    r="49"
-                                                    pathLength="100"
-                                                    stroke="@row.Color"
-                                                    stroke-dasharray="@dtdDashArray"
-                                                    stroke-dashoffset="@dtdDashOffset"></circle>
-                                        }
-
-                                        dtdOffset += dtdSlice;
-                                    }
-                                </svg>
-                                <div class="donut-center">
-                                    <strong class="@dtdTotalStatusClass">@dtdTotal.ToString("N2")%</strong>
-                                    <span>Total DT</span>
-                                </div>
-                            </div>
-                            <div class="donut-target-note">Target: @totalTarget.ToString("N2")%</div>
-                            <div class="donut-subtitle">@(Model.FromDate.Date == Model.ToDate.Date ? "Selected date" : "Selected period " + Model.FromDate.ToString("dd MMM") + " - " + Model.ToDate.ToString("dd MMM"))</div>
-                        </div>
-
-                        <div class="donut-panel">
-                            <div class="donut-title">MTD</div>
-                            <div class="donut-chart"
-                                 title="MTD agency share of total downtime">
-                                <svg class="donut-chart-svg"
-                                     viewBox="0 0 132 132"
-                                     role="img"
-                                     aria-label="MTD agency share of total downtime">
-                                    <circle class="donut-track"
-                                            cx="66"
-                                            cy="66"
-                                            r="49"></circle>
-                                    @{
-                                        decimal mtdOffset = 0m;
-                                    }
-                                    @foreach (var row in downtimeRows)
-                                    {
-                                        decimal mtdSlice = mtdTotal > 0m
-                                            ? Math.Max(0m, row.MTD) * 100m / mtdTotal
-                                            : 0m;
-                                        string mtdDashArray = string.Format(
-                                            CultureInfo.InvariantCulture,
-                                            "{0:0.####} {1:0.####}",
-                                            mtdSlice,
-                                            100m - mtdSlice
-                                        );
-                                        string mtdDashOffset = (-mtdOffset)
-                                            .ToString("0.####", CultureInfo.InvariantCulture);
-
-                                        if (mtdSlice > 0m)
-                                        {
-                                            <circle class="donut-slice"
-                                                    cx="66"
-                                                    cy="66"
-                                                    r="49"
-                                                    pathLength="100"
-                                                    stroke="@row.Color"
-                                                    stroke-dasharray="@mtdDashArray"
-                                                    stroke-dashoffset="@mtdDashOffset"></circle>
-                                        }
-
-                                        mtdOffset += mtdSlice;
-                                    }
-                                </svg>
-                                <div class="donut-center">
-                                    <strong class="@mtdTotalStatusClass">@mtdTotal.ToString("N2")%</strong>
-                                    <span>Total DT</span>
-                                </div>
-                            </div>
-                            <div class="donut-target-note">Target: @totalTarget.ToString("N2")%</div>
-                            <div class="donut-subtitle">Month to date</div>
-                        </div>
-                    </div>
-
-                    <div class="donut-values">
-                        @foreach (var row in downtimeRows)
+                        @foreach (var period in new[] { "DTD", "MTD" })
                         {
-                            string agencyStyle = "--agency-color:" + row.Color + ";";
-                            string dtdStatusClass = row.DTD > row.Target ? "target-exceeded" : "target-ok";
-                            string mtdStatusClass = row.MTD > row.Target ? "target-exceeded" : "target-ok";
+                            var slices = chartRows.Select(item => period == "DTD"
+                                ? item.Row.DTDPercentage : item.Row.MTDPercentage).ToList();
+                            decimal offset = 0m;
 
-                            <div class="donut-value-item" style="@agencyStyle">
-                                <span class="donut-value-dot"></span>
-                                <span class="donut-value-name">@row.Agency</span>
-                                <span class="donut-value-numbers">
-                                    <span class="downtime-target">Target - @row.Target.ToString("N2")%</span>
-                                    <span class="downtime-actual @dtdStatusClass">DTD - @row.DTD.ToString("N2")%</span>
-                                    · <span class="downtime-actual @mtdStatusClass">MTD - @row.MTD.ToString("N2")%</span>
-                                </span>
+                            <div class="donut-panel">
+                                <div class="donut-title">@period</div>
+                                @if (slices.Sum() <= 100m)
+                                {
+                                    <div class="donut-chart">
+                                        <svg class="donut-chart-svg" viewBox="0 0 132 132" role="img"
+                                             aria-label="@period delay percentages by agency">
+                                            <circle class="donut-track" cx="66" cy="66" r="49"></circle>
+                                            @for (int index = 0; index < chartRows.Count; index++)
+                                            {
+                                                decimal slice = slices[index];
+                                                if (slice > 0m)
+                                                {
+                                                    var item = chartRows[index];
+                                                    string dash = string.Format(CultureInfo.InvariantCulture,
+                                                        "{0:0.####} {1:0.####}", slice, 100m - slice);
+                                                    <circle class="donut-slice" cx="66" cy="66" r="49" pathLength="100"
+                                                            stroke="@item.Color" stroke-dasharray="@dash"
+                                                            stroke-dashoffset="@((-offset).ToString("0.####", CultureInfo.InvariantCulture))">
+                                                        <title>@item.Name @slice.ToString("N2")%</title>
+                                                    </circle>
+                                                    offset += slice;
+                                                }
+                                            }
+                                        </svg>
+                                        <div class="donut-center"><strong>@period</strong></div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="donut-subtitle">Agency percentages exceed 100%.</div>
+                                }
                             </div>
                         }
                     </div>
 
-                    @*<div class="downtime-available">
-                            DTD Available = 1,440 − Scheduled Delay Minutes<br />
-                            MTD Available = (Elapsed Days × 1,440) − Scheduled Delay Minutes
-                        </div>*@
+                    <div class="donut-values">
+                        @foreach (var item in chartRows)
+                        {
+                            <div class="donut-value-item" style="--agency-color:@item.Color">
+                                <span class="donut-value-dot"></span>
+                                <span class="donut-value-name">@item.Name</span>
+                                <span class="donut-value-numbers">
+                                    <span class="downtime-target">Target @item.Target.ToString("N2")%</span>
+                                    <span class="downtime-actual">DTD @item.Row.DTDPercentage.ToString("N2")%</span>
+                                    <span class="downtime-actual">MTD @item.Row.MTDPercentage.ToString("N2")%</span>
+                                </span>
+                            </div>
+                        }
+                    </div>
                 </div>
             </div>
         }
-    </div>
-
-    <div class="legend">
-        <span class="sq mech"></span>MECHANICAL
-        <span class="sq elec"></span>ELECTRICAL
-        <span class="sq cranes"></span>CRANES
-        <span class="sq util"></span>UTILITY
-        <br />
-        @*<span class="downtime-formula">
-                Downtime % = Unscheduled Agency Delay Minutes / Available Minutes × 100
-            </span>*@
     </div>
 
     <div class="section-grid">
@@ -2287,19 +2180,19 @@
                     <div class="text-center text-muted p-4">No equipment delay data.</div>
                 }
 
-                <div class="legend-small">■ Total Delay Hours</div>
+                <div class="legend-small">&#9632; Total Delay Hours</div>
 
                 @if (unspecifiedHours > 0m)
                 {
                     <div class="text-center" style="font-size:11px; color:#b91c1c; margin-top:4px;">
-                        @unspecifiedHours.ToString("N1") h excluded — equipment not assigned by Operations
+                        @unspecifiedHours.ToString("N1") h excluded &mdash; equipment not assigned by Operations
                     </div>
                 }
             </div>
         }
 
         <div class="sub-heading">
-            FAILURE RCA WISE · @Model.FromDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) to @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)
+            FAILURE RCA WISE &middot; @Model.FromDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) to @Model.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)
         </div>
 
         @if (ViewBag.RCAWarning != null)
@@ -2619,7 +2512,7 @@
 
                         <!--<div class="closure-period-summary">-->
                         @*<div class="closure-period-title">
-                                @selectedPeriodTitle · date-wise closure %
+                                @selectedPeriodTitle &middot; date-wise closure %
                             </div>*@
                         <!--<div class="closure-total-kpi">
                                 <span>Combined Total Closure</span>
@@ -2753,7 +2646,7 @@
                                                   rx="3"
                                                   fill="@barColor">
                                                 <title>
-                                                    @department · @barItem.ClosurePercentage.ToString("N1")%
+                                                    @department &middot; @barItem.ClosurePercentage.ToString("N1")%
                                                 </title>
                                             </rect>
 
