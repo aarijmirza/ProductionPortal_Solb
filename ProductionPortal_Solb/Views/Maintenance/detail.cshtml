@@ -1,4 +1,4 @@
-﻿@model DAL.Models.PlantDelayBLL
+@model DAL.Models.PlantDelayBLL
 @using System.Globalization
 @using System.Linq
 
@@ -90,9 +90,15 @@
             User.IsInRole("Administrator")
         );
 
-    bool showFailureReportStatus = Model != null
-&& Model.TotalDuration.HasValue
-&& Model.TotalDuration.Value >= 60;
+    bool lockSavedAnalysis = isSteelMaking && hasAnalysis;
+    bool showFailureReportStatus = hasAnalysis || (Model != null && Model.TotalDuration >= 60);
+    bool allowAnalysisUpload = Model != null && Model.TotalDuration > 60;
+    var reportStatuses = new List<string> { "Open", "In Progress", "Completed" };
+    string currentReportStatus = hasFailureReportStatus ? analysis.FailureReportStatus.Trim() : "";
+    if (hasFailureReportStatus && !reportStatuses.Contains(currentReportStatus, StringComparer.OrdinalIgnoreCase))
+    {
+        reportStatuses.Add(currentReportStatus);
+    }
 }
 
 <style>
@@ -469,7 +475,7 @@
             {
                 using (
                     Html.BeginForm(
-                        "UpdateDelayEquipment",
+                        isSteelMaking ? "UpdateSmpDelayEquipment" : "UpdateDelayEquipment",
                         "Maintenance",
                         FormMethod.Post,
                         new
@@ -581,6 +587,45 @@
                         </ul>
                     </div>
                 </div>
+            }
+
+            @if (canEditEquipment && isSteelMaking)
+            {
+                var areas = ViewBag.SmpEquipmentAreas as IEnumerable<KeyValuePair<int, string>>
+                    ?? new List<KeyValuePair<int, string>>();
+                var area = (Model.Area ?? "").Trim().ToUpperInvariant();
+                var defaultArea = area == "EAF" ? "2" : area == "LF" ? "3" : area == "CCM" ? "4" : area;
+                <button type="button" id="openSmpEquipment" class="btn btn-outline-primary mt-3">Add Equipment</button>
+                <span id="smpEquipmentNotice" class="ml-2" role="status">@TempData["EquipmentSuccess"]</span>
+                if (TempData["EquipmentError"] != null)
+                {
+                    <div class="text-danger" role="alert">@TempData["EquipmentError"]</div>
+                }
+                <dialog id="smpEquipmentDialog" class="border rounded p-4" aria-labelledby="smpEquipmentTitle" style="width: min(440px, 90vw);">
+                    @using (Html.BeginForm("AddSmpEquipment", "Maintenance", FormMethod.Post, new { id = "addSmpEquipmentForm" }))
+                    {
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="delayId" value="@Model.ID" />
+                        <h5 id="smpEquipmentTitle">Add Equipment</h5>
+                        <div class="form-group">
+                            <label for="newSmpEquipmentArea">Plant Area</label>
+                            <select id="newSmpEquipmentArea" name="plantArea" class="form-control" required>
+                                <option value="">Select Plant Area</option>
+                                @foreach (var item in areas)
+                                {
+                                    <option value="@item.Key" selected="@(item.Key.ToString() == defaultArea ? "selected" : null)">@item.Value</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="newSmpEquipmentDescription">Description</label>
+                            <input id="newSmpEquipmentDescription" name="description" class="form-control" maxlength="250" required />
+                        </div>
+                        <p id="smpEquipmentError" class="text-danger" role="alert"></p>
+                        <button type="button" id="closeSmpEquipment" class="btn btn-secondary">Cancel</button>
+                        <button type="submit" class="btn btn-success">Add Equipment</button>
+                    }
+                </dialog>
             }
 
             <hr />
@@ -745,12 +790,20 @@
                 if (hasAnalysis)
                 {
                     <div class="alert alert-info">
-                        Existing analysis found. Filled fields are locked. Empty fields are available for input.
+                        @(isSteelMaking ? "Existing analysis found. Select Edit Details to make changes." : "Existing analysis found. You can update the report status and add missing information.")
                         <br />
                         <b>Analysis Code:</b> @(string.IsNullOrWhiteSpace(analysis.AnalysisCode) && isSteelMaking ? "Generated on save" : (analysis.AnalysisCode ?? "-"))
                     </div>
                 }
 
+                if (lockSavedAnalysis)
+                {
+                    <div class="mb-3">
+                        <button type="button" id="btnEditAnalysis" class="btn btn-outline-primary">Edit Details</button>
+                    </div>
+                }
+
+                <fieldset id="analysisFields" disabled="@(lockSavedAnalysis ? "disabled" : null)">
                 <div class="row">
 
                     <div class="col-md-2">
@@ -769,26 +822,13 @@
                             <div class="form-group">
                                 <label>Failure Report Status</label>
 
-                                @if (hasFailureReportStatus)
-                                {
-                                    <input type="text"
-                                           class="form-control"
-                                           value="@analysis.FailureReportStatus"
-                                           readonly />
-
-                                    <input type="hidden"
-                                           name="FailureReportStatus"
-                                           value="@analysis.FailureReportStatus" />
-                                }
-                                else
-                                {
-                                    <select name="FailureReportStatus" class="form-control">
-                                        <option value="">-- Select Status --</option>
-                                        <option value="Open">Open</option>
-                                        <option value="In Progress">In Progress</option>
-                                        <option value="Completed">Completed</option>
-                                    </select>
-                                }
+                                <select id="FailureReportStatus" name="FailureReportStatus" class="form-control">
+                                    <option value="">-- Select Status --</option>
+                                    @foreach (var status in reportStatuses)
+                                    {
+                                        <option value="@status" @(string.Equals(status, currentReportStatus, StringComparison.OrdinalIgnoreCase) ? "selected" : "")>@status</option>
+                                    }
+                                </select>
                             </div>
                         </div>
                     }
@@ -1073,31 +1113,34 @@
 
                 <!-- FAILURE ANALYSIS ATTACHMENT -->
                 <div class="row mt-2">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>
-                                Failure Analysis Attachment
-                            </label>
-
-                            <div class="custom-file">
-                                <input type="file"
-                                       class="custom-file-input"
-                                       id="FailureAnalysisFile"
-                                       name="FailureAnalysisFile"
-                                       accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
-
-                                <label class="custom-file-label"
-                                       for="FailureAnalysisFile">
-                                    Choose file
+                    @if (allowAnalysisUpload)
+                    {
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>
+                                    Failure Analysis Attachment
                                 </label>
-                            </div>
 
-                            <small class="form-text text-muted">
-                                Allowed: PDF, Word, Excel, JPG, JPEG, PNG.
-                                Maximum recommended size: 10 MB.
-                            </small>
+                                <div class="custom-file">
+                                    <input type="file"
+                                           class="custom-file-input"
+                                           id="FailureAnalysisFile"
+                                           name="FailureAnalysisFile"
+                                           accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
+
+                                    <label class="custom-file-label"
+                                           for="FailureAnalysisFile">
+                                        Choose file
+                                    </label>
+                                </div>
+
+                                <small class="form-text text-muted">
+                                    Allowed: PDF, Word, Excel, JPG, JPEG, PNG.
+                                    Maximum size: @(ProductionPortal_Solb.Controllers.MaintenanceController.FailureAnalysisMaximumFileSizeMb) MB.
+                                </small>
+                            </div>
                         </div>
-                    </div>
+                    }
 
                     @if (
                         analysis != null &&
@@ -1148,10 +1191,11 @@
                             class="btn btn-primary">
                         <i class="fa fa-save"></i>
                         <span class="save-analysis-text">
-                            @(hasAnalysis ? "Update Missing Information" : "Save Analysis")
+                            @(hasAnalysis ? (isSteelMaking ? "Update Analysis" : "Update Missing Information") : "Save Analysis")
                         </span>
                     </button>
                 </div>
+                </fieldset>
             }
 
         </div>
@@ -1174,6 +1218,22 @@
 <script>
     $(document).ready(function () {
 
+        $("#btnEditAnalysis").on("click", function () {
+            $("#analysisFields").prop("disabled", false);
+            $(this).hide();
+            $("#analysisFields").find("input:visible, select:visible, textarea:visible").first().focus();
+        });
+
+        $("#analysisForm").on("submit", function (event) {
+            var fields = document.getElementById("analysisFields");
+            var saveButton = document.getElementById("btnSaveAnalysis");
+            if (fields.disabled || saveButton.disabled) {
+                event.preventDefault();
+                return;
+            }
+            saveButton.disabled = true;
+        });
+
         $("#FailureAnalysisFile").on("change", function () {
             var fileName = "";
 
@@ -1192,7 +1252,36 @@
                 );
         });
 
+        var equipmentDialog = document.getElementById("smpEquipmentDialog");
+        $("#openSmpEquipment").on("click", function () { equipmentDialog.showModal(); });
+        $("#closeSmpEquipment").on("click", function () { equipmentDialog.close(); });
+
+        $("#addSmpEquipmentForm").on("submit", function (event) {
+            event.preventDefault();
+            var form = this;
+            var button = $(form).find('button[type="submit"]').prop("disabled", true);
+            var error = $("#smpEquipmentError").text("");
+            $.post(form.action, $(form).serialize())
+                .done(function (response) {
+                    if (!response.success) {
+                        error.text(response.message);
+                        return;
+                    }
+                    if (response.availableForDelay) {
+                        $("#EquipmentDropdown").append(new Option(response.equipment, response.equipment, true, true));
+                        $("#smpEquipmentNotice").text("Equipment added. Select Save Equipment to assign it to this delay.");
+                    } else {
+                        $("#smpEquipmentNotice").text("Equipment added to the selected area.");
+                    }
+                    $("#newSmpEquipmentDescription").val("");
+                    equipmentDialog.close();
+                })
+                .fail(function () { error.text("Could not save equipment. Reload the page and try again."); })
+                .always(function () { button.prop("disabled", false); });
+        });
+
         $("#equipmentUpdateForm").on("submit", function (e) {
+            if (equipmentDialog) return;
 
             e.preventDefault();
 
@@ -1228,107 +1317,12 @@
             })
                 .then(function (result) {
 
-                    if (result.isConfirmed) {
+                    if (result === true || (result && (result.isConfirmed === true || result.value === true))) {
                         form.submit();
                     }
                 });
         });
 
-
-        $("#analysisForm")
-            .off("submit.maintenanceAnalysis")
-            .on(
-                "submit.maintenanceAnalysis",
-                function (e) {
-
-                    var form = this;
-                    var $form = $(form);
-                    var $button = $("#btnSaveAnalysis");
-
-                    if (
-                        $form.data("confirmedSubmit") === true
-                    ) {
-                        return true;
-                    }
-
-                    e.preventDefault();
-
-                    if (
-                        $form.data("submitting") === true
-                    ) {
-                        return false;
-                    }
-
-                    function submitAnalysisForm() {
-
-                        $form.data(
-                            "submitting",
-                            true
-                        );
-
-                        $form.data(
-                            "confirmedSubmit",
-                            true
-                        );
-
-                        $button
-                            .prop(
-                                "disabled",
-                                true
-                            );
-
-                        $button
-                            .find(
-                                ".save-analysis-text"
-                            )
-                            .text(
-                                "Saving..."
-                            );
-
-                        HTMLFormElement
-                            .prototype
-                            .submit
-                            .call(
-                                form
-                            );
-                    }
-
-                    if (
-                        window.Swal &&
-                        typeof Swal.fire === "function"
-                    ) {
-                        Swal.fire({
-                            title: "Confirm Submission",
-                            text: "Are you sure you want to save this maintenance analysis?",
-                            icon: "warning",
-                            showCancelButton: true,
-                            confirmButtonText: "Yes, Save",
-                            cancelButtonText: "Cancel",
-                            confirmButtonColor: "#3085d6",
-                            cancelButtonColor: "#d33"
-                        }).then(function (result) {
-
-                            if (
-                                result &&
-                                result.isConfirmed
-                            ) {
-                                submitAnalysisForm();
-                            }
-                        });
-                    }
-                    else {
-                        if (
-                            window.confirm(
-                                "Are you sure you want to save this maintenance analysis?"
-                            )
-                        ) {
-                            submitAnalysisForm();
-                        }
-                    }
-
-                    return false;
-                }
-            );
 
     });
 </script>

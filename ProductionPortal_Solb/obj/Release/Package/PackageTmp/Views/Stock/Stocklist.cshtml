@@ -1,4 +1,4 @@
-﻿@model DAL.Models.SupplyChainStockVM
+@model DAL.Models.ViewModel.SupplyChainStockVM
 @using System.Globalization
 
 @{
@@ -27,10 +27,14 @@
 </div>
 
 <div class="xp-contentbar">
+    @if (ViewBag.StockListError != null)
+    {
+        <div class="alert alert-danger" role="alert">@ViewBag.StockListError</div>
+    }
 
     <div class="card mb-3">
         <div class="card-body">
-            <form method="get" action="@Url.Action("List", "Stock")" class="form-inline">
+            <form method="get" action="@Url.Action("Stocklist", "Stock")" class="form-inline">
 
                 <div class="form-group mr-3">
                     <label class="mr-2">From</label>

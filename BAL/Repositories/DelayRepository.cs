@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using Newtonsoft.Json;
 using System.Xml.Linq;
 using Newtonsoft.Json.Linq;
@@ -188,6 +188,55 @@ namespace BAL.Repositories
             return equipment.Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(description => description)
                 .ToList();
+        }
+
+        public List<KeyValuePair<int, string>> GetActiveSmpEquipmentAreas()
+        {
+            return new DBHelper().GetTableFromQuery(@"
+                SELECT AreaID, [Description] FROM dbo.SMPPlantArea
+                WHERE StatusID = 1 ORDER BY AreaID;").Rows.Cast<DataRow>()
+                .Select(row => new KeyValuePair<int, string>(Convert.ToInt32(row["AreaID"]),
+                    Convert.ToString(row["Description"]))).ToList();
+        }
+
+        public int AddSmpEquipment(int areaId, string description, string createdBy)
+        {
+            return Convert.ToInt32(DBHelper.ExecuteScalar(@"
+                IF NOT EXISTS (SELECT 1 FROM dbo.SMPPlantArea WHERE AreaID = @AreaID AND StatusID = 1)
+                BEGIN
+                    SELECT -1;
+                    RETURN;
+                END;
+
+                INSERT dbo.SMPDelayEquipments (PlantArea, [Description], StatusID, CreatedBy, CreatedDate)
+                SELECT CONVERT(nvarchar(11), @AreaID), @Description, 1, @CreatedBy, GETDATE()
+                WHERE NOT EXISTS
+                (
+                    SELECT 1 FROM dbo.SMPDelayEquipments WITH (UPDLOCK, HOLDLOCK)
+                    WHERE StatusID = 1
+                      AND UPPER(LTRIM(RTRIM(PlantArea))) IN
+                          (CONVERT(nvarchar(11), @AreaID),
+                           CASE @AreaID WHEN 2 THEN N'EAF' WHEN 3 THEN N'LF' WHEN 4 THEN N'CCM' END)
+                      AND UPPER(LTRIM(RTRIM([Description]))) = UPPER(@Description)
+                );
+
+                SELECT CONVERT(int, ISNULL(SCOPE_IDENTITY(), 0));",
+                CommandType.Text,
+                new SqlParameter("@AreaID", SqlDbType.Int) { Value = areaId },
+                new SqlParameter("@Description", SqlDbType.NVarChar, 250) { Value = description },
+                new SqlParameter("@CreatedBy", SqlDbType.NVarChar, 50) { Value = createdBy }));
+        }
+
+        public bool UpdateSmpDelayEquipment(int delayId, string description, string updatedBy)
+        {
+            return DBHelper.ExecuteNonQuery(@"
+                UPDATE dbo.SMPDelayDaywise
+                SET Equipment = @Description, UpdatedBy = @UpdatedBy, UpdatedDate = GETDATE()
+                WHERE ID = @DelayID AND ISNULL(StatusID, 1) = 1;",
+                CommandType.Text,
+                new SqlParameter("@DelayID", SqlDbType.Int) { Value = delayId },
+                new SqlParameter("@Description", SqlDbType.NVarChar, 250) { Value = description },
+                new SqlParameter("@UpdatedBy", SqlDbType.NVarChar, 50) { Value = updatedBy }) > 0;
         }
 
         public int UpdateDelayEquipment(
@@ -2286,6 +2335,14 @@ new SqlParameter(
                         @IncreaseMTBF, @DecreaseMTTR, @SaveMTBF1, @SaveMTTR1,
                         @FailureCategory1Component, @FailureCategory2RootCause,
                         @NoDynamicActions, @FilePath, @FileName, @FileRemarks, @User;
+
+                    -- The procedure fills blank fields. Apply edits to these fields on the same row.
+                    UPDATE dbo.SMPDelayDaywise
+                    SET [FailureReportStatus] = COALESCE(NULLIF(LTRIM(RTRIM(@FailureReportStatus)), N''), [FailureReportStatus]),
+                        [SAPBreakdownOrder] = COALESCE(NULLIF(LTRIM(RTRIM(@SAPBreakdownOrder)), N''), [SAPBreakdownOrder]),
+                        [FailureCategory1Component] = COALESCE(NULLIF(LTRIM(RTRIM(@FailureCategory1Component)), N''), [FailureCategory1Component]),
+                        [FailureCategory2RootCause] = COALESCE(NULLIF(LTRIM(RTRIM(@FailureCategory2RootCause)), N''), [FailureCategory2RootCause])
+                    WHERE [ID] = @DelayID AND ISNULL([StatusID], 1) = 1;
 
                     IF @Additional.exist('/actions/action') = 1
                     BEGIN

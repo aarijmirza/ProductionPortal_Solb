@@ -1,4 +1,4 @@
-﻿@model DAL.Models.QCInspectionRMPageVM
+@model DAL.Models.QCInspectionRMPageVM
 
 @{
     ViewBag.Title = "QC Inspection Data - RM";
@@ -1036,72 +1036,72 @@
                         <div class="qc-chemical-grid">
                             <div class="qc-chemical-item">
                                 <label for="C">C</label>
-                                <input type="number" step="any" id="C" name="C" class="qc-chemical-input" value="@detail.C" readonly />
+                                <input type="number" step="any" id="C" name="C" class="qc-chemical-input" value="@(detail.CValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="Si">Si</label>
-                                <input type="number" step="any" id="Si" name="Si" class="qc-chemical-input" value="@detail.Si" readonly />
+                                <input type="number" step="any" id="Si" name="Si" class="qc-chemical-input" value="@(detail.SiValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="Mn">Mn</label>
-                                <input type="number" step="any" id="Mn" name="Mn" class="qc-chemical-input" value="@detail.Mn" readonly />
+                                <input type="number" step="any" id="Mn" name="Mn" class="qc-chemical-input" value="@(detail.MnValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="P">P</label>
-                                <input type="number" step="any" id="P" name="P" class="qc-chemical-input" value="@detail.P" readonly />
+                                <input type="number" step="any" id="P" name="P" class="qc-chemical-input" value="@(detail.PValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="S">S</label>
-                                <input type="number" step="any" id="S" name="S" class="qc-chemical-input" value="@detail.S" readonly />
+                                <input type="number" step="any" id="S" name="S" class="qc-chemical-input" value="@(detail.SValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="Cu">Cu</label>
-                                <input type="number" step="any" id="Cu" name="Cu" class="qc-chemical-input" value="@detail.Cu" readonly />
+                                <input type="number" step="any" id="Cu" name="Cu" class="qc-chemical-input" value="@(detail.CuValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="Ni">Ni</label>
-                                <input type="number" step="any" id="Ni" name="Ni" class="qc-chemical-input" value="@detail.Ni" readonly />
+                                <input type="number" step="any" id="Ni" name="Ni" class="qc-chemical-input" value="@(detail.NiValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="Cr">Cr</label>
-                                <input type="number" step="any" id="Cr" name="Cr" class="qc-chemical-input" value="@detail.Cr" readonly />
+                                <input type="number" step="any" id="Cr" name="Cr" class="qc-chemical-input" value="@(detail.CrValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="Mo">Mo</label>
-                                <input type="number" step="any" id="Mo" name="Mo" class="qc-chemical-input" value="@detail.Mo" readonly />
+                                <input type="number" step="any" id="Mo" name="Mo" class="qc-chemical-input" value="@(detail.MoValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="V">V</label>
-                                <input type="number" step="any" id="V" name="V" class="qc-chemical-input" value="@detail.V" readonly />
+                                <input type="number" step="any" id="V" name="V" class="qc-chemical-input" value="@(detail.VValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="B">B</label>
-                                <input type="number" step="any" id="B" name="B" class="qc-chemical-input" value="@detail.B" readonly />
+                                <input type="number" step="any" id="B" name="B" class="qc-chemical-input" value="@(detail.BValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="N">N</label>
-                                <input type="number" step="any" id="N" name="N" class="qc-chemical-input" value="@detail.N" readonly />
+                                <input type="number" step="any" id="N" name="N" class="qc-chemical-input" value="@(detail.NValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
 
                             <div class="qc-chemical-item">
                                 <label for="Ceq">CE%</label>
-                                <input type="number" step="any" id="Ceq" name="Ceq" class="qc-chemical-input" value="@detail.Ceq" readonly />
+                                <input type="number" step="any" id="Ceq" name="Ceq" class="qc-chemical-input" value="@(detail.CeqValue?.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture))" readonly />
                             </div>
                         </div>
 
                         <div class="qc-note">
-                            Chemical values are loaded from RM Chemical Analysis against the selected heat number.
+                            Chemical values are loaded from Billet Boarding for the selected heat.
                         </div>
                     </div>
                 </div>
@@ -1537,76 +1537,13 @@
              */
             calculateTensileYieldRatio();
 
-            /* Chemical analysis */
-            setValue(
-                "#C",
-                getResponseValue(
-                    data,
-                    "C",
-                    "CValue"
-                )
-            );
+            bindChemistry(data);
+        }
 
-            setValue(
-                "#Si",
-                getResponseValue(
-                    data,
-                    "Si",
-                    "SiValue"
-                )
-            );
-
-            setValue(
-                "#Mn",
-                getResponseValue(
-                    data,
-                    "Mn",
-                    "MnValue"
-                )
-            );
-
-            setValue(
-                "#P",
-                getResponseValue(
-                    data,
-                    "P",
-                    "PValue"
-                )
-            );
-
-            setValue(
-                "#S",
-                getResponseValue(
-                    data,
-                    "S",
-                    "SValue"
-                )
-            );
-
-            setValue("#Cu", getResponseValue(data, "Cu", "CuValue"));
-            setValue("#Ni", getResponseValue(data, "Ni", "NiValue"));
-            setValue("#Cr", getResponseValue(data, "Cr", "CrValue"));
-            setValue("#Mo", getResponseValue(data, "Mo", "MoValue"));
-            setValue("#V", getResponseValue(data, "V", "VValue"));
-            setValue("#B", getResponseValue(data, "B", "BValue"));
-
-            setValue(
-                "#N",
-                getResponseValue(
-                    data,
-                    "N",
-                    "NValue"
-                )
-            );
-
-            setValue(
-                "#Ceq",
-                getResponseValue(
-                    data,
-                    "Ceq",
-                    "CeqValue"
-                )
-            );
+        function bindChemistry(data) {
+            ["C", "Si", "Mn", "P", "S", "Cu", "Ni", "Cr", "Mo", "V", "B", "N", "Ceq"].forEach(function (field) {
+                setValue("#" + field, data[field + "Value"]);
+            });
         }
 
         function bindMTCDetail(data) {
@@ -1685,19 +1622,7 @@
              */
             calculateTensileYieldRatio();
 
-            setValue("#C", getResponseValue(data, "C", "CValue"));
-            setValue("#Si", getResponseValue(data, "Si", "SiValue"));
-            setValue("#Mn", getResponseValue(data, "Mn", "MnValue"));
-            setValue("#P", getResponseValue(data, "P", "PValue"));
-            setValue("#S", getResponseValue(data, "S", "SValue"));
-            setValue("#Cu", getResponseValue(data, "Cu", "CuValue"));
-            setValue("#Ni", getResponseValue(data, "Ni", "NiValue"));
-            setValue("#Cr", getResponseValue(data, "Cr", "CrValue"));
-            setValue("#Mo", getResponseValue(data, "Mo", "MoValue"));
-            setValue("#V", getResponseValue(data, "V", "VValue"));
-            setValue("#B", getResponseValue(data, "B", "BValue"));
-            setValue("#N", getResponseValue(data, "N", "NValue"));
-            setValue("#Ceq", getResponseValue(data, "Ceq", "CeqValue"));
+            bindChemistry(data);
         }
 
 
@@ -1763,10 +1688,13 @@
                     url: '@Url.Action("GetBoardingDetails", "Quality")',
                     type: "GET",
                     data: {
-                        boardingID:
-                            boardingID
+                        boardingID: boardingID,
+                        heatNo: row.data("heatno")
                     },
                     success: function (response) {
+
+                        if (String($("#BilletBoardingID").val()) !== String(boardingID) ||
+                            String($("#HeatNo").val()) !== String(row.data("heatno"))) return;
 
                         if (
                             response &&

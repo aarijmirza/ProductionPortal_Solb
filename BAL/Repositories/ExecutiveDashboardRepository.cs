@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -279,34 +279,49 @@ namespace BAL.Repositories
                 ProductionDate = productionDate
             };
 
-            var rebar = new ExecutiveFGReportRowVM { Product = "Rebar" };
-            var wireRod = new ExecutiveFGReportRowVM { Product = "Wire Rod" };
-            report.Rows.Add(rebar);
+            var wireRod = new ExecutiveFGReportRowVM { Plant = "RM2", Product = "Wire Rod" };
+            report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "SMP", Product = "Billet" });
+            report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "RM1", Product = "Rebar" });
+            report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "RM2", Product = "Rebar" });
             report.Rows.Add(wireRod);
 
             const string sql = @"
-SELECT  CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(B.Profile, N'')))) LIKE N'W%' THEN N'Wire Rod' ELSE N'Rebar' END AS Product,
-        SUM(CASE WHEN B.[Date] >= @ProductionDate AND B.[Date] < DATEADD(DAY, 1, @ProductionDate)
-                 THEN ISNULL(B.TheoriticalWeight, 0) ELSE 0 END) AS DayTon,
-        SUM(ISNULL(B.TheoriticalWeight, 0)) AS MonthTon
-FROM    dbo.BundlingSection B
-WHERE   B.StatusID = 1
-        AND B.[Date] >= @MonthStart
-        AND B.[Date] <  DATEADD(DAY, 1, @ProductionDate)
-GROUP BY CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(B.Profile, N'')))) LIKE N'W%' THEN N'Wire Rod' ELSE N'Rebar' END;
+SELECT N'SMP' AS Plant, N'Billet' AS Product,
+       SUM(CASE WHEN S.[Date] >= @ProductionDate THEN S.TotalCastedTon END) AS DayTon,
+       SUM(S.TotalCastedTon) AS MonthTon, COUNT(*) AS SourceRows
+FROM dbo.SMPDayWiseProduction S
+WHERE S.StatusID = 1 AND S.[Date] >= @MonthStart AND S.[Date] < DATEADD(DAY, 1, @ProductionDate)
+
+UNION ALL
+
+SELECT T.Plant, T.Product,
+       SUM(CASE WHEN B.[Date] >= @ProductionDate THEN B.TheoriticalWeight END),
+       SUM(B.TheoriticalWeight), COUNT(*)
+FROM dbo.BundlingSection B
+CROSS APPLY (VALUES (
+    UPPER(REPLACE(LTRIM(RTRIM(B.Plant)), N' ', N'')),
+    UPPER(LTRIM(RTRIM(B.Profile)))
+)) N(Plant, Profile)
+CROSS APPLY (VALUES (
+    CASE WHEN N.Plant IN (N'RM1', N'RM01', N'ROLLINGMILL1', N'ROLLINGMILL01', N'ROLLINGMILL') THEN N'RM1'
+         WHEN N.Plant IN (N'RM2', N'RM02', N'ROLLINGMILL2', N'ROLLINGMILL02') THEN N'RM2' END,
+    CASE WHEN N.Profile LIKE N'W%' THEN N'Wire Rod'
+         WHEN N.Profile IN (N'RB', N'PB', N'RC', N'RIC', N'REBAR', N'PLAIN BAR', N'REBAR IN COIL') THEN N'Rebar' END
+)) T(Plant, Product)
+WHERE B.StatusID = 1 AND B.[Date] >= @MonthStart AND B.[Date] < DATEADD(DAY, 1, @ProductionDate)
+GROUP BY T.Plant, T.Product;
 
 SELECT TOP 1 S.Rebar, S.WireRodCoil
+FROM dbo.SupplyChainDaily S
+WHERE ISNULL(S.StatusID, 1) = 1 AND S.ReportDate >= @ReportDate
+      AND S.ReportDate < DATEADD(DAY, 1, @ReportDate)
+ORDER BY S.ID DESC;
+
+SELECT TOP 1 S.DailyDispatch, S.MTDDispatch, S.RebarDispatch, S.WireRodDispatch
 FROM    dbo.SupplyChainDaily S
 WHERE   ISNULL(S.StatusID, 1) = 1
         AND S.ReportDate >= @ReportDate
         AND S.ReportDate <  DATEADD(DAY, 1, @ReportDate)
-ORDER BY S.ID DESC;
-
-SELECT TOP 1 S.DailyDispatch, S.MTDDispatch
-FROM    dbo.SupplyChainDaily S
-WHERE   ISNULL(S.StatusID, 1) = 1
-        AND S.ReportDate >= @ProductionDate
-        AND S.ReportDate <  DATEADD(DAY, 1, @ProductionDate)
 ORDER BY S.ID DESC;";
 
             using (SqlConnection connection = new SqlConnection(connectionString))
@@ -324,15 +339,21 @@ ORDER BY S.ID DESC;";
                 {
                     while (reader.Read())
                     {
-                        var row = GetString(reader, "Product") == "Wire Rod" ? wireRod : rebar;
-                        row.ProductionDay += GetDecimal(reader, "DayTon");
-                        row.ProductionMonth += GetDecimal(reader, "MonthTon");
+                        var row = report.Rows.FirstOrDefault(x => x.Plant == GetString(reader, "Plant") &&
+                            x.Product == GetString(reader, "Product"));
+                        if (row == null)
+                        {
+                            report.UnclassifiedProductionRows += (int)reader["SourceRows"];
+                            continue;
+                        }
+                        row.ProductionDay = GetNullableDecimal(reader, "DayTon");
+                        row.ProductionMonth = GetNullableDecimal(reader, "MonthTon");
                     }
 
                     if (reader.NextResult() && reader.Read())
                     {
                         report.HasStockRecord = true;
-                        rebar.PresentStock = GetNullableDecimal(reader, "Rebar");
+                        report.SharedRebarStock = GetNullableDecimal(reader, "Rebar");
                         wireRod.PresentStock = GetNullableDecimal(reader, "WireRodCoil");
                     }
 
@@ -341,6 +362,8 @@ ORDER BY S.ID DESC;";
                         report.HasDispatchRecord = true;
                         report.TotalDispatchDay = GetNullableDecimal(reader, "DailyDispatch");
                         report.TotalDispatchMonth = GetNullableDecimal(reader, "MTDDispatch");
+                        report.SharedRebarDispatchDay = GetNullableDecimal(reader, "RebarDispatch");
+                        wireRod.DispatchDay = GetNullableDecimal(reader, "WireRodDispatch");
                     }
                 }
             }

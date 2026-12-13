@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using System;
 using System.Collections.Generic;
@@ -198,6 +198,16 @@ namespace ProductionPortal_Solb.Controllers
         {
             DateTime reportDate = (date ?? DateTime.Today).Date;
             ExecutiveFGReportVM model;
+
+            if (!ModelState.IsValid || reportDate <= DateTime.MinValue.Date || reportDate > DateTime.Today)
+            {
+                ViewBag.FGReportError = "Select a valid report date up to today.";
+                return View("FGReport", new ExecutiveFGReportVM
+                {
+                    ReportDate = DateTime.Today,
+                    ProductionDate = DateTime.Today.AddDays(-1)
+                });
+            }
 
             try
             {

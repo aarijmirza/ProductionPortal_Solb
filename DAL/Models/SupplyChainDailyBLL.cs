@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -25,6 +25,8 @@ namespace DAL.Models
         public decimal? ShortBar { get; set; }
 
         public decimal? DailyDispatch { get; set; }
+        public decimal? RebarDispatch { get; set; }
+        public decimal? WireRodDispatch { get; set; }
         public decimal? DailyDispatchTarget { get; set; }
         public int? DailyTruck { get; set; }
         public int? DailyTruckTarget { get; set; }

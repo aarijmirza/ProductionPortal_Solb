@@ -1,10 +1,19 @@
-﻿@model DAL.Models.BilletBoardBLL
+@model DAL.Models.BilletBoardBLL
 @using System.Globalization
 @using System.Linq
 @{
     ViewBag.Title = "Billet Boarding Detail";
     var gregorian = new CultureInfo("en-US");
     gregorian.DateTimeFormat.Calendar = new GregorianCalendar();
+
+    Func<DAL.Models.RMChemicalAnalysisBLL, string> formatTrmp = chemistry =>
+    {
+        var elements = new[] { chemistry.Cu, chemistry.Ni, chemistry.Cr, chemistry.Mo, chemistry.V };
+        return elements.Any(value => value.HasValue)
+            ? Math.Round(elements.Sum() ?? 0m, 3, MidpointRounding.AwayFromZero)
+                .ToString("0.000", CultureInfo.InvariantCulture)
+            : "";
+    };
 
     decimal totalChemistryBillets =
         Model != null &&
@@ -277,10 +286,17 @@
                                             <th>C</th>
                                             <th>Si</th>
                                             <th>Mn</th>
-                                            <th>S</th>
                                             <th>P</th>
+                                            <th>S</th>
+                                            <th>Cu</th>
+                                            <th>Ni</th>
+                                            <th>Cr</th>
+                                            <th>Mo</th>
+                                            <th>V</th>
+                                            <th>B</th>
                                             <th>N</th>
-                                            <th>Ceq</th>
+                                            <th>CE%</th>
+                                            <th>TRMP</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -297,10 +313,17 @@
                                                 <td>@item.C</td>
                                                 <td>@item.Si</td>
                                                 <td>@item.Mn</td>
-                                                <td>@item.S</td>
                                                 <td>@item.P</td>
+                                                <td>@item.S</td>
+                                                <td>@item.Cu</td>
+                                                <td>@item.Ni</td>
+                                                <td>@item.Cr</td>
+                                                <td>@item.Mo</td>
+                                                <td>@item.V</td>
+                                                <td>@item.B</td>
                                                 <td>@item.N</td>
                                                 <td>@item.Ceq</td>
+                                                <td>@formatTrmp(item)</td>
                                             </tr>
 
                                             chemSr++;
@@ -315,7 +338,7 @@
                                             <td>
                                                 @totalChemistryBillets.ToString("0.##")
                                             </td>
-                                            <td colspan="7"></td>
+                                            <td colspan="14"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -480,10 +503,17 @@
                     <th>C</th>
                     <th>Si</th>
                     <th>Mn</th>
-                    <th>S</th>
                     <th>P</th>
+                    <th>S</th>
+                    <th>Cu</th>
+                    <th>Ni</th>
+                    <th>Cr</th>
+                    <th>Mo</th>
+                    <th>V</th>
+                    <th>B</th>
                     <th>N</th>
-                    <th>Ceq</th>
+                    <th>CE%</th>
+                    <th>TRMP</th>
                 </tr>
             </thead>
             <tbody>
@@ -500,10 +530,17 @@
                         <td>@item.C</td>
                         <td>@item.Si</td>
                         <td>@item.Mn</td>
-                        <td>@item.S</td>
                         <td>@item.P</td>
+                        <td>@item.S</td>
+                        <td>@item.Cu</td>
+                        <td>@item.Ni</td>
+                        <td>@item.Cr</td>
+                        <td>@item.Mo</td>
+                        <td>@item.V</td>
+                        <td>@item.B</td>
                         <td>@item.N</td>
                         <td>@item.Ceq</td>
+                        <td>@formatTrmp(item)</td>
                     </tr>
 
                     pSr++;
@@ -518,7 +555,7 @@
                     <td style="font-weight:bold;">
                         @totalChemistryBillets.ToString("0.##")
                     </td>
-                    <td colspan="7"></td>
+                    <td colspan="14"></td>
                 </tr>
             </tfoot>
         </table>

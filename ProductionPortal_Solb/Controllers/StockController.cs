@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Text;
 using System;
@@ -12,7 +12,7 @@ namespace ProductionPortal_Solb.Controllers
 {
     public class StockController : Controller
     {
-        StockRepository repo;
+        private readonly StockRepository repo = new StockRepository();
 
         // GET: Stock
         public ActionResult add()
@@ -27,6 +27,12 @@ namespace ProductionPortal_Solb.Controllers
             return View(vm);
         }
 
+
+        [HttpGet]
+        public ActionResult List(DateTime? fromDate, DateTime? toDate)
+        {
+            return RedirectToAction("Stocklist", new { fromDate = fromDate?.ToString("yyyy-MM-dd"), toDate = toDate?.ToString("yyyy-MM-dd") });
+        }
 
         public ActionResult Stocklist(DateTime? fromDate, DateTime? toDate)
         {
@@ -43,7 +49,7 @@ namespace ProductionPortal_Solb.Controllers
             }
             catch (Exception ex)
             {
-                TempData["ErrorMessage"] = "Error: " + ex.Message;
+                ViewBag.StockListError = "Error: " + ex.Message;
                 return View(new SupplyChainStockVM());
             }
         }

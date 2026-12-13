@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using ClosedXML.Excel;
 using DAL.Models;
 using System;
@@ -14,6 +14,7 @@ namespace ProductionPortal_Solb.Controllers
     [SessionState(SessionStateBehavior.ReadOnly)]
     public class MaintenanceController : Controller
     {
+        public const int FailureAnalysisMaximumFileSizeMb = 100;
         private readonly DelayRespository repo;
 
         public MaintenanceController()
@@ -448,6 +449,9 @@ namespace ProductionPortal_Solb.Controllers
                     normalizedSource == "SteelMaking"
                 )
                 {
+                    if (User.IsInRole("User") || User.IsInRole("Administrator"))
+                        ViewBag.SmpEquipmentAreas = repo.GetActiveSmpEquipmentAreas();
+
                     ViewBag.EquipmentItems = repo.GetMaintenanceSteelMakingEquipmentList(
                         model.Area,
                         model.Equipments
@@ -650,6 +654,60 @@ namespace ProductionPortal_Solb.Controllers
             }
         }
 
+        [HttpPost]
+        [Authorize(Roles = "User,Administrator")]
+        [ValidateAntiForgeryToken]
+        public JsonResult AddSmpEquipment(int delayId, int plantArea, string description)
+        {
+            description = (description ?? "").Trim();
+            if (description.Length == 0 || description.Length > 250)
+                return Json(new { success = false, message = "Enter an equipment description of up to 250 characters." });
+
+            var delay = repo.GetMaintenanceRecordBySourceID(delayId, "SteelMaking");
+            if (delay == null)
+                return Json(new { success = false, message = "Steel Making delay was not found." });
+
+            try
+            {
+                int id = repo.AddSmpEquipment(plantArea, description, GetCurrentUser());
+                if (id < 0)
+                    return Json(new { success = false, message = "Select an active plant area." });
+                if (id == 0)
+                    return Json(new { success = false, message = "This equipment already exists for the selected plant area." });
+
+                return Json(new
+                {
+                    success = true,
+                    equipment = description,
+                    availableForDelay = repo.GetMaintenanceSteelMakingEquipmentList(delay.Area, null)
+                        .Contains(description, StringComparer.OrdinalIgnoreCase)
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("Add SMP equipment failed: {0}", ex);
+                return Json(new { success = false, message = "Equipment could not be saved." });
+            }
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "User,Administrator")]
+        [ValidateAntiForgeryToken]
+        public ActionResult UpdateSmpDelayEquipment(int delayId, string equipments)
+        {
+            var delay = repo.GetMaintenanceRecordBySourceID(delayId, "SteelMaking");
+            var selected = (equipments ?? "").Trim();
+            if (delay != null && selected.Length > 0 && selected.Length <= 250 &&
+                repo.GetMaintenanceSteelMakingEquipmentList(delay.Area, delay.Equipments)
+                    .Contains(selected, StringComparer.OrdinalIgnoreCase) &&
+                repo.UpdateSmpDelayEquipment(delayId, selected, GetCurrentUser()))
+                TempData["EquipmentSuccess"] = "Equipment saved against this delay.";
+            else
+                TempData["EquipmentError"] = "Select equipment from the delay's plant area.";
+
+            return RedirectToAction("detail", new { id = delayId, source = "SteelMaking" });
+        }
+
         // =========================================================
         // MAINTENANCE ANALYSIS
         // =========================================================
@@ -688,6 +746,16 @@ namespace ProductionPortal_Solb.Controllers
 
                 model.StatusID =
                     1;
+
+                if (FailureAnalysisFile != null && FailureAnalysisFile.ContentLength > 0)
+                {
+                    if (FailureAnalysisFile.ContentLength > FailureAnalysisMaximumFileSizeMb * 1024 * 1024)
+                        throw new InvalidOperationException($"Attachment size cannot exceed {FailureAnalysisMaximumFileSizeMb} MB.");
+
+                    var delay = repo.GetMaintenanceRecordBySourceID(delayID, source);
+                    if (delay == null || !(delay.TotalDuration > 60))
+                        throw new InvalidOperationException("Attachments are allowed only for delays over 60 minutes.");
+                }
 
                 if (string.Equals(source, "SteelMaking", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1512,25 +1580,12 @@ namespace ProductionPortal_Solb.Controllers
             HttpPostedFileBase uploadedFile,
             int delayID)
         {
-            const int maximumFileSize =
-                10 * 1024 * 1024;
-
             if (
                 uploadedFile == null ||
                 uploadedFile.ContentLength <= 0
             )
             {
                 return null;
-            }
-
-            if (
-                uploadedFile.ContentLength >
-                maximumFileSize
-            )
-            {
-                throw new Exception(
-                    "Attachment size cannot exceed 10 MB."
-                );
             }
 
             string extension =

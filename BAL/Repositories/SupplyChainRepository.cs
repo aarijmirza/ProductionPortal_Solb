@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -23,7 +23,7 @@ namespace BAL.Repositories
             try
             {
                 SqlParameter[] p =
-                    new SqlParameter[38];
+                    new SqlParameter[40];
 
                 p[0] =
                     new SqlParameter(
@@ -333,6 +333,15 @@ namespace BAL.Repositories
             ParameterDirection.Output
     };
 
+                p[38] = new SqlParameter("@RebarDispatch", SqlDbType.Decimal)
+                {
+                    Precision = 18, Scale = 3, Value = (object)model.RebarDispatch ?? DBNull.Value
+                };
+                p[39] = new SqlParameter("@WireRodDispatch", SqlDbType.Decimal)
+                {
+                    Precision = 18, Scale = 3, Value = (object)model.WireRodDispatch ?? DBNull.Value
+                };
+
                 new DBHelper()
                     .ExecuteNonQueryReturn(
                         "sp_SaveSupplyChainDaily",
@@ -494,6 +503,18 @@ namespace BAL.Repositories
             return list;
         }
 
+        public SupplyChainDailyBLL GetSupplyChainDailyByDate(DateTime date)
+        {
+            var rows = new DBHelper().GetTableFromQuery(@"
+                SELECT TOP (1) ID FROM dbo.SupplyChainDaily
+                WHERE ReportDate >= @Date AND ReportDate < DATEADD(day, 1, @Date)
+                  AND ISNULL(StatusID, 1) = 1
+                ORDER BY ID DESC;",
+                new[] { new SqlParameter("@Date", SqlDbType.Date) { Value = date.Date } });
+
+            return rows.Rows.Count == 0 ? null : GetSupplyChainDailyByID(Convert.ToInt32(rows.Rows[0]["ID"]));
+        }
+
         public SupplyChainDailyBLL GetSupplyChainDailyByID(int id)
         {
             try
@@ -512,7 +533,6 @@ namespace BAL.Repositories
                 {
                     ID = r["ID"] == DBNull.Value ? 0 : Convert.ToInt32(r["ID"]),
                     ReportDate = r["ReportDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["ReportDate"]),
-                    ReportTime = r["ReportTime"] == DBNull.Value ? (TimeSpan?)null : (TimeSpan)r["ReportTime"],
 
                     Scrap = r["Scrap"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Scrap"]),
                     DRI = r["DRI"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DRI"]),
@@ -524,6 +544,13 @@ namespace BAL.Repositories
                     RebarInCoil = r["RebarInCoil"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["RebarInCoil"]),
                     EpoxyRebar = r["EpoxyRebar"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["EpoxyRebar"]),
 
+                    ShortBar = r.Field<decimal?>("ShortBar"),
+                    RebarDispatch = r.Field<decimal?>("RebarDispatch"),
+                    WireRodDispatch = r.Field<decimal?>("WireRodDispatch"),
+                    WTDTruck = r["WTDTruck"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDTruck"]),
+                    WTDTruckTarget = r["WTDTruckTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDTruckTarget"]),
+                    MTDTruck = r["MTDTruck"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDTruck"]),
+                    MTDTruckTarget = r["MTDTruckTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDTruckTarget"]),
                     DailyDispatch = r["DailyDispatch"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DailyDispatch"]),
                     DailyDispatchTarget = r["DailyDispatchTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DailyDispatchTarget"]),
                     DailyTruck = r["DailyTruck"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["DailyTruck"]),

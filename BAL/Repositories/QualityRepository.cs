@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
@@ -872,6 +872,7 @@ namespace BAL.Repositories
                 model.ProductionDateValue = productionDate;
             }
 
+            ApplyBoardingChemistry(model);
             return model;
         }
 
@@ -891,10 +892,12 @@ namespace BAL.Repositories
             if (dt == null || dt.Rows.Count == 0)
                 return null;
 
-            return MapInspection(dt.Rows[0]);
+            var model = MapInspection(dt.Rows[0]);
+            ApplyBoardingChemistry(model);
+            return model;
         }
 
-        public QCInspectionRMDetailBLL GetQCInspectionRMFromBoarding(int boardingID)
+        public QCInspectionRMDetailBLL GetQCInspectionRMFromBoarding(int boardingID, string heatNo = null)
         {
             SqlParameter[] parameters =
             {
@@ -910,7 +913,35 @@ namespace BAL.Repositories
             if (dt == null || dt.Rows.Count == 0)
                 return null;
 
-            return MapInspection(dt.Rows[0]);
+            var model = MapInspection(dt.Rows[0]);
+            model.BilletBoardingID = boardingID;
+            if (!string.IsNullOrWhiteSpace(heatNo)) model.HeatNo = heatNo.Trim();
+            ApplyBoardingChemistry(model);
+            return model;
+        }
+
+        private void ApplyBoardingChemistry(QCInspectionRMDetailBLL model)
+        {
+            if (model.BilletBoardingID <= 0 || string.IsNullOrWhiteSpace(model.HeatNo))
+                return;
+
+            var boarding = GetBilletDetails(model.BilletBoardingID);
+            var chemistry = boarding?.Chemistry?.FirstOrDefault(row =>
+                string.Equals(row.HeatNo?.Trim(), model.HeatNo.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            model.CValue = chemistry?.C;
+            model.SiValue = chemistry?.Si;
+            model.MnValue = chemistry?.Mn;
+            model.PValue = chemistry?.P;
+            model.SValue = chemistry?.S;
+            model.CuValue = chemistry?.Cu;
+            model.NiValue = chemistry?.Ni;
+            model.CrValue = chemistry?.Cr;
+            model.MoValue = chemistry?.Mo;
+            model.VValue = chemistry?.V;
+            model.BValue = chemistry?.B;
+            model.NValue = chemistry?.N;
+            model.CeqValue = chemistry?.Ceq;
         }
 
         public QCMTCDetailBLL GetMTCDetail(string heatNo)

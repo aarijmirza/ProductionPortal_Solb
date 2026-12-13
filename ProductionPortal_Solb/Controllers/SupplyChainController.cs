@@ -1,10 +1,11 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web;
 using System.Web.Mvc;
+using System.Transactions;
 
 namespace ProductionPortal_Solb.Controllers
 {
@@ -28,28 +29,33 @@ namespace ProductionPortal_Solb.Controllers
         }
 
         [HttpGet]
-        public ActionResult Add(int? id)
+        public ActionResult Add(int? id, DateTime? reportDate)
         {
-            if (id.HasValue && id.Value > 0)
+            DateTime selectedDate = (reportDate ?? DateTime.Today).Date;
+            var model = id.GetValueOrDefault() > 0
+                ? repo.GetSupplyChainDailyByID(id.Value)
+                : repo.GetSupplyChainDailyByDate(selectedDate);
+
+            if (model != null && model.ID > 0)
             {
-                var model = repo.GetSupplyChainDailyByID(id.Value);
-
-                if (model == null || model.ID <= 0)
-                {
-                    TempData["ErrorMessage"] = "Record not found.";
-                    return RedirectToAction("List");
-                }
-
+                model.ReceivedMaterials = repo.GetReceivedMaterials(model.ID);
                 return View(model);
             }
 
-            var newModel = new SupplyChainDailyBLL
+            if (id.GetValueOrDefault() > 0)
             {
-                ReportDate = DateTime.Today,
-                ReportTime = DateTime.Now.TimeOfDay
-            };
+                TempData["ErrorMessage"] = "Record not found.";
+                return RedirectToAction("List");
+            }
 
-            return View(newModel);
+            model = repo.GetSupplyChainDailyByDate(selectedDate.AddDays(-1)) ?? new SupplyChainDailyBLL();
+            if (model.ID > 0)
+                ViewBag.PrefillDate = model.ReportDate;
+
+            model.ID = 0;
+            model.ReportDate = selectedDate;
+            model.ReportTime = DateTime.Now.TimeOfDay;
+            return View(model);
         }
 
         //[HttpPost]
@@ -120,6 +126,13 @@ namespace ProductionPortal_Solb.Controllers
                 );
             }
 
+            if (!data.ReportDate.HasValue)
+                ModelState.AddModelError("ReportDate", "Select a report date.");
+            if (data.RebarDispatch < 0 || data.WireRodDispatch < 0)
+                ModelState.AddModelError("", "Dispatch amounts must be zero or greater.");
+            if (!ModelState.IsValid)
+                return View(data);
+
             try
             {
                 data.ReceivedMaterials =
@@ -170,88 +183,43 @@ namespace ProductionPortal_Solb.Controllers
 
                 int supplyChainDailyID;
 
-                if (data.ID > 0)
+                using (var transaction = new TransactionScope())
                 {
-                    data.UpdatedBy =
-                        userName;
-
-                    data.UpdatedDate =
-                        DateTime.Now;
-
-                    //int updated =
-                    //    repo.Update(
-                    //        data
-                    //    );
-
-                    //if (updated <= 0)
-                    //{
-                    //    TempData["ErrorMessage"] =
-                    //        "Supply Chain report was not updated.";
-
-                    //    return RedirectToAction(
-                    //        "Add",
-                    //        new
-                    //        {
-                    //            id = data.ID
-                    //        }
-                    //    );
-                    //}
-
-                    supplyChainDailyID =
-                        data.ID;
-
-                    /*
-                        Delete old child rows and insert current rows.
-                        This is simple and reliable for dynamic editable rows.
-                    */
-                    repo.DeleteReceivedMaterials(
-                        supplyChainDailyID
-                    );
-                }
-                else
-                {
-                    data.CreatedBy =
-                        userName;
-
-                    data.CreatedDate =
-                        DateTime.Now;
-
-                    supplyChainDailyID =
-                        repo.SaveSupplyChainDaily(
-                            data
-                        );
-
-                    if (supplyChainDailyID <= 0)
+                    if (data.ID > 0)
                     {
-                        TempData["ErrorMessage"] =
-                            "Supply Chain report was not saved.";
+                        var existing = repo.GetSupplyChainDailyByID(data.ID);
+                        if (existing == null || existing.ID <= 0 || existing.ReportDate?.Date != data.ReportDate.Value.Date)
+                            throw new InvalidOperationException("Reload the saved report before editing it.");
 
-                        return RedirectToAction(
-                            "Add"
-                        );
+                        data.UpdatedBy = userName;
+                        data.UpdatedDate = DateTime.Now;
                     }
-                }
+                    else
+                    {
+                        if (repo.GetSupplyChainDailyByDate(data.ReportDate.Value) != null)
+                            throw new InvalidOperationException("A report already exists for that date. Open it from the list.");
 
-                foreach (
-                    SupplyChainReceivedMaterialBLL item
-                    in data.ReceivedMaterials
-                )
-                {
-                    item.SupplyChainDailyID =
-                        supplyChainDailyID;
+                        data.CreatedBy = userName;
+                        data.CreatedDate = DateTime.Now;
+                    }
 
-                    item.StatusID =
-                        1;
+                    supplyChainDailyID = repo.SaveSupplyChainDaily(data);
+                    if (supplyChainDailyID <= 0)
+                        throw new InvalidOperationException("Supply Chain report was not saved.");
 
-                    item.CreatedBy =
-                        userName;
+                    if (data.ID > 0)
+                        repo.DeleteReceivedMaterials(supplyChainDailyID);
 
-                    item.CreatedDate =
-                        DateTime.Now;
+                    foreach (var item in data.ReceivedMaterials)
+                    {
+                        item.SupplyChainDailyID = supplyChainDailyID;
+                        item.StatusID = 1;
+                        item.CreatedBy = userName;
+                        item.CreatedDate = DateTime.Now;
+                        repo.InsertReceivedMaterial(item);
+                    }
 
-                    repo.InsertReceivedMaterial(
-                        item
-                    );
+                    transaction.Complete();
                 }
 
                 TempData["SuccessMessage"] =

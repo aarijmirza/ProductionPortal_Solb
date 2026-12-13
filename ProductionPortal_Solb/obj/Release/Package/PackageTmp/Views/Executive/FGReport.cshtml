@@ -1,4 +1,4 @@
-﻿@model DAL.Models.ExecutiveFGReportVM
+@model DAL.Models.ExecutiveFGReportVM
 @using System
 @using System.Linq
 
@@ -390,6 +390,22 @@
             border-top: 2px solid #d1d5db;
         }
 
+    .fgr-table { min-width: 700px; }
+    .fgr-table th, .fgr-table td { border: 1px solid #303030; }
+    .fgr-table th:last-child { border-right: 1px solid #303030; }
+    .fgr-table th.fgr-report-title, .fgr-table th.fgr-plant {
+        background: #fff;
+        color: #111827;
+    }
+    .fgr-table th.fgr-report-title { font-size: 18px; }
+    .fgr-table td:first-child { text-align: center; padding-left: 10px; }
+    .fgr-table tr.fgr-total td {
+        background: #e6e6e6;
+        color: #111827;
+        border: 1px solid #303030;
+    }
+    .fgr-pdf-mode .fgr-card-head { display: none; }
+
     .fgr-dot {
         display: inline-block;
         width: 9px;
@@ -500,7 +516,7 @@
                         <div class="fgr-filter-row">
                             <label class="fgr-field">
                                 <span>Report date</span>
-                                <input type="date" name="date" value="@fg.ReportDate.ToString("yyyy-MM-dd")" />
+                                <input type="date" name="date" required max="@fgToday.ToString("yyyy-MM-dd")" value="@fg.ReportDate.ToString("yyyy-MM-dd")" />
                             </label>
                         </div>
 
@@ -553,7 +569,7 @@
                 </section>
 
                 <!-- TABLE -->
-                <section class="fgr-card">
+                <section class="fgr-card" id="fgReportTable">
                     <div class="fgr-card-head">
                         <h3>Production, Dispatch and Stock</h3>
                         <span class="fgr-card-note">Ton</span>
@@ -563,7 +579,13 @@
                         <table class="fgr-table">
                             <thead>
                                 <tr>
-                                    <th style="text-align:left;padding-left:22px;">FG</th>
+                                    <th colspan="7" class="fgr-report-title">
+                                        Executive Report - Production, Dispatch and Stock - @fg.ReportDate.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant() - 7:00am
+                                    </th>
+                                </tr>
+                                <tr>
+                                    <th>Plant</th>
+                                    <th>FG</th>
                                     <th>Production<small>Day-Ton</small></th>
                                     <th>Production<small>Acc.-Month-Ton</small></th>
                                     <th>Dispatch<small>Day-Ton</small></th>
@@ -574,18 +596,30 @@
                             <tbody>
                                 @foreach (var row in fg.Rows)
                                 {
-                                    string dot = row.Product == "Wire Rod" ? "#245f96" : "#a6173f";
                                     <tr>
-                                        <td><span class="fgr-dot" style="background:@dot;"></span>@row.Product</td>
-                                        <td>@row.ProductionDay.ToString("N2")</td>
-                                        <td>@row.ProductionMonth.ToString("N2")</td>
-                                        <td>@fgNum(row.DispatchDay)</td>
-                                        <td>@fgNum(row.DispatchMonth)</td>
-                                        <td>@fgNum(row.PresentStock)</td>
+                                        @if (row.Product != "Wire Rod")
+                                        {
+                                            <th scope="row" class="fgr-plant" rowspan="@(row.Plant == "RM2" ? 2 : 1)">@row.Plant</th>
+                                        }
+                                        <td>@row.Product</td>
+                                        <td>@fgNum(row.ProductionDay ?? 0m)</td>
+                                        <td>@fgNum(row.ProductionMonth ?? 0m)</td>
+                                        @if (row.Plant == "RM1")
+                                        {
+                                            <td rowspan="2">@fgNum(fg.SharedRebarDispatchDay)</td>
+                                            <td rowspan="2">-</td>
+                                            <td rowspan="2">@fgNum(fg.SharedRebarStock)</td>
+                                        }
+                                        else if (row.Product != "Rebar")
+                                        {
+                                            <td>@fgNum(row.DispatchDay)</td>
+                                            <td>@fgNum(row.DispatchMonth)</td>
+                                            <td>@fgNum(row.PresentStock)</td>
+                                        }
                                     </tr>
                                 }
                                 <tr class="fgr-total">
-                                    <td>Total</td>
+                                    <td colspan="2">Total</td>
                                     <td>@fg.TotalProductionDay.ToString("N2")</td>
                                     <td>@fg.TotalProductionMonth.ToString("N2")</td>
                                     <td>@fgNum(fg.TotalDispatchDay)</td>
@@ -597,14 +631,18 @@
                     </div>
 
                     <div class="fgr-notes">
-                        <span>Dispatch is recorded as a total only.</span>
+                        <span>Rebar dispatch and stock are shared across both rolling mills. Month-to-date dispatch is recorded as a total.</span>
+                        @if (fg.UnclassifiedProductionRows > 0)
+                        {
+                            <span class="fgr-warn">@fg.UnclassifiedProductionRows production row(s) excluded because the plant or profile could not be classified.</span>
+                        }
                         @if (!fg.HasStockRecord)
                         {
                             <span class="fgr-warn">No Supply Chain stock record for @fg.ReportDate.ToString("dd-MMM-yyyy").</span>
                         }
                         @if (!fg.HasDispatchRecord)
                         {
-                            <span class="fgr-warn">No Supply Chain dispatch record for @fg.ProductionDate.ToString("dd-MMM-yyyy").</span>
+                            <span class="fgr-warn">No Supply Chain dispatch record for @fg.ReportDate.ToString("dd-MMM-yyyy").</span>
                         }
                     </div>
                 </section>
@@ -615,7 +653,7 @@
 
 <script>
     async function downloadFGReportPDF(button) {
-        var report = document.getElementById("fgReportArea");
+        var report = document.getElementById("fgReportTable");
         if (!report) { alert("Report area was not found."); return; }
 
         if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {

@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using DAL.Repository;
 using iTextSharp.text;
@@ -933,40 +933,10 @@ namespace ProductionPortal_Solb.Controllers
             string selectedDelayPlant =
                 normalizeRollingMillPlant(selectedPlant);
 
-            // Utility table mein plant RM1/RM2 format mein hai.
-            string utilityPlantName;
-
-            if (
-                selectedPlant.Equals(
-                    "Rolling Mill 2",
-                    StringComparison.OrdinalIgnoreCase
-                ) ||
-                selectedPlant.Equals(
-                    "RM2",
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
-            {
-                utilityPlantName = "RM2";
-            }
-            else if (
-                selectedPlant.Equals(
-                    "Rolling Mill 1",
-                    StringComparison.OrdinalIgnoreCase
-                ) ||
-                selectedPlant.Equals(
-                    "RM1",
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
-            {
-                utilityPlantName = "RM1";
-            }
-            else
-            {
-                // Plant select na ho to default RM1
-                utilityPlantName = "RM1";
-            }
+            string utilityPlantName = selectedDelayPlant == "RM2" ? "RM2" : "RM1";
+            string monthlyTargetPlant = selectedDelayPlant == "RM1" || selectedDelayPlant == "RM2"
+                ? selectedDelayPlant
+                : null;
 
             string targetMonth = toDate.ToString(
                 "MMMM",
@@ -1270,7 +1240,8 @@ namespace ProductionPortal_Solb.Controllers
             var monthlyTarget =
                 targetRepo.GetByMonthYear(
                     targetMonth,
-                    targetYear
+                    targetYear,
+                    monthlyTargetPlant
                 ) ?? new RollingMillTargetsBLL();
 
             // =====================================================

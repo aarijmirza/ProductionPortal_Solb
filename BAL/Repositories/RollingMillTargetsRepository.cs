@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -112,6 +112,8 @@ namespace DAL.Repository
         {
             return new[]
             {
+                CreateNVarCharParameter("@Plant", model.Plant, 3),
+
                 CreateNVarCharParameter(
                     "@Month",
                     model.Month,
@@ -274,6 +276,8 @@ namespace DAL.Repository
                     Value = model.ID
                 },
 
+                CreateNVarCharParameter("@Plant", model.Plant, 3),
+
                 CreateNVarCharParameter(
                     "@Month",
                     model.Month,
@@ -426,6 +430,7 @@ namespace DAL.Repository
             {
                 ID = GetInt(row, "ID"),
 
+                Plant = GetString(row, "Plant"),
                 Month = GetString(row, "Month"),
                 Year = GetString(row, "Year"),
 
@@ -681,11 +686,13 @@ namespace DAL.Repository
             return Convert.ToDateTime(row[columnName]);
         }
         public RollingMillTargetsBLL GetByMonthYear(
-    string month,
-    string year)
+            string month,
+            string year,
+            string plant = null)
         {
             SqlParameter[] parameters =
             {
+        CreateNVarCharParameter("@Plant", plant, 3),
         new SqlParameter("@Month", SqlDbType.NVarChar, 20)
         {
             Value = string.IsNullOrWhiteSpace(month)

@@ -1,4 +1,4 @@
-﻿@model DAL.Models.RollingMillTargetsBLL
+@model DAL.Models.RollingMillTargetsBLL
 
 @using System
 @using System.Collections.Generic
@@ -434,7 +434,19 @@
 
                     <div class="row">
 
-                        <div class="col-md-3">
+                        <div class="col-md-2">
+                            <div class="form-group">
+                                <label for="Plant">Plant</label>
+                                @Html.DropDownListFor(x => x.Plant, new[]
+                                {
+                                    new SelectListItem { Value = "RM1", Text = "Rolling Mill 1" },
+                                    new SelectListItem { Value = "RM2", Text = "Rolling Mill 2" }
+                                }, "-- Select Plant --", new { @class = "form-control", required = "required" })
+                                @Html.ValidationMessageFor(x => x.Plant)
+                            </div>
+                        </div>
+
+                        <div class="col-md">
                             <div class="form-group">
                                 <label>Month</label>
 
@@ -454,7 +466,7 @@
                             </div>
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md">
                             <div class="form-group">
                                 <label>Year</label>
 
@@ -483,7 +495,7 @@
                             </div>
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md">
                             <div class="form-group">
                                 <label>Size</label>
 
@@ -503,7 +515,7 @@
                             </div>
                         </div>
 
-                        <div class="col-md-3">
+                        <div class="col-md">
                             <div class="form-group">
                                 <label>Profile</label>
 
@@ -871,6 +883,7 @@
                     <table class="table table-bordered table-hover target-table">
                         <thead>
                             <tr>
+                                <th>Plant</th>
                                 <th>Month</th>
                                 <th>Year</th>
                                 <th>Size</th>
@@ -896,6 +909,7 @@
                                 foreach (var item in targetList)
                                 {
                                     <tr>
+                                        <td>@(item.Plant == "RM1" ? "Rolling Mill 1" : item.Plant == "RM2" ? "Rolling Mill 2" : "Shared (legacy)")</td>
                                         <td>@item.Month</td>
                                         <td>@item.Year</td>
                                         <td>@item.Size</td>
@@ -979,7 +993,7 @@
                             else
                             {
                                 <tr>
-                                    <td colspan="13"
+                                    <td colspan="16"
                                         class="text-center text-muted">
                                         No target records found.
                                     </td>

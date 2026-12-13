@@ -503,7 +503,7 @@
 
                         <div class="chem-sequence-note">
                             Sequence:
-                            C · Si · Mn · P · S · Cu · Ni · Cr · Mo · V · B · N · CE%
+                            C &middot; Si &middot; Mn &middot; P &middot; S &middot; Cu &middot; Ni &middot; Cr &middot; Mo &middot; V &middot; B &middot; N &middot; CE% &middot; TRMP
                         </div>
                     </div>
 
@@ -528,6 +528,7 @@
                                     <th>B</th>
                                     <th>N</th>
                                     <th>CE%</th>
+                                    <th>TRMP</th>
 
                                     <th style="width:125px;">Status</th>
                                     <th style="width:60px;">Action</th>
@@ -567,19 +568,20 @@
                                                        value="@chem.NoOfBillets" />
                                             </td>
 
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].C" value="@chem.C" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].Si" value="@chem.Si" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].Mn" value="@chem.Mn" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].P" value="@chem.P" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].S" value="@chem.S" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].Cu" value="@chem.Cu" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].Ni" value="@chem.Ni" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].Cr" value="@chem.Cr" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].Mo" value="@chem.Mo" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].V" value="@chem.V" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].B" value="@chem.B" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].N" value="@chem.N" /></td>
-                                            <td><input type="text" class="form-control chem-input" name="Chemistry[@i].Ceq" value="@chem.Ceq" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].C" data-step="0.01" step="@(!chem.C.HasValue || Math.Round(chem.C.Value, 2) == chem.C.Value ? "0.01" : "any")" value="@(chem.C?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].Si" data-step="0.01" step="@(!chem.Si.HasValue || Math.Round(chem.Si.Value, 2) == chem.Si.Value ? "0.01" : "any")" value="@(chem.Si?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].Mn" data-step="0.01" step="@(!chem.Mn.HasValue || Math.Round(chem.Mn.Value, 2) == chem.Mn.Value ? "0.01" : "any")" value="@(chem.Mn?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].P" data-step="0.001" step="@(!chem.P.HasValue || Math.Round(chem.P.Value, 3) == chem.P.Value ? "0.001" : "any")" value="@(chem.P?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].S" data-step="0.001" step="@(!chem.S.HasValue || Math.Round(chem.S.Value, 3) == chem.S.Value ? "0.001" : "any")" value="@(chem.S?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].Cu" data-step="0.001" step="@(!chem.Cu.HasValue || Math.Round(chem.Cu.Value, 3) == chem.Cu.Value ? "0.001" : "any")" value="@(chem.Cu?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].Ni" data-step="0.001" step="@(!chem.Ni.HasValue || Math.Round(chem.Ni.Value, 3) == chem.Ni.Value ? "0.001" : "any")" value="@(chem.Ni?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].Cr" data-step="0.001" step="@(!chem.Cr.HasValue || Math.Round(chem.Cr.Value, 3) == chem.Cr.Value ? "0.001" : "any")" value="@(chem.Cr?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].Mo" data-step="0.0001" step="@(!chem.Mo.HasValue || Math.Round(chem.Mo.Value, 4) == chem.Mo.Value ? "0.0001" : "any")" value="@(chem.Mo?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].V" data-step="0.0001" step="@(!chem.V.HasValue || Math.Round(chem.V.Value, 4) == chem.V.Value ? "0.0001" : "any")" value="@(chem.V?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].B" data-step="0.0001" step="@(!chem.B.HasValue || Math.Round(chem.B.Value, 4) == chem.B.Value ? "0.0001" : "any")" value="@(chem.B?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].N" data-step="0.0001" step="@(!chem.N.HasValue || Math.Round(chem.N.Value, 4) == chem.N.Value ? "0.0001" : "any")" value="@(chem.N?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[@i].Ceq" data-step="0.001" step="@(!chem.Ceq.HasValue || Math.Round(chem.Ceq.Value, 3) == chem.Ceq.Value ? "0.001" : "any")" value="@(chem.Ceq?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></td>
+                                            <td><input type="number" class="form-control chem-input trmp-input" aria-label="TRMP" readonly /></td>
 
                                             <td>
                                                 <select class="form-control status-select"
@@ -599,7 +601,7 @@
                                                 <button type="button"
                                                         class="chem-remove-btn removeRow"
                                                         title="Remove row">
-                                                    ×
+                                                    &times;
                                                 </button>
                                             </td>
                                         </tr>
@@ -749,6 +751,32 @@
             reindexRows();
         });
 
+        const trmpElements = ["Cu", "Ni", "Cr", "Mo", "V"];
+
+        function updateTrmp(row) {
+            let total = 0;
+            let hasValue = false;
+            for (const element of trmpElements) {
+                const input = row.querySelector('input[name$=".' + element + '"]');
+                if (input.value !== "" && Number.isFinite(input.valueAsNumber)) {
+                    total += input.valueAsNumber;
+                    hasValue = true;
+                }
+            }
+            row.querySelector(".trmp-input").value = hasValue ? total.toFixed(3) : "";
+        }
+
+        $("#chemBody").on("input", ".chem-input[data-step]", function () {
+            if (this.step === "any") {
+                this.step = this.dataset.step;
+            }
+            updateTrmp(this.closest("tr"));
+        });
+
+        $("#chemBody tr").each(function () {
+            updateTrmp(this);
+        });
+
         function addChemRow() {
 
             const row = `
@@ -773,19 +801,20 @@
                                name="Chemistry[${rowIndex}].NoOfBillets">
                     </td>
 
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].C"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].Si"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].Mn"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].P"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].S"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].Cu"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].Ni"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].Cr"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].Mo"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].V"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].B"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].N"></td>
-                    <td><input type="text" class="form-control chem-input" name="Chemistry[${rowIndex}].Ceq"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].C" data-step="0.01" step="0.01"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].Si" data-step="0.01" step="0.01"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].Mn" data-step="0.01" step="0.01"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].P" data-step="0.001" step="0.001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].S" data-step="0.001" step="0.001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].Cu" data-step="0.001" step="0.001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].Ni" data-step="0.001" step="0.001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].Cr" data-step="0.001" step="0.001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].Mo" data-step="0.0001" step="0.0001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].V" data-step="0.0001" step="0.0001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].B" data-step="0.0001" step="0.0001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].N" data-step="0.0001" step="0.0001"></td>
+                    <td><input type="number" min="0" class="form-control chem-input" name="Chemistry[${rowIndex}].Ceq" data-step="0.001" step="0.001"></td>
+                    <td><input type="number" class="form-control chem-input trmp-input" aria-label="TRMP" readonly /></td>
 
                     <td>
                         <select class="form-control status-select"
@@ -805,7 +834,7 @@
                         <button type="button"
                                 class="chem-remove-btn removeRow"
                                 title="Remove row">
-                            ×
+                            &times;
                         </button>
                     </td>
                 </tr>`;

@@ -1,4 +1,4 @@
-﻿@model DAL.Models.ViewModel.ShiftProductionReportVM
+@model DAL.Models.ViewModel.ShiftProductionReportVM
 @using System.Globalization
 @using Newtonsoft.Json
 @using System.Linq
@@ -2699,7 +2699,7 @@
                 <div class="card-header">
                     Delay Budget vs Actual (%)
                     <small class="text-muted">
-                        (@(ViewBag.TargetMonth ?? "-") @(ViewBag.TargetYear ?? ""))
+                        (@(ViewBag.TargetMonth ?? "-") @(ViewBag.TargetYear ?? "") &middot; @(rollingMillTarget.ID <= 0 ? "Target unavailable" : rollingMillTarget.Plant == "RM1" ? "Rolling Mill 1 target" : rollingMillTarget.Plant == "RM2" ? "Rolling Mill 2 target" : "Shared target"))
                     </small>
                 </div>
                 <div class="card-body">

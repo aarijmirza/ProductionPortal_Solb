@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -193,29 +193,32 @@ namespace DAL.Models
 
         public List<ExecutiveFGReportRowVM> Rows { get; set; }
 
-        // Dispatch is only recorded as a total (SupplyChainDaily).
+        public decimal? SharedRebarDispatchDay { get; set; }
         public decimal? TotalDispatchDay { get; set; }
         public decimal? TotalDispatchMonth { get; set; }
 
-        public decimal TotalProductionDay { get { return Rows.Sum(x => x.ProductionDay); } }
-        public decimal TotalProductionMonth { get { return Rows.Sum(x => x.ProductionMonth); } }
+        public decimal TotalProductionDay { get { return Rows.Sum(x => x.ProductionDay ?? 0m); } }
+        public decimal TotalProductionMonth { get { return Rows.Sum(x => x.ProductionMonth ?? 0m); } }
+
+        public decimal? SharedRebarStock { get; set; }
+        public int UnclassifiedProductionRows { get; set; }
 
         public decimal? TotalStock
         {
             get
             {
-                return Rows.Any(x => x.PresentStock.HasValue)
-                    ? Rows.Sum(x => x.PresentStock ?? 0m)
-                    : (decimal?)null;
+                var amounts = Rows.Select(row => row.PresentStock).Concat(new[] { SharedRebarStock });
+                return amounts.Any(value => value.HasValue) ? amounts.Sum() : null;
             }
         }
     }
 
     public class ExecutiveFGReportRowVM
     {
+        public string Plant { get; set; }
         public string Product { get; set; }
-        public decimal ProductionDay { get; set; }
-        public decimal ProductionMonth { get; set; }
+        public decimal? ProductionDay { get; set; }
+        public decimal? ProductionMonth { get; set; }
         public decimal? DispatchDay { get; set; }
         public decimal? DispatchMonth { get; set; }
         public decimal? PresentStock { get; set; }

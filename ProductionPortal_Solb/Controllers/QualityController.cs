@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using Newtonsoft.Json;
 using ProductionPortal_Solb.App_Start;
@@ -367,11 +367,11 @@ namespace ProductionPortal_Solb.Controllers
         }
 
         [HttpGet]
-        public JsonResult GetBoardingDetails(int boardingID)
+        public JsonResult GetBoardingDetails(int boardingID, string heatNo)
         {
             try
             {
-                var data = repo.GetQCInspectionRMFromBoarding(boardingID);
+                var data = repo.GetQCInspectionRMFromBoarding(boardingID, heatNo);
                 return Json(new { success = data != null, data = data }, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex)

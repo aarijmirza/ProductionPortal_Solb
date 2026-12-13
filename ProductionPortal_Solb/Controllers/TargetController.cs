@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using DAL.Repository;
 using System;
@@ -107,6 +107,11 @@ namespace ProductionPortal_Solb.Controllers
         {
             ViewBag.TargetList = repo.GetAll();
 
+            if (model.Plant != "RM1" && model.Plant != "RM2")
+            {
+                ModelState.AddModelError("Plant", "Select Rolling Mill 1 or Rolling Mill 2.");
+            }
+
             if (string.IsNullOrWhiteSpace(model.Month))
             {
                 ModelState.AddModelError(
@@ -132,7 +137,8 @@ namespace ProductionPortal_Solb.Controllers
             {
                 if (model.ID > 0)
                 {
-                    repo.Update(model);
+                    if (!repo.Update(model))
+                        throw new InvalidOperationException("The monthly target could not be found.");
 
                     TempData["Success"] =
                         "Rolling Mill target updated successfully.";

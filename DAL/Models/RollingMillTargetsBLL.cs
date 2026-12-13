@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -9,6 +9,7 @@ namespace DAL.Models
     public class RollingMillTargetsBLL
     {
         public int ID { get; set; }
+        public string Plant { get; set; }
         public string Month { get; set; }
         public string Year { get; set; }
 
