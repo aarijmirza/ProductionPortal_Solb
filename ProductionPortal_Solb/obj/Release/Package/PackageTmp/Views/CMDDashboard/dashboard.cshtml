@@ -2406,20 +2406,6 @@
                         ))
                         .ToList();
 
-                    var totalDateWiseItem = plantClosureRows
-                        .FirstOrDefault(x =>
-                            x.MonthNumber == 13 &&
-                            string.Equals(
-                                string.IsNullOrWhiteSpace(x.Department) ? "" : x.Department.Trim(),
-                                "Total",
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        );
-
-                    string totalDateWisePercentage = totalDateWiseItem != null && totalDateWiseItem.TotalCounterMeasures > 0
-                        ? totalDateWiseItem.ClosurePercentage.ToString("N1") + "%"
-                        : "No data";
-
                     var months = items
                         .Select(x => x.MonthNumber)
                         .Where(x => x >= 1 && x <= 12)
@@ -2507,7 +2493,6 @@
                         (departments.Count - 1) * barGap;
 
                     <div class="chart-panel closure-chart-panel">
-                        <p class="mb-2">Selected date range closure: @totalDateWisePercentage</p>
                         <div class="panel-title">@plantTitle</div>
 
                         <!--<div class="closure-period-summary">-->

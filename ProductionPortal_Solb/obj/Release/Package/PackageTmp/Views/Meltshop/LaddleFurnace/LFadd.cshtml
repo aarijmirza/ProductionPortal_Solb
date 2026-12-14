@@ -37,27 +37,24 @@
         <div class="row">
             <div class="col-lg-12">
                 <div class="card m-b-30">
-                    <div class="card-header bg-white" style=" ALIGN-SELF: end;">
+                    <div class="card-header bg-white text-right">
                         <button type="submit" class="btn btn-primary">Submit</button>
                     </div>
                     <div class="card-body">
-                        <div class="form-row">
-                            <div class="form-group col-md-2">
+                        <div class="meltshop-field-grid">
+                            <div class="form-group">
                                 <label for="Date">Date</label>
-                                <input type="date"
-                                       class="form-control"
-                                       id="date"
-                                       name="Date"
-                                       value="@(Model != null && Model.Date.HasValue ? Model.Date.Value.ToString("yyyy-MM-dd") : "")"
-                                       required>
+                                @Html.TextBoxFor(model => model.Date, "{0:yyyy-MM-dd}",
+                                    new { @class = "form-control", type = "date", min = "1753-01-01", required = "required" })
+                                @Html.ValidationMessageFor(model => model.Date, "", new { @class = "text-danger" })
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group meltshop-heat-field">
                                 <label for="HeatNo">Heat No</label>
                                 @Html.DropDownListFor(model => model.HeatNo,
                                  ViewBag.HeatNo as SelectList,
                                   "-- Select Heat # --",
-                                  new { @class = "form-control", id = "ddlgrade" })
+                                  new { @class = "form-control heat-number-select", required = "required" })
 
                                 @Html.ValidationMessageFor(model => model.HeatNo, "", new { @class = "text-danger" })
                                 @*<input type="text"
@@ -70,7 +67,7 @@
 
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="Grade">Grade</label>
                                 <input type="text"
                                        class="form-control"
@@ -81,108 +78,106 @@
                                        required>
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="RecarburizerSilo">Recarburizer Silo (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="RecarburizerSilo" name="RecarburizerSilo" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="RecarburizerBags">Recarburizer Bags (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="RecarburizerBags" name="RecarburizerBags" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="FeSi">FeSi (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="FeSi" name="FeSi" placeholder="Enter Amount" value="0">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="FeMn">FeMn (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="FeMn" name="FeMn" placeholder="Enter Amount" value="0">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="SiMn">SiMn (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="SiMn" name="SiMn" placeholder="Enter Amount" value="0">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="TotalAlloys">Total Alloys (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="TotalAlloys" name="TotalAlloys" value="0.00" readonly>
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="Lime312mm">Lime 3-12mm (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="Lime312mm" name="Lime312mm" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="Dololime">Dololime (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="Dololime" name="Dololime" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="MgO">MgO (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="MgO" name="MgO" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="FlourSpar">Flour Spar (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="FlourSpar" name="FlourSpar" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="RiceHusk">Rice Husk (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="RiceHusk" name="RiceHusk" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="CaSi">CaSi (meter)</label>
                                 <input type="number" step="0.01" class="form-control" id="CaSi" name="CaSi" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="CafeWire">CaFe Wire (m)</label>
                                 <input type="number" step="0.01" class="form-control" id="CafeWire" name="CafeWire" placeholder="Enter Length">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="Cac2">CaC2 (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="Cac2" name="Cac2" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="SynSlag">Syn Slag (kg)</label>
                                 <input type="number" step="0.01" class="form-control" id="SynSlag" name="SynSlag" placeholder="Enter Amount">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="Electrode">Electrode (kg/T)</label>
                                 <input type="number" step="0.01" class="form-control" id="Electrode" name="Electrode" placeholder="Enter Consumption">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="KWH">KWH (per Ton)</label>
                                 <input type="number" step="0.01" class="form-control" id="KWH" name="KWH" placeholder="Enter Consumption">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="Nitrogen">Nitrogen (Nm³)</label>
                                 <input type="number" step="0.01" class="form-control" id="Nitrogen" name="Nitrogen" placeholder="Enter Volume">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="Argon">Argon (Nm³)</label>
                                 <input type="number" step="0.01" class="form-control" id="Argon" name="Argon" placeholder="Enter Volume">
                             </div>
 
-                            <div class="form-group col-md-2">
+                            <div class="form-group">
                                 <label for="LMForCasting">LM For Casting (Ton)</label>
                                 <input type="number" step="0.01" class="form-control" id="LMForCasting" name="LMForCasting" placeholder="Enter Weight">
                             </div>
 
-                            <div class="form-group col-md-2"></div>
-                            <div class="form-group col-md-2"></div>
 
                         </div>
                     </div>
@@ -195,19 +190,6 @@
 <script>
     $("input[type='number']").attr("step", "any");
 
-    function getLocalDateValue(date) {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, "0");
-        const day = String(date.getDate()).padStart(2, "0");
-
-        return year + "-" + month + "-" + day;
-    }
-
-    const dateInput = document.getElementById("date");
-
-    if (dateInput && !dateInput.value) {
-        dateInput.value = getLocalDateValue(new Date());
-    }
 
     function calculateTotalAlloys() {
         // Get values from the input fields
@@ -277,3 +259,17 @@
 
     });
 </script>
+
+@section styles {
+    <link rel="stylesheet" href="@Url.Content("~/assets/css/meltshop-heat-form.css")" />
+    <link rel="stylesheet" href="@Url.Content("~/assets/plugins/select2/select2.min.css")" />
+}
+
+@section scripts {
+    <script src="@Url.Content("~/assets/plugins/select2/select2.min.js")"></script>
+    <script>
+        jQuery(function ($) {
+            $(".heat-number-select").select2({ width: "100%", placeholder: "Select Heat #" });
+        });
+    </script>
+}

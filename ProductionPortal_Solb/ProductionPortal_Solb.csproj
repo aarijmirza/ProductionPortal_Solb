@@ -618,6 +618,7 @@
     <Compile Include="Controllers\RMMechanicalController.cs" />
     <Compile Include="Controllers\RMMTCController.cs" />
     <Compile Include="Controllers\RMReportsController.cs" />
+    <Compile Include="Controllers\RollingMillPdfResult.cs" />
     <Compile Include="Controllers\SMPDayWiseProductionController.cs" />
     <Compile Include="Controllers\SMPProductionDelayController.cs" />
     <Compile Include="Controllers\TargetController.cs" />
@@ -641,6 +642,7 @@
     <Content Include="assets\css\bootstrap.min.css" />
     <Content Include="assets\css\icons.css" />
     <Content Include="assets\css\style.css" />
+    <Content Include="assets\css\meltshop-heat-form.css" />
     <Content Include="assets\fonts\creato_display\SIL OPEN FONT LICENSE.txt" />
     <Content Include="assets\fonts\dripicons-v2.svg" />
     <Content Include="assets\fonts\fontawesome-webfont.svg" />
@@ -1824,6 +1826,7 @@
     <Content Include="assets\images\supply\wire-rod-coil.png" />
     <Content Include="assets\js\bootstrap.min.js" />
     <Content Include="assets\js\detect.js" />
+    <Content Include="assets\js\meltshop-records.js" />
     <Content Include="assets\js\init\barrating-init.js" />
     <Content Include="assets\js\init\c3-chart-init.js" />
     <Content Include="assets\js\init\chartistjs-init.js" />

@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using System;
 using System.Collections.Generic;
@@ -14,6 +14,7 @@ namespace ProductionPortal_Solb.Controllers
     [Authorize]
     public class DelayCounterMeasureController : Controller
     {
+        public const int EvidenceMaximumSizeMb = 100;
         private readonly DelayCounterMeasureRepository repo;
 
         public DelayCounterMeasureController()
@@ -29,7 +30,7 @@ namespace ProductionPortal_Solb.Controllers
 
         [HttpGet]
         public ActionResult add(
-            int plantDelayID, string source = "RollingMill")
+            int plantDelayID, string source = "RollingMill", int? editId = null)
         {
             source = NormalizeSource(source);
 
@@ -68,6 +69,15 @@ namespace ProductionPortal_Solb.Controllers
                         plantDelayID,
                         source
                     );
+
+                if (editId.HasValue)
+                {
+                    var edit = model.ExistingCounterMeasures?.FirstOrDefault(item =>
+                        item.ID == editId.Value && analysis != null && item.AnalysisID == analysis.ID);
+                    if (edit == null)
+                        return HttpNotFound("Countermeasure not found for this delay.");
+                    ViewBag.EditCountermeasure = edit;
+                }
 
                 ViewBag.Source = source;
                 ViewBag.FailureReport = new DelayRespository().GetFailureAnalysisFileByDelayID(plantDelayID, source);
@@ -113,6 +123,8 @@ namespace ProductionPortal_Solb.Controllers
             source = NormalizeSource(source);
             int plantDelayID = model != null ? model.PlantDelayID : 0;
             var uploadedPaths = new List<string>();
+            int? editId = model?.CounterMeasures?.Count == 1 && model.CounterMeasures[0]?.ID > 0
+                ? (int?)model.CounterMeasures[0].ID : null;
 
             try
             {
@@ -209,6 +221,7 @@ namespace ProductionPortal_Solb.Controllers
                     DeleteUploadedFile(path);
 
                 TempData["Error"] = "Unable to save countermeasures. " + ex.Message;
+                return RedirectToAction("add", new { plantDelayID, source, editId });
             }
 
             return RedirectToAction("add", new { plantDelayID, source });
@@ -296,7 +309,7 @@ namespace ProductionPortal_Solb.Controllers
             int rowIndex)
         {
             const int maximumFileSize =
-                10 * 1024 * 1024;
+                EvidenceMaximumSizeMb * 1024 * 1024;
 
 
             if (
@@ -314,7 +327,7 @@ namespace ProductionPortal_Solb.Controllers
             )
             {
                 throw new Exception(
-                    "Evidence attachment size cannot exceed 10 MB."
+                    $"Evidence attachment size cannot exceed {EvidenceMaximumSizeMb} MB."
                 );
             }
 

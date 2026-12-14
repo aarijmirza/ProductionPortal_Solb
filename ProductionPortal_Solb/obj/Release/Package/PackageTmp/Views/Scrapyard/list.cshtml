@@ -39,7 +39,7 @@
                 </div>
                 <div class="form-group mr-2">
                     <label>To</label>
-                    <input type="date" id="toDate" class="form-control" />
+                    <input type="date" id="toDate" class="form-control" value="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
                 </div>
                 <div class="form-group d-flex align-items-end">
                     <button type="button" id="filterBtn" class="btn btn-primary mr-1">Filter</button>
@@ -63,7 +63,7 @@
 <div class="xp-contentbar">
     <div class="card">
         <div class="card-body">
-            <table id="scrapyardListTable"
+            <table id="scrapyardListTable" data-meltshop-records="Scrapyard Records" data-date-filter="today" data-bucket-details="true"
                    class="display table table-bordered table-striped">
                 <thead>
                     <tr>
@@ -98,8 +98,8 @@
                         <tr class="group-header"
                             data-details="@Html.Raw(HttpUtility.HtmlAttributeEncode(detailHtml))">
 
-                            <td data-date="@h.Date.Value.ToString("yyyy-MM-dd")">
-                                @h.Date.Value.ToString("dd-MM-yyyy", gregorian)
+                            <td data-order="@(h.Date?.ToString("yyyy-MM-dd", gregorian))">
+                                @(h.Date?.ToString("dd-MM-yyyy", gregorian))
                             </td>
                             <td>@(h.Time.HasValue ? h.Time.Value.ToString(@"hh\:mm") : "")</td>
                             <td>@h.HeatNo</td>
@@ -125,88 +125,14 @@
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
-
 <script>
-$(document).ready(function () {
-
-    var table = $('#scrapyardListTable').DataTable({
-        paging: true,
-        pageLength: 10,
-        lengthMenu: [[10,25,50,100],[10,25,50,100]],
-        ordering: true,
-        searching: true,
-        info: true
-    });
-
-    // ---------- DATE FILTER ----------
-    $.fn.dataTable.ext.search.push(function (settings, data, index) {
-
-        var from = $('#fromDate').val();
-        var to = $('#toDate').val();
-
-        var rowNode = table.row(index).node();
-        var rowDateStr = $(rowNode).find('td[data-date]').data('date');
-        if (!rowDateStr) return true;
-
-        var rowDate = new Date(rowDateStr + "T00:00:00");
-        var fromDate = from ? new Date(from + "T00:00:00") : null;
-        var toDate = to ? new Date(to + "T23:59:59") : null;
-
-        if (fromDate && rowDate < fromDate) return false;
-        if (toDate && rowDate > toDate) return false;
-
-        return true;
-    });
-
-    // default date range
-    var today = new Date();
-    var firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    function fmt(d){ return d.toISOString().split('T')[0]; }
-    $('#fromDate').val(fmt(today));
-    $('#toDate').val(fmt(today));
-    table.draw();
-
-    $('#filterBtn').click(() => table.draw());
-    $('#clearBtn').click(() => {
-        $('#fromDate,#toDate').val('');
-        table.draw();
-    });
-
-    // ---------- CHILD ROW (BUCKET DETAILS) ----------
-    $('#scrapyardListTable tbody').on('click', 'tr.group-header', function (e) {
-
-        if ($(e.target).closest("a,button,i").length) return;
-
-        var tr = $(this);
-        var row = table.row(tr);
-
-        if (row.child.isShown()) {
-            row.child.hide();
-            tr.removeClass('shown');
-        } else {
-            row.child(tr.data('details')).show();
-            tr.addClass('shown');
-        }
-    });
-
-    // ---------- EXPORT PDF ----------
-    $('#exportPdf').click(function () {
-        var from = $('#fromDate').val() || '';
-        var to = $('#toDate').val() || '';
-        window.location.href =
-            '@Url.Action("ExportPDF","Scrapyard")'
-            + '?from=' + encodeURIComponent(from)
-            + '&to=' + encodeURIComponent(to);
-    });
-
-});
-
-// ---------- DELETE ----------
 function confirmDelete(heatNo) {
     if (confirm("Delete this record?")) {
         window.location.href = '/Scrapyard/Delete?heatNo=' + heatNo;
     }
 }
 </script>
+
+@section scripts {
+    <script src="@Url.Content("~/assets/js/meltshop-records.js")"></script>
+}

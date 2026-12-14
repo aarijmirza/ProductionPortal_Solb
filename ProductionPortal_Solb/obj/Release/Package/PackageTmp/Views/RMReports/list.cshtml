@@ -1,5 +1,6 @@
 ﻿@{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var today = DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 <!-- ================= BREADCRUMB ================= -->
@@ -22,7 +23,7 @@
 </div>
 <!-- End XP Breadcrumbbar -->
 <!-- ================= FILTER SECTION ================= -->
-<div class="xp-contentbar">
+<form class="xp-contentbar" method="get" target="_blank" rel="noopener">
     <div class="card mb-3">
         <div class="card-body">
 
@@ -32,7 +33,7 @@
                     <label>From Date</label>
                     <input type="date"
                            id="fromDate"
-                           name="fromDate"
+                           name="fromDate" value="@today" required
                            class="form-control" />
                 </div>
 
@@ -40,13 +41,13 @@
                     <label>To Date</label>
                     <input type="date"
                            id="toDate"
-                           name="toDate"
+                           name="toDate" value="@today" required
                            class="form-control" />
                 </div>
 
                 <div class="col-md-2">
                     <label>Plant</label>
-                    <select id="plantFilter" class="form-control">
+                    <select id="plantFilter" name="plant" class="form-control">
                         <option value="">All</option>
                         <option value="Rolling Mill 1">RM1</option>
                         <option value="Rolling Mill 2">RM2</option>
@@ -55,7 +56,7 @@
 
                 <div class="col-md-2">
                     <label>Shift</label>
-                    <select id="shiftFilter" class="form-control">
+                    <select id="shiftFilter" name="shift" class="form-control">
                         <option value="">All</option>
                         <option value="Morning">Morning</option>
                         <option value="Evening">Evening</option>
@@ -63,12 +64,6 @@
                         <option value="Long Morning">Long Morning</option>
                         <option value="Long Night">Long Night</option>
                     </select>
-                </div>
-
-                <div class="col-md-3">
-                    <button class="btn btn-primary mt-4" id="applyFilter">
-                        Apply Filter
-                    </button>
                 </div>
 
             </div>
@@ -85,13 +80,13 @@
                 <div class="card-body text-center">
                     <h5>Shift Production Report</h5>
 
-                    <button class="btn btn-primary openReport mb-2"
-                            data-url="@Url.Action("ShiftProductionReport", "Reporting")">
+                    <button type="submit" name="download" value="false" class="btn btn-primary mb-2"
+                            formaction="@Url.Action("ShiftProductionReport", "Reporting")">
                         View Report
                     </button>
 
-                    <button class="btn btn-success downloadReport mb-2"
-                            data-url="@Url.Action("ShiftProductionReport", "Reporting")">
+                    <button type="submit" name="download" value="true" class="btn btn-success mb-2"
+                            formaction="@Url.Action("ShiftProductionReport", "Reporting")">
                         Download Report
                     </button>
                 </div>
@@ -103,13 +98,13 @@
                 <div class="card-body text-center">
                     <h5>Finished Product Shift Summary Report</h5>
 
-                    <button class="btn btn-primary openReport mb-2"
-                            data-url="@Url.Action("FinishedProductShiftSummaryReport", "RMReports")">
+                    <button type="submit" name="download" value="false" class="btn btn-primary mb-2"
+                            formaction="@Url.Action("FinishedProductShiftSummaryReport", "RMReports")">
                         View Report
                     </button>
 
-                    <button class="btn btn-success downloadReport mb-2"
-                            data-url="@Url.Action("FinishedProductShiftSummaryReport", "RMReports")">
+                    <button type="submit" name="download" value="true" class="btn btn-success mb-2"
+                            formaction="@Url.Action("FinishedProductShiftSummaryReport", "RMReports")">
                         Download Report
                     </button>
                 </div>
@@ -121,146 +116,35 @@
                 <div class="card-body text-center">
                     <h5>Furnace Charging Discharging Summary</h5>
 
-                    <button class="btn btn-primary openReport mb-2"
-                            data-url="@Url.Action("FurnaceChargingDischargingSummary", "RMReports")">
+                    <button type="submit" name="download" value="false" class="btn btn-primary mb-2"
+                            formaction="@Url.Action("FurnaceChargingDischargingSummary", "RMReports")">
                         View Report
                     </button>
 
-                    <button class="btn btn-success downloadReport mb-2"
-                            data-url="@Url.Action("FurnaceChargingDischargingSummary", "RMReports")">
+                    <button type="submit" name="download" value="true" class="btn btn-success mb-2"
+                            formaction="@Url.Action("FurnaceChargingDischargingSummary", "RMReports")">
                         Download Report
                     </button>
                 </div>
             </div>
         </div>
-
-        <!-- Monthly Performance -->
-        @*<div class="col-md-4">
-            <div class="card border-danger mb-3">
-                <div class="card-body text-center">
-                    <h5>Monthly Performance</h5>
-
-                    <button class="btn btn-primary openReport mb-2"
-                            data-url="@Url.Action("RMMonthlyPerformanceReport", "Reporting")">
-                        View Report
-                    </button>
-
-                    <button class="btn btn-success downloadReport mb-2"
-                            data-url="@Url.Action("RMMonthlyPerformanceReport", "Reporting")">
-                        Download Report
-                    </button>
-                </div>
-            </div>
-        </div>*@
-
-        <!-- Daily Production -->
-        <!--<div class="col-md-4">
-    <div class="card border-danger mb-3">
-        <div class="card-body text-center">
-            <h5>Daily Production</h5>-->
-        @*<button class="btn btn-primary openReport mb-2"
-                data-url="@Url.Action("DailyProductionRM", "Reporting")">
-            View Report
-        </button>*@
-
-        <!--<button class="btn btn-primary openReport mb-2"
-                        data-url="@Url.Action("ShiftProductionDashboard", "Reporting")">
-                    View Report
-                </button>
-
-                <button class="btn btn-success downloadReport mb-2"
-                        data-url="@Url.Action("DailyProductionRM", "Reporting")">
-                    Download Report
-                </button>
-            </div>
-        </div>
-    </div>-->
-
     </div>
-</div>
+</form>
 
-<!-- ================= SCRIPTS ================= -->
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+@section scripts {
+    <script>
+        (function () {
+            var from = document.getElementById("fromDate");
+            var to = document.getElementById("toDate");
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-
-<script>
-    $(document).ready(function () {
-
-        var today = new Date().toISOString().split("T")[0];
-
-        $("#fromDate").val(today);
-        $("#toDate").val(today);
-
-        function validateFilters() {
-
-            var fromDate = $("#fromDate").val();
-            var toDate = $("#toDate").val();
-
-            if (!fromDate) {
-                alert("Please select From Date.");
-                return false;
+            function validateDateRange() {
+                to.setCustomValidity(from.value && to.value && from.value > to.value
+                    ? "To Date must be on or after From Date."
+                    : "");
             }
 
-            if (!toDate) {
-                alert("Please select To Date.");
-                return false;
-            }
-
-            if (new Date(fromDate) > new Date(toDate)) {
-                alert("From Date cannot be greater than To Date.");
-                return false;
-            }
-
-            return true;
-        }
-
-        function buildReportUrl(baseUrl, isDownload) {
-
-            var fromDate = $("#fromDate").val();
-            var toDate = $("#toDate").val();
-            var plant = $("#plantFilter").val();
-            var shift = $("#shiftFilter").val();
-
-            return baseUrl
-                + "?fromDate=" + encodeURIComponent(fromDate)
-                + "&toDate=" + encodeURIComponent(toDate)
-                + "&plant=" + encodeURIComponent(plant)
-                + "&shift=" + encodeURIComponent(shift)
-                + "&download=" + encodeURIComponent(isDownload);
-        }
-
-        $("#applyFilter").click(function () {
-            validateFilters();
-        });
-
-        $(document).on("click", ".openReport", function () {
-
-            if (!validateFilters()) {
-                return;
-            }
-
-            var finalUrl = buildReportUrl(
-                $(this).data("url"),
-                false
-            );
-
-            window.open(finalUrl, "_blank");
-        });
-
-        $(document).on("click", ".downloadReport", function () {
-
-            if (!validateFilters()) {
-                return;
-            }
-
-            var finalUrl = buildReportUrl(
-                $(this).data("url"),
-                true
-            );
-
-            window.open(finalUrl, "_blank");
-        });
-
-    });
-</script>
+            from.addEventListener("input", validateDateRange);
+            to.addEventListener("input", validateDateRange);
+        })();
+    </script>
+}

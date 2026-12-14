@@ -91,7 +91,7 @@
         );
 
     bool lockSavedAnalysis = isSteelMaking && hasAnalysis;
-    bool showFailureReportStatus = hasAnalysis || (Model != null && Model.TotalDuration >= 60);
+    bool showFailureReportStatus = Model != null && Model.TotalDuration >= 60;
     bool allowAnalysisUpload = Model != null && Model.TotalDuration > 60;
     var reportStatuses = new List<string> { "Open", "In Progress", "Completed" };
     string currentReportStatus = hasFailureReportStatus ? analysis.FailureReportStatus.Trim() : "";

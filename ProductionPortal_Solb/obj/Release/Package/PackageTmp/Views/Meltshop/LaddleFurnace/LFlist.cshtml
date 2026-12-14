@@ -111,7 +111,7 @@
             <div class="card m-b-30">
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table id="xp-default-datatable" class="display table table-striped table-bordered">
+                        <table id="lfRecordsTable" data-meltshop-records="Ladle Furnace Records" class="display table table-striped table-bordered">
                             <thead>
                                 <tr>
                                     <th>Date</th>
@@ -164,35 +164,6 @@
     <!-- End XP Row -->
 </div>
 <!-- End XP Contentbar -->
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-
-<script>
-    $(document).ready(function () {
-
-        var tableSelector =
-            "#xp-default-datatable";
-
-        if (
-            $.fn.DataTable.isDataTable(
-                tableSelector
-            )
-        ) {
-            $(tableSelector)
-                .DataTable()
-                .destroy();
-        }
-
-        $(tableSelector).DataTable({
-            pageLength: 10,
-            lengthMenu: [
-                [10, 25, 50, 100, -1],
-                [10, 25, 50, 100, "All"]
-            ],
-            ordering: true,
-            searching: true,
-            responsive: true,
-            autoWidth: false,
-            order: [[0, "desc"]]
-        });
-    });
-</script>
+@section scripts {
+    <script src="@Url.Content("~/assets/js/meltshop-records.js")"></script>
+}

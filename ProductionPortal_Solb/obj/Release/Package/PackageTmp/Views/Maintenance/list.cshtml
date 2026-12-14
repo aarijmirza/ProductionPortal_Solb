@@ -1,4 +1,4 @@
-﻿@using System
+@using System
 @using System.Collections.Generic
 @using System.Linq
 @using System.Globalization
@@ -19,6 +19,7 @@
     var steelCountermeasureIds = (object)ViewBag.SteelCountermeasureIds as HashSet<int> ?? new HashSet<int>();
     var rollingCountermeasureIds = (object)ViewBag.RollingCountermeasureIds as HashSet<int> ?? new HashSet<int>();
 
+    var filledSmpAnalysisIds = ViewBag.FilledSmpAnalysisIds as HashSet<int> ?? new HashSet<int>();
     var failureAnalysisStatusObject = (object)ViewBag.FailureAnalysisStatus;
     var failureAnalysisStatus =
         failureAnalysisStatusObject as Dictionary<int, bool>
@@ -796,9 +797,7 @@
                                                 gregorian.DateTimeFormat.Calendar =
                                                     new GregorianCalendar();
 
-                                                bool failureAnalysisFilled =
-                                                    failureAnalysisStatus.ContainsKey(item.ID) &&
-                                                    failureAnalysisStatus[item.ID];
+                                                bool failureAnalysisFilled = filledSmpAnalysisIds.Contains(item.ID);
 
                                                 bool countermeasureSubmitted = steelCountermeasureIds.Contains(item.ID);
 

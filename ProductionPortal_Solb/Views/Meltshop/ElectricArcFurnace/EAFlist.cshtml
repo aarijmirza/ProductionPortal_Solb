@@ -39,7 +39,7 @@
 
                             <div class="form-group mr-3">
                                 <label for="toDate" class="mr-2">To</label>
-                                <input type="date" id="toDate" class="form-control" />
+                                <input type="date" id="toDate" class="form-control" value="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
                             </div>
 
                             <div class="form-group d-flex align-items-end mr-3">
@@ -80,7 +80,7 @@
             <div class="card m-b-30">
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table id="xp-default-datatable" class="display table table-striped table-bordered">
+                        <table id="eafRecordsTable" data-meltshop-records="Electric Arc Furnace Records" data-date-filter="month" class="display table table-striped table-bordered">
                             <thead>
                                 <tr>
                                     <th>Date</th>
@@ -99,7 +99,7 @@
                                     var gregorian = new CultureInfo("en-US");
                                     gregorian.DateTimeFormat.Calendar = new GregorianCalendar();
                                     <tr>
-                                        <td>@(item.Date?.ToString("dd-MM-yyyy", gregorian))</td>
+                                        <td data-order="@(item.Date?.ToString("yyyy-MM-dd", gregorian))">@(item.Date?.ToString("dd-MM-yyyy", gregorian))</td>
                                         <td>@item.HeatNo</td>
                                         <td>@item.TotalAlloys</td>
                                         <td>@item.TotalChargeWeight</td>
@@ -129,76 +129,6 @@
     <!-- End XP Row -->
 </div>
 <!-- End XP Contentbar -->
-
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-
-<script>
-$(document).ready(function () {
-
-    var table = $('#xp-default-datatable').DataTable();
-
-    // ✅ Custom date filter
-    $.fn.dataTable.ext.search.push(function (settings, data) {
-
-        var from = $('#fromDate').val();
-        var to   = $('#toDate').val();
-
-        // data[0] = first column (Date)
-        // extract yyyy-MM-dd from hidden span
-        var dateMatch = data[0].match(/\d{4}-\d{2}-\d{2}/);
-        if (!dateMatch) return true;
-
-        var rowDate = new Date(dateMatch[0] + "T00:00:00");
-
-        var fromDate = from ? new Date(from + "T00:00:00") : null;
-        var toDate   = to   ? new Date(to   + "T23:59:59") : null;
-
-        if (fromDate && rowDate < fromDate) return false;
-        if (toDate && rowDate > toDate) return false;
-
-        return true;
-    });
-
-    // ✅ Default dates
-    var today = new Date();
-    var firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-
-    function formatDate(d) {
-        return d.toISOString().split('T')[0];
-    }
-
-    $('#fromDate').val(formatDate(firstDay));
-    $('#toDate').val(formatDate(today));
-
-    table.draw();
-
-    // Filter
-    $('#filterBtn').click(function () {
-        table.draw();
-    });
-
-    // Clear
-    $('#clearBtn').click(function () {
-        $('#fromDate').val('');
-        $('#toDate').val('');
-        table.draw();
-    });
-
-    // Export PDF (date-wise)
-    $('#exportPdf').click(function () {
-        var from = $('#fromDate').val() || '';
-        var to   = $('#toDate').val() || '';
-
-        var url = '@Url.Action("DailyHeatSummary", "MeltShop")'
-            + '?from=' + encodeURIComponent(from)
-            + '&to=' + encodeURIComponent(to);
-
-        window.open(url, '_blank');
-    });
-
-});
-</script>
-
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -236,3 +166,6 @@ $(document).ready(function () {
         });
     }
 </script>
+@section scripts {
+    <script src="@Url.Content("~/assets/js/meltshop-records.js")"></script>
+}

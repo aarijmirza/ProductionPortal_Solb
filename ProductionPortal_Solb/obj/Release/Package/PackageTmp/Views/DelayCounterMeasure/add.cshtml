@@ -1,4 +1,4 @@
-﻿@model DAL.Models.ViewModel.DelayCounterMeasureVM
+@model DAL.Models.ViewModel.DelayCounterMeasureVM
 @using System
 @using System.Linq
 
@@ -65,10 +65,12 @@
         ? "rolling"
         : "steel";
 
+    var editCountermeasure = ViewBag.EditCountermeasure as DAL.Models.DelayCounterMeasureBLL;
+    var savedCountermeasures = Model?.ExistingCounterMeasures;
     var existingDescriptions = new System.Collections.Generic.HashSet<string>(
         (Model == null || Model.ExistingCounterMeasures == null)
             ? Enumerable.Empty<string>()
-            : Model.ExistingCounterMeasures.Where(item => item != null && !string.IsNullOrWhiteSpace(item.CounterMeasure))
+            : Model.ExistingCounterMeasures.Where(item => item != null && item.ID != editCountermeasure?.ID && !string.IsNullOrWhiteSpace(item.CounterMeasure))
                 .Select(item => item.CounterMeasure.Trim()),
         StringComparer.OrdinalIgnoreCase);
 
@@ -81,6 +83,12 @@
         .GroupBy(action => action.Description, StringComparer.OrdinalIgnoreCase)
         .Select(group => group.First())
         .ToList();
+
+    if (editCountermeasure != null)
+    {
+        actionRows.Clear();
+        actionRows.Add(new { Type = "", Description = editCountermeasure.CounterMeasure });
+    }
 
     if (actionRows.Count == 0)
     {
@@ -380,6 +388,32 @@
             </p>
         }
 
+        @if (savedCountermeasures != null && savedCountermeasures.Any())
+        {
+            <section class="card countermeasure-card mb-3">
+                <div class="card-header">Saved Countermeasures</div>
+                <div class="card-body">
+                    @foreach (var saved in savedCountermeasures)
+                    {
+                        <div class="border-bottom py-2">
+                            <strong>@saved.CounterMeasure</strong>
+                            <span class="ml-2">@saved.CounterMeasureStatus</span>
+                            @if (!string.IsNullOrWhiteSpace(saved.EvidenceFile))
+                            {
+                                <a class="ml-2" href="@Url.Content(saved.EvidenceFile)" target="_blank" rel="noopener">@(saved.EvidenceFileName ?? "View evidence")</a>
+                            }
+                            @if (saved.AnalysisID == analysisID)
+                            {
+                                <a class="btn btn-sm btn-outline-primary ml-2" href="@Url.Action("add", new { plantDelayID = Model.PlantDelayID, source, editId = saved.ID })">Edit</a>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-saved" data-id="@saved.ID">Delete</button>
+                            }
+                        </div>
+                    }
+                    <p id="countermeasureDeleteError" class="text-danger mt-2" role="alert"></p>
+                </div>
+            </section>
+        }
+
         @using (Html.BeginForm(
             "SaveMultiple",
             "DelayCounterMeasure",
@@ -435,6 +469,7 @@
                         {
                             var action = actionRows[index];
                             <div class="countermeasure-entry" data-index="@index">
+                                <input type="hidden" name="CounterMeasures[@index].ID" value="@(editCountermeasure?.ID ?? 0)" />
 
                                 <div class="entry-header">
                                     <span class="entry-number">
@@ -474,7 +509,7 @@
                                         <div class="form-group">
                                             <label>SAP Order No.</label>
                                             <input type="text" name="CounterMeasures[@index].SAPOrderNo"
-                                                   class="form-control" maxlength="100" value="@sapBreakdownOrder" />
+                                                   class="form-control" maxlength="100" value="@(editCountermeasure != null ? editCountermeasure.SAPOrderNo : sapBreakdownOrder)" />
                                         </div>
                                     </div>
 
@@ -486,7 +521,7 @@
                                                    name="CounterMeasures[@index].SubOrderNumber"
                                                    class="form-control"
                                                    maxlength="50"
-                                                   placeholder="Enter Sub Order Number" />
+                                                   placeholder="Enter Sub Order Number" value="@(editCountermeasure?.SubOrderNumber)" />
                                         </div>
                                     </div>
 
@@ -497,7 +532,7 @@
                                             <input type="text"
                                                    name="CounterMeasures[@index].Responsible"
                                                    class="form-control"
-                                                   value="@responsible" />
+                                                   value="@(editCountermeasure != null ? editCountermeasure.Responsible : responsible)" />
                                         </div>
                                     </div>
 
@@ -507,7 +542,7 @@
 
                                             <input type="date"
                                                    name="CounterMeasures[@index].TargetDate"
-                                                   class="form-control" />
+                                                   class="form-control" value="@(editCountermeasure?.TargetDate?.ToString("yyyy-MM-dd"))" />
                                         </div>
                                     </div>
 
@@ -517,10 +552,10 @@
 
                                             <select name="CounterMeasures[@index].CounterMeasureStatus"
                                                     class="form-control counter-status">
-                                                <option value="Open">Open</option>
-                                                <option value="In Progress">In Progress</option>
-                                                <option value="Closed">Closed</option>
-                                                <option value="Overdue">Overdue</option>
+                                                <option value="Open" selected="@(editCountermeasure?.CounterMeasureStatus == "Open" ? "selected" : null)">Open</option>
+                                                <option value="In Progress" selected="@(editCountermeasure?.CounterMeasureStatus == "In Progress" ? "selected" : null)">In Progress</option>
+                                                <option value="Closed" selected="@(editCountermeasure?.CounterMeasureStatus == "Closed" ? "selected" : null)">Closed</option>
+                                                <option value="Overdue" selected="@(editCountermeasure?.CounterMeasureStatus == "Overdue" ? "selected" : null)">Overdue</option>
                                             </select>
                                         </div>
                                     </div>
@@ -532,7 +567,7 @@
                                             <textarea name="CounterMeasures[@index].EvidenceForCompletion"
                                                       class="form-control"
                                                       rows="2"
-                                                      placeholder="Enter evidence for completion"></textarea>
+                                                      placeholder="Enter evidence for completion">@(editCountermeasure?.EvidenceForCompletion)</textarea>
                                         </div>
                                     </div>
 
@@ -547,7 +582,7 @@
                                                        accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
 
                                                 <small>
-                                                    PDF, Word, Excel or image. Maximum 10 MB.
+                                                    PDF, Word, Excel or image. Maximum @(ProductionPortal_Solb.Controllers.DelayCounterMeasureController.EvidenceMaximumSizeMb) MB per attachment.
                                                 </small>
                                             </div>
                                         </div>
@@ -560,7 +595,7 @@
                                             <textarea name="CounterMeasures[@index].ReasonForNotClosing"
                                                       class="form-control"
                                                       rows="2"
-                                                      placeholder="Enter reason for not closing"></textarea>
+                                                      placeholder="Enter reason for not closing">@(editCountermeasure?.ReasonForNotClosing)</textarea>
                                         </div>
                                     </div>
 
@@ -581,7 +616,7 @@
                                 data-can-save="@(delayDetail != null && analysisID > 0 ? "true" : "false")"
                                 @(delayDetail == null || analysisID <= 0 || string.IsNullOrWhiteSpace(actionRows[0].Description) ? "disabled" : "")>
                             <i class="fa fa-save"></i>
-                            Save All Countermeasures
+                            @(editCountermeasure == null ? "Save All Countermeasures" : "Save Changes")
                         </button>
 
                         <a href="@Url.Action("list", "Maintenance", new { tab = returnTab })"
@@ -671,7 +706,7 @@
                                        name="CounterMeasures[${counterIndex}].SubOrderNumber"
                                        class="form-control"
                                        maxlength="50"
-                                       placeholder="Enter Sub Order Number" />
+                                       placeholder="Enter Sub Order Number" value="@(editCountermeasure?.SubOrderNumber)" />
                             </div>
                         </div>
 
@@ -701,10 +736,10 @@
 
                                 <select name="CounterMeasures[${counterIndex}].CounterMeasureStatus"
                                         class="form-control counter-status">
-                                    <option value="Open">Open</option>
-                                    <option value="In Progress">In Progress</option>
-                                    <option value="Closed">Closed</option>
-                                    <option value="Overdue">Overdue</option>
+                                    <option value="Open" selected="@(editCountermeasure?.CounterMeasureStatus == "Open" ? "selected" : null)">Open</option>
+                                    <option value="In Progress" selected="@(editCountermeasure?.CounterMeasureStatus == "In Progress" ? "selected" : null)">In Progress</option>
+                                    <option value="Closed" selected="@(editCountermeasure?.CounterMeasureStatus == "Closed" ? "selected" : null)">Closed</option>
+                                    <option value="Overdue" selected="@(editCountermeasure?.CounterMeasureStatus == "Overdue" ? "selected" : null)">Overdue</option>
                                 </select>
                             </div>
                         </div>
@@ -716,7 +751,7 @@
                                 <textarea name="CounterMeasures[${counterIndex}].EvidenceForCompletion"
                                           class="form-control"
                                           rows="2"
-                                          placeholder="Enter evidence for completion"></textarea>
+                                          placeholder="Enter evidence for completion">@(editCountermeasure?.EvidenceForCompletion)</textarea>
                             </div>
                         </div>
 
@@ -731,7 +766,7 @@
                                            accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
 
                                     <small>
-                                        PDF, Word, Excel or image. Maximum 10 MB.
+                                        PDF, Word, Excel or image. Maximum @(ProductionPortal_Solb.Controllers.DelayCounterMeasureController.EvidenceMaximumSizeMb) MB per attachment.
                                     </small>
                                 </div>
                             </div>
@@ -744,7 +779,7 @@
                                 <textarea name="CounterMeasures[${counterIndex}].ReasonForNotClosing"
                                           class="form-control"
                                           rows="2"
-                                          placeholder="Enter reason for not closing"></textarea>
+                                          placeholder="Enter reason for not closing">@(editCountermeasure?.ReasonForNotClosing)</textarea>
                             </div>
                         </div>
 
@@ -847,6 +882,24 @@
 
             updateEntryNumbers();
         }
+
+        $(document).on("click", ".btn-delete-saved", function () {
+            if (!window.confirm("Delete this saved countermeasure?")) return;
+            var button = $(this).prop("disabled", true);
+            var error = $("#countermeasureDeleteError").text("");
+            $.post('@Url.Action("Delete", "DelayCounterMeasure")', {
+                id: button.data("id"),
+                __RequestVerificationToken: $("#counterMeasureForm input[name='__RequestVerificationToken']").val()
+            }).done(function (response) {
+                if (response.success) {
+                    window.location.assign('@Html.Raw(System.Web.HttpUtility.JavaScriptStringEncode(Url.Action("add", new { plantDelayID = Model.PlantDelayID, source })))');
+                } else {
+                    error.text(response.message);
+                }
+            }).fail(function () {
+                error.text("Unable to delete the countermeasure.");
+            }).always(function () { button.prop("disabled", false); });
+        });
 
         function updateSaveButton() {
             var button = $("#btnSaveCountermeasures");

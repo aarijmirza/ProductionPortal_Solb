@@ -2,6 +2,15 @@
 @using System.Globalization
 @{
     Layout = null;
+    var logoUrl = Url.Content("~/assets/images/logo.png");
+    if (ViewBag.IsPdfDownload == true)
+    {
+        var logoPath = Server.MapPath("~/assets/images/logo.png");
+        if (System.IO.File.Exists(logoPath))
+        {
+            logoUrl = "data:image/png;base64," + Convert.ToBase64String(System.IO.File.ReadAllBytes(logoPath));
+        }
+    }
 
     var data = Model.DischargedHeats;
     var delays = Model.Delays;
@@ -83,7 +92,7 @@
 
     // 🔥 Production Totals
     decimal totalDischarge = data.Sum(x => x.TotalBillet ?? 0);
-    decimal totalRolled = data.Sum(x => x.TotalBillet ?? 0);
+    decimal totalRolled = (data.Sum(x => x.TotalBillet ?? 0)) - (data.Sum(x => x.HotOut ?? 0)) ;
     decimal totalCobble = data.Sum(x => x.Cobble ?? 0);
     decimal totalHotOut = data.Sum(x => x.HotOut ?? 0);
     decimal totalWeight = data.Sum(x => (decimal)x.TotalWeight);
@@ -227,7 +236,7 @@
         <table class="no-border">
             <tr>
                 <td class="logo-cell" style="width: 180px;">
-                    <img src="~/assets/images/logo.png" />
+                    <img src="@logoUrl" />
                 </td>
 
                 <td class="center">
@@ -423,7 +432,7 @@
                         <td>@item.Size</td>
                         <td>@item.Profile</td>
                         <td>@item.TotalBillet</td>
-                        <td>@item.TotalBillet</td>
+                        <td>@((item.TotalBillet) - (item.HotOut ?? 0))</td>
                         <td>@(item.Cobble ?? 0)</td>
                         <td>@(item.HotOut ?? 0)</td>
                         <td>@item.TotalWeight</td>

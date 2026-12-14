@@ -766,6 +766,7 @@ namespace ProductionPortal_Solb.Controllers
 
                 if (download)
                 {
+                    ViewBag.IsPdfDownload = true;
                     string fileName =
                         "Shift_Production_Report_" +
                         selectedFromDate.ToString("yyyyMMdd") +
@@ -773,12 +774,13 @@ namespace ProductionPortal_Solb.Controllers
                         selectedToDate.ToString("yyyyMMdd") +
                         ".pdf";
 
-                    return new ViewAsPdf(
+                    return new RollingMillPdfResult(
                         "ShiftProductionReport",
                         vm
                     )
                     {
                         FileName = fileName,
+                        CustomSwitches = "--disable-javascript",
 
                         PageSize =
                             Rotativa.Options.Size.A4,

@@ -1,7 +1,7 @@
-﻿@model DAL.Models.ViewModel.CCMMeltShopVM
+@model DAL.Models.ViewModel.CCMMeltShopVM
 
 @{
-    bool isEdit = Model?.Master != null && !string.IsNullOrEmpty(Model.Master.HeatNo);
+    bool isEdit = Model?.Master != null && Model.Master.ID > 0;
     ViewBag.Title = isEdit ? "Edit CCM MeltShop Record" : "Add CCM MeltShop Record";
 }
 
@@ -9,7 +9,6 @@
 <div class="xp-breadcrumbbar">
     <div class="row">
         <div class="col-md-6 col-lg-6">
-            .
             <h4 class="xp-page-title">CCM MeltShop</h4>
         </div>
         <div class="col-md-6 col-lg-6">
@@ -39,18 +38,18 @@
                     </div>
 
                     <div class="card-body">
-                        <div class="form-row">
-                            <div class="form-group col-md-1">
-                                <label>Date <br /> <br /></label>
+                        <div class="meltshop-field-grid">
+                            <div class="form-group">
+                                <label for="Master_Date">Date</label>
                                 @Html.TextBoxFor(m => m.Master.Date,
                                          "{0:yyyy-MM-dd}",
-                                         new { @class = "form-control", type = "date" })
+                                         new { @class = "form-control", type = "date", required = "required", min = "1753-01-01" })
 
-                                @*<input type="date" class="form-control" id="date" name="Date">*@
+                                @Html.ValidationMessageFor(m => m.Master.Date, "", new { @class = "text-danger" })
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Shift <br /> <br /></label>
+                            <div class="form-group">
+                                <label>Shift</label>
                                 @Html.DropDownListFor(
                                          m => m.Master.Shift,
                                          new SelectList(
@@ -62,8 +61,8 @@
                                      )
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Grade <br /><br /></label>
+                            <div class="form-group">
+                                <label>Grade</label>
                                 @*<select class="form-control" name="GRADE_ID" required>
                                         <option disabled selected>-- please select</option>
                                         <option value="BS-4449">BS-4449</option>
@@ -83,97 +82,91 @@
                                      )
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Heat #  <br /> <br /></label>
-                                @Html.TextBoxFor(m => m.Master.HeatNo,
-                                         new { @class = "form-control", type = "text" })
-
-                                @*@Html.DropDownListFor(
-                                             m => m.Master.HeatNo,
-                                             (SelectList)ViewBag.HeatNo,
-                                             "-- Select Heat # --",
-                                             new { @class = "form-control" }
-                                         )
-
-                                    @Html.ValidationMessageFor(m => m.Master.HeatNo, "", new { @class = "text-danger" })*@
+                            <div class="form-group meltshop-heat-field">
+                                <label for="Master_HeatNo">Heat #</label>
+                                @Html.DropDownListFor(m => m.Master.HeatNo,
+                                    (SelectList)ViewBag.HeatNo,
+                                    "-- Select Heat # --",
+                                    new { @class = "form-control heat-number-select", required = "required" })
+                                @Html.ValidationMessageFor(m => m.Master.HeatNo, "", new { @class = "text-danger" })
                             </div>
 
 
-                            <div class="form-group col-md-1">
-                                <label>Sequence <br /> Heat</label>
+                            <div class="form-group">
+                                <label>Sequence Heat</label>
                                 @Html.TextBoxFor(m => m.Master.SequenceHeat,
                                          new { @class = "form-control", type = "number" })
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Ladle No <br /><br /></label>
+                            <div class="form-group">
+                                <label>Ladle No</label>
                                 @Html.TextBoxFor(m => m.Master.LadleNo,
                                          new { @class = "form-control", type = "number" })
                                 @*<input type="number" class="form-control" name="LadleNo">*@
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Ladle <br /> Temp (°C)</label>
+                            <div class="form-group">
+                                <label>Ladle Temp (°C)</label>
                                 @Html.TextBoxFor(m => m.Master.LadleTemperature,
                                          new { @class = "form-control", type = "number" })
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Molten <br /> Steel (ton)</label>
+                            <div class="form-group">
+                                <label>Molten Steel (ton)</label>
                                 @Html.TextBoxFor(m => m.Master.MoltenSteel,
                                          new { @class = "form-control", type = "number", step = "any", name = "MoltenSteel" })
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Time on <br /> Turret</label>
+                            <div class="form-group">
+                                <label>Time on Turret</label>
                                 @Html.TextBoxFor(m => m.Master.TimeOnTurret,
                                          new { @class = "form-control", type = "time" })
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Plate <br /> Life</label>
+                            <div class="form-group">
+                                <label>Plate Life</label>
                                 @Html.TextBoxFor(m => m.Master.PlateLife,
                                          new { @class = "form-control", type = "number" })
                                 @*<input type="number" class="form-control" name="PlateLife">*@
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Open <br /> Time</label>
+                            <div class="form-group">
+                                <label>Open Time</label>
                                 @Html.TextBoxFor(m => m.Master.OpenTime,
                                          new { @class = "form-control", type = "time", id = "OpenTime" })
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Close <br /> Time</label>
+                            <div class="form-group">
+                                <label>Close Time</label>
                                 @Html.TextBoxFor(m => m.Master.CloseTime,
                                          new { @class = "form-control", type = "time", id = "CloseTime" })
                             </div>
                         </div>
 
-                        <div class="form-row">
-                            <div class="form-group col-md-1">
-                                <label>Tundish <br /> No</label>
+                        <div class="meltshop-field-grid">
+                            <div class="form-group">
+                                <label>Tundish No</label>
                                 @Html.TextBoxFor(m => m.Master.TundishNo,
                                          new { @class = "form-control", type = "number" })
                                 @*<input type="number" class="form-control" name="TundishNo">*@
                             </div>
 
-                            <div class="form-group col-md-1">
+                            <div class="form-group">
                                 <label>Tundish Life (Heats)</label>
                                 @Html.TextBoxFor(m => m.Master.TundishLife,
                                          new { @class = "form-control", type = "number" })
                                 @*<input type="number" class="form-control" name="TundishLife">*@
                             </div>
 
-                            <div class="form-group col-md-1">
+                            <div class="form-group">
                                 <label>Shroud Life (Heats)</label>
                                 @Html.TextBoxFor(m => m.Master.ShroudLife,
                                          new { @class = "form-control", type = "number" })
                                 @*<input type="number" class="form-control" name="ShroudLife">*@
                             </div>
 
-                            <div class="form-group col-md-2">
-                                <label>Steel Temperature <br /> (°C)</label>
+                            <div class="form-group">
+                                <label>Steel Temperature (°C)</label>
                                 <div id="steelTempsContainer">
                                     <div class="input-group mb-1">
                                         <input type="number" class="form-control" name="SteelTemperature[]" placeholder="Temp 1">
@@ -182,8 +175,8 @@
                                 </div>
                             </div>
 
-                            <div class="form-group col-md-2">
-                                <label>Strand <br /> <br /></label>
+                            <div class="form-group">
+                                <label>Strand</label>
                                 <div id="strand">
                                     <div class="input-group mb-1">
                                         <input type="number" class="form-control" name="Strand[]" placeholder="Strand 1">
@@ -192,21 +185,21 @@
                                 </div>
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Billet Size <br /> (mm²)</label>
+                            <div class="form-group">
+                                <label>Billet Size (mm²)</label>
                                 @Html.TextBoxFor(m => m.Master.BilletSize,
                                          new { @class = "form-control", type = "number" })
                                 @*<input type="number" class="form-control" name="BilletSize">*@
                             </div>
 
-                            <div class="form-group col-md-1">
+                            <div class="form-group">
                                 <label>Billet Length (m)</label>
                                 @Html.TextBoxFor(m => m.Master.BilletLength,
                                          new { @class = "form-control", type = "number" })
                                 @*<input type="number" class="form-control" name="BilletLength">*@
                             </div>
 
-                            <div class="form-group col-md-1">
+                            <div class="form-group">
                                 <label>Casting Time (min)</label>
                                 @Html.TextBoxFor(
                                          m => m.Master.CastingTime,
@@ -215,27 +208,27 @@
                                 @*<input type="number" class="form-control" id="CastingTime" name="CastingTime" readonly>*@
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Billet <br /> Number</label>
+                            <div class="form-group">
+                                <label>Billet Number</label>
                                 @Html.TextBoxFor(m => m.Master.BilletNumber,
                                          new { @class = "form-control", type = "number", name = "BilletNumber" })
                                 @*<input type="number" class="form-control" name="BilletNumber">*@
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Billet <br /> Weight</label>
+                            <div class="form-group">
+                                <label>Billet Weight</label>
                                 @Html.TextBoxFor(m => m.Master.BilletTotalWeight,
                                          new { @class = "form-control", type = "number", name = "BilletTotalWeight", step = "any" })
                             </div>
 
-                            <div class="form-group col-md-1">
+                            <div class="form-group">
                                 <label>Productivity (ton/hr)</label>
                                 @Html.TextBoxFor(m => m.Master.Productivitytonhr,
                                          new { @class = "form-control", type = "number", name = "Productivitytonhr", @readonly = "readonly", step = "any" })
                             </div>
 
-                            <div class="form-group col-md-1">
-                                <label>Yeild (%) <br />  <br /> </label>
+                            <div class="form-group">
+                                <label>Yield (%)</label>
                                 @Html.TextBoxFor(
                                          m => m.Master.Yeild,
                                          new { @class = "form-control", type = "number", name = "Yeild", @readonly = "readonly", step = "any" })
@@ -869,3 +862,17 @@
 
     });
 </script>
+
+@section styles {
+    <link rel="stylesheet" href="@Url.Content("~/assets/plugins/select2/select2.min.css")" />
+    <link rel="stylesheet" href="@Url.Content("~/assets/css/meltshop-heat-form.css")" />
+}
+
+@section scripts {
+    <script src="@Url.Content("~/assets/plugins/select2/select2.min.js")"></script>
+    <script>
+        jQuery(function ($) {
+            $(".heat-number-select").select2({ width: "100%", placeholder: "Select Heat #" });
+        });
+    </script>
+}

@@ -2277,8 +2277,29 @@ new SqlParameter(
             return rows.Rows.Count == 0 ? null : GetString(rows.Rows[0], "AnalysisCode");
         }
 
+        public HashSet<int> GetFilledSmpAnalysisIds(DateTime fromDate, DateTime toDate)
+        {
+            var rows = new DBHelper().GetTableFromQuery(@"
+                SELECT ID FROM dbo.SMPDelayDaywise
+                WHERE ISNULL(StatusID, 1) = 1 AND ProductionDate >= @FromDate
+                  AND ProductionDate < DATEADD(day, 1, @ToDate)
+                  AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max), SAPBreakdownOrder))), N'') IS NOT NULL
+                  AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max), IncreaseMTBF))), N'') IS NOT NULL
+                  AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max), DecreaseMTTR))), N'') IS NOT NULL
+                  AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max), FailureCategory1Component))), N'') IS NOT NULL
+                  AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max), FailureCategory2RootCause))), N'') IS NOT NULL
+                  AND (ISNULL(TotalMinutes, 0) < 60
+                       OR NULLIF(LTRIM(RTRIM(FailureReportStatus)), N'') IS NOT NULL)
+                  AND (ISNULL(TotalMinutes, 0) <= 60
+                       OR NULLIF(LTRIM(RTRIM(FailureAnalysisFilePath)), N'') IS NOT NULL);",
+                new SqlParameter("@FromDate", SqlDbType.Date) { Value = fromDate.Date },
+                new SqlParameter("@ToDate", SqlDbType.Date) { Value = toDate.Date });
+            return new HashSet<int>(rows.Rows.Cast<DataRow>().Select(row => Convert.ToInt32(row["ID"])));
+        }
+
         public void SaveSmpMaintenanceAnalysis(FailureAnalysisBLL model, string user, string filePath,
-            string fileName, string remarks, string[] mtbf, string[] mttr)
+            string fileName, string remarks, string[] mtbf, string[] mttr,
+            bool clearMtbf = false, bool clearMttr = false, bool clearAdditionalMtbf = false, bool clearAdditionalMttr = false)
         {
             var actions = new XElement("actions");
             foreach (var group in new[] { new { Type = "IncreaseMTBF", Values = mtbf }, new { Type = "DecreaseMTTR", Values = mttr } })
@@ -2301,6 +2322,10 @@ new SqlParameter(
                 new SqlParameter("@DecreaseMTTR1", (object)model.DecreaseMTTR1 ?? DBNull.Value),
                 new SqlParameter("@FailureCategory1Component", (object)model.FailureCategory1Component ?? DBNull.Value),
                 new SqlParameter("@FailureCategory2RootCause", (object)model.FailureCategory2RootCause ?? DBNull.Value),
+                new SqlParameter("@ClearMTBF", SqlDbType.Bit) { Value = clearMtbf },
+                new SqlParameter("@ClearMTTR", SqlDbType.Bit) { Value = clearMttr },
+                new SqlParameter("@ClearMTBF1", SqlDbType.Bit) { Value = clearAdditionalMtbf },
+                new SqlParameter("@ClearMTTR1", SqlDbType.Bit) { Value = clearAdditionalMttr },
                 new SqlParameter("@Additional", SqlDbType.Xml) { Value = actions.ToString() },
                 new SqlParameter("@FilePath", string.IsNullOrWhiteSpace(filePath) ? (object)DBNull.Value : filePath),
                 new SqlParameter("@FileName", string.IsNullOrWhiteSpace(fileName) ? (object)DBNull.Value : fileName),
@@ -2338,7 +2363,11 @@ new SqlParameter(
 
                     -- The procedure fills blank fields. Apply edits to these fields on the same row.
                     UPDATE dbo.SMPDelayDaywise
-                    SET [FailureReportStatus] = COALESCE(NULLIF(LTRIM(RTRIM(@FailureReportStatus)), N''), [FailureReportStatus]),
+                    SET [IncreaseMTBF] = CASE WHEN @ClearMTBF = 1 THEN NULL ELSE [IncreaseMTBF] END,
+                        [DecreaseMTTR] = CASE WHEN @ClearMTTR = 1 THEN NULL ELSE [DecreaseMTTR] END,
+                        [IncreaseMTBF1] = CASE WHEN @ClearMTBF1 = 1 THEN NULL ELSE [IncreaseMTBF1] END,
+                        [DecreaseMTTR1] = CASE WHEN @ClearMTTR1 = 1 THEN NULL ELSE [DecreaseMTTR1] END,
+                        [FailureReportStatus] = COALESCE(NULLIF(LTRIM(RTRIM(@FailureReportStatus)), N''), [FailureReportStatus]),
                         [SAPBreakdownOrder] = COALESCE(NULLIF(LTRIM(RTRIM(@SAPBreakdownOrder)), N''), [SAPBreakdownOrder]),
                         [FailureCategory1Component] = COALESCE(NULLIF(LTRIM(RTRIM(@FailureCategory1Component)), N''), [FailureCategory1Component]),
                         [FailureCategory2RootCause] = COALESCE(NULLIF(LTRIM(RTRIM(@FailureCategory2RootCause)), N''), [FailureCategory2RootCause])

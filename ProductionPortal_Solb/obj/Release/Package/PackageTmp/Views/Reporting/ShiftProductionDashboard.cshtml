@@ -251,13 +251,6 @@
         ? (theoriticalWeight / totalWeight) * 100
         : 0;
 
-    string sizes = data.Any()
-        ? string.Join(", ", data
-            .Where(x => !string.IsNullOrWhiteSpace(x.Size))
-            .Select(x => x.Size.Trim())
-            .Distinct())
-        : "-";
-
     var selectedSizes = data
         .Where(x => !string.IsNullOrWhiteSpace(x.Size))
         .Select(x => x.Size.Trim())
@@ -279,34 +272,13 @@
             .Distinct())
         : "-";
 
-    string sizeProfiles = data.Any()
-        ? string.Join(", ", data
-            .Where(x =>
-                !string.IsNullOrWhiteSpace(x.Size) ||
-                !string.IsNullOrWhiteSpace(x.Profile))
-            .Select(x =>
-            {
-                string size = string.IsNullOrWhiteSpace(x.Size)
-                    ? string.Empty
-                    : x.Size.Trim();
-
-                string profile = string.IsNullOrWhiteSpace(x.Profile)
-                    ? string.Empty
-                    : x.Profile.Trim();
-
-                if (!string.IsNullOrWhiteSpace(size) &&
-                    !string.IsNullOrWhiteSpace(profile))
-                {
-                    return size + " - " + profile;
-                }
-
-                return !string.IsNullOrWhiteSpace(size)
-                    ? size
-                    : profile;
-            })
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Distinct())
-        : "-";
+    var sizeProfiles = data
+        .Where(row => !string.IsNullOrWhiteSpace(row.Size))
+        .Select(row => string.IsNullOrWhiteSpace(row.Profile)
+            ? row.Size.Trim()
+            : row.Size.Trim() + " (" + row.Profile.Trim() + ")")
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
 
     var heatLabels = data.Select(x => x.HeatNo ?? "").ToList();
     var billetRolledData = data.Select(x => x.TotalBillet ?? 0).ToList();
@@ -2304,11 +2276,11 @@
             <div class="card kpi-card">
                 <div class="card-body d-flex justify-content-between align-items-start">
                     <div>
-                        <div class="kpi-title">FINISHED PRODUCT SIZE</div>
-                        <div class="kpi-value">@sizes</div>
+                        <div class="kpi-title">FINISHED PRODUCT SIZE / PROFILE</div>
+                        <div class="kpi-value text-break">@(sizeProfiles.Count > 0 ? string.Join(", ", sizeProfiles) : "-")</div>
                         <div class="kpi-sub">
                             @(selectedSizeCount > 1
-                                ? selectedSizeCount + " sizes — size-based targets applied"
+                                ? selectedSizeCount + " sizes with size-based targets applied"
                                 : selectedSizeCount == 1
                                     ? "Single size target"
                                     : "No product size")

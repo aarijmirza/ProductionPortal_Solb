@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
@@ -22,6 +22,26 @@ namespace BAL.Repositories
             _dt = new DataTable();
             _ds = new DataSet();
         }
+        public List<string> GetAvailableHeatNumbers(bool forLf)
+        {
+            var previousStage = forLf ? "dbo.ElectricArcFurnace" : "dbo.LaddleFurnace";
+            var currentStage = forLf ? "dbo.LaddleFurnace" : "dbo.CCM";
+            var rows = new DBHelper().GetTableFromQuery(@"
+                SELECT DISTINCT LTRIM(RTRIM(previous.HeatNo)) AS HeatNo
+                FROM " + previousStage + @" AS previous
+                WHERE previous.StatusID = 1
+                    AND NULLIF(LTRIM(RTRIM(previous.HeatNo)), '') IS NOT NULL
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM " + currentStage + @" AS submitted
+                        WHERE submitted.StatusID = 1
+                            AND LTRIM(RTRIM(submitted.HeatNo)) = LTRIM(RTRIM(previous.HeatNo))
+                    )
+                ORDER BY HeatNo DESC");
+
+            return rows.Rows.Cast<DataRow>().Select(row => Convert.ToString(row["HeatNo"])).ToList();
+        }
+
         public List<ElectricArcFurnaceBLL> GetAllEAFRecord()
         {
             try

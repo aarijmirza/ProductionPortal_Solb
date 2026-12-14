@@ -275,107 +275,19 @@ namespace ProductionPortal_Solb.Controllers
                     .ToList();
 
 
-            /*
-             * FAILURE ANALYSIS INDICATOR
-             */
-            Dictionary<int, bool> failureAnalysisStatus =
-                new Dictionary<int, bool>();
-
-
-            IEnumerable<PlantDelayBLL> statusRecords =
-                activeTab == "steel"
-                    ? rollingMillRecords.Concat(
-                        steelMakingRecords
-                      )
-                    : steelMakingRecords.Concat(
-                        rollingMillRecords
-                      );
-
-
-            foreach (
-                PlantDelayBLL record
-                in statusRecords
-            )
+            var failureAnalysisStatus = new Dictionary<int, bool>();
+            foreach (var record in rollingMillRecords)
             {
-                if (
-                    record == null ||
-                    record.ID <= 0
-                )
-                {
+                if (record == null || record.ID <= 0 || failureAnalysisStatus.ContainsKey(record.ID))
                     continue;
-                }
 
-
-                string normalizedPlant =
-                    (record.Plant ?? "")
-                        .Trim()
-                        .Replace(" ", "")
-                        .Replace("-", "")
-                        .Replace("_", "")
-                        .ToUpperInvariant();
-
-
-                bool isSteelMakingRecord =
-                    normalizedPlant == "STEELMAKING" ||
-                    normalizedPlant == "SMP" ||
-                    normalizedPlant == "STEELMAKINGPLANT";
-
-
-                if (isSteelMakingRecord)
-                {
-                    bool isFilled =
-                        record.LastPMDate.HasValue
-                        ||
-                        !string.IsNullOrWhiteSpace(
-                            record.FailureReportStatus
-                        )
-                        ||
-                        !string.IsNullOrWhiteSpace(
-                            record.IncreaseMTBF
-                        )
-                        ||
-                        !string.IsNullOrWhiteSpace(
-                            record.DecreaseMTTR
-                        )
-                        ||
-                        !string.IsNullOrWhiteSpace(
-                            record.SAPBreakdownOrder
-                        )
-                        ||
-                        !string.IsNullOrWhiteSpace(
-                            record.FailureCategory1Component
-                        )
-                        ||
-                        !string.IsNullOrWhiteSpace(
-                            record.FailureCategory2RootCause
-                        );
-
-
-                    failureAnalysisStatus[
-                        record.ID
-                    ] =
-                        isFilled;
-                }
-                else
-                {
-                    var analysis =
-                        repo.GetMaintenanceAnalysisByDelayID(
-                            record.ID
-                        );
-
-
-                    failureAnalysisStatus[
-                        record.ID
-                    ] =
-                        analysis != null &&
-                        analysis.ID > 0;
-                }
+                var analysis = repo.GetMaintenanceAnalysisByDelayID(record.ID);
+                failureAnalysisStatus[record.ID] = analysis != null && analysis.ID > 0 &&
+                    !string.IsNullOrWhiteSpace(analysis.SAPBreakdownOrder);
             }
 
-
-            ViewBag.FailureAnalysisStatus =
-                failureAnalysisStatus;
-
+            ViewBag.FailureAnalysisStatus = failureAnalysisStatus;
+            ViewBag.FilledSmpAnalysisIds = repo.GetFilledSmpAnalysisIds(steelStartDate, steelEndDate);
 
             return View(
                 records
@@ -759,12 +671,22 @@ namespace ProductionPortal_Solb.Controllers
 
                 if (string.Equals(source, "SteelMaking", StringComparison.OrdinalIgnoreCase))
                 {
+                    var delay = repo.GetMaintenanceRecordBySourceID(delayID, "SteelMaking");
+                    if (delay == null)
+                        throw new InvalidOperationException("Steel Making delay was not found.");
+                    if (!(delay.TotalDuration >= 60))
+                        model.FailureReportStatus = null;
+
                     string path = SaveFailureAnalysisFile(FailureAnalysisFile, delayID);
                     try
                     {
                         repo.SaveSmpMaintenanceAnalysis(model, currentUser, path,
                             path == null ? null : Path.GetFileName(FailureAnalysisFile.FileName),
-                            FailureAnalysisFileRemarks, increaseMTBFActions, decreaseMTTRActions);
+                            FailureAnalysisFileRemarks, increaseMTBFActions, decreaseMTTRActions,
+                            clearMtbf: Request.Form.GetValues("IncreaseMTBF") != null && string.IsNullOrWhiteSpace(model.IncreaseMTBF),
+                            clearMttr: Request.Form.GetValues("DecreaseMTTR") != null && string.IsNullOrWhiteSpace(model.DecreaseMTTR),
+                            clearAdditionalMtbf: Request.Form.GetValues("IncreaseMTBF1") != null && string.IsNullOrWhiteSpace(model.IncreaseMTBF1),
+                            clearAdditionalMttr: Request.Form.GetValues("DecreaseMTTR1") != null && string.IsNullOrWhiteSpace(model.DecreaseMTTR1));
                     }
                     catch
                     {

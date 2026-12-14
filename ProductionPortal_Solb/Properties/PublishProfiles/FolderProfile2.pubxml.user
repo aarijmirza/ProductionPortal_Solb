@@ -3,7 +3,7 @@
 <Project>
   <PropertyGroup>
     <_PublishTargetUrl>D:\Published\Production Portal</_PublishTargetUrl>
-    <History>True|2026-12-13T12:05:50.5065048Z||;True|2026-12-13T14:25:48.1577888+03:00||;True|2026-12-13T13:11:00.8950637+03:00||;True|2026-12-13T10:29:41.7877737+03:00||;True|2026-12-13T10:15:12.5936946+03:00||;True|2026-12-13T09:59:22.6378825+03:00||;True|2026-12-13T09:06:16.8830764+03:00||;True|2026-12-10T16:21:53.4304549+03:00||;True|2026-12-10T15:49:54.7445559+03:00||;True|2026-12-10T15:27:05.5626210+03:00||;True|2026-12-10T14:41:25.3215623+03:00||;True|2026-12-10T14:20:36.3553499+03:00||;True|2026-12-10T10:59:37.9992671+03:00||;True|2026-12-10T08:57:38.4467197+03:00||;True|2026-12-09T15:04:03.2885029+03:00||;True|2026-12-09T14:33:03.9845251+03:00||;True|2026-12-09T12:23:17.9436556+03:00||;True|2026-12-08T12:44:21.9553057+03:00||;True|2026-12-06T16:19:38.0350680+03:00||;True|2026-11-30T10:18:14.9058768+03:00||;True|2026-11-30T08:57:59.4696928+03:00||;True|2026-11-29T16:08:15.8617902+03:00||;True|2026-11-29T11:50:15.5891517+03:00||;True|2026-11-18T12:37:42.6577308+03:00||;True|2026-11-17T11:16:48.2763005+03:00||;True|2026-11-15T09:09:05.3388191+03:00||;True|2026-11-12T14:30:04.4038584+03:00||;True|2026-11-12T11:36:04.6813903+03:00||;True|2026-11-11T10:31:40.1609435+03:00||;True|2026-11-11T09:33:59.3098046+03:00||;True|2026-11-11T09:33:29.3711351+03:00||;True|2026-11-08T16:38:26.6900986+03:00||;True|2026-11-05T13:31:57.1545593+03:00||;True|2026-11-02T14:51:15.5152348+03:00||;True|2026-11-02T13:50:21.0959965+03:00||;True|2026-11-02T09:06:32.8797897+03:00||;False|2026-11-02T09:05:56.0617750+03:00||;True|2026-11-01T09:44:40.7523330+03:00||;True|2026-10-29T13:45:35.0415578+03:00||;True|2026-10-21T16:30:18.8697622+03:00||;True|2026-10-05T14:29:15.5368087+03:00||;True|2026-10-04T09:37:54.9480675+03:00||;True|2026-09-10T10:41:42.6481002+03:00||;True|2026-09-09T10:39:29.0029125+03:00||;True|2026-09-08T10:00:25.2219425+03:00||;True|2026-09-07T13:53:29.9271467+03:00||;True|2026-09-06T10:00:27.0116005+03:00||;True|2026-09-06T09:15:14.1522902+03:00||;True|2026-09-03T09:42:43.1213433+03:00||;True|2026-09-02T13:40:27.5723172+03:00||;True|2026-08-31T11:08:54.2898309+03:00||;True|2026-08-26T10:21:42.3492453+03:00||;True|2026-08-24T12:52:33.7852602+03:00||;True|2026-08-23T16:58:56.5795273+03:00||;</History>
+    <History>True|2026-12-14T10:37:37.9012575Z||;True|2026-12-14T10:50:26.1523637+03:00||;True|2026-12-13T15:33:13.7454997+03:00||;True|2026-12-13T15:05:50.5065048+03:00||;True|2026-12-13T14:25:48.1577888+03:00||;True|2026-12-13T13:11:00.8950637+03:00||;True|2026-12-13T10:29:41.7877737+03:00||;True|2026-12-13T10:15:12.5936946+03:00||;True|2026-12-13T09:59:22.6378825+03:00||;True|2026-12-13T09:06:16.8830764+03:00||;True|2026-12-10T16:21:53.4304549+03:00||;True|2026-12-10T15:49:54.7445559+03:00||;True|2026-12-10T15:27:05.5626210+03:00||;True|2026-12-10T14:41:25.3215623+03:00||;True|2026-12-10T14:20:36.3553499+03:00||;True|2026-12-10T10:59:37.9992671+03:00||;True|2026-12-10T08:57:38.4467197+03:00||;True|2026-12-09T15:04:03.2885029+03:00||;True|2026-12-09T14:33:03.9845251+03:00||;True|2026-12-09T12:23:17.9436556+03:00||;True|2026-12-08T12:44:21.9553057+03:00||;True|2026-12-06T16:19:38.0350680+03:00||;True|2026-11-30T10:18:14.9058768+03:00||;True|2026-11-30T08:57:59.4696928+03:00||;True|2026-11-29T16:08:15.8617902+03:00||;True|2026-11-29T11:50:15.5891517+03:00||;True|2026-11-18T12:37:42.6577308+03:00||;True|2026-11-17T11:16:48.2763005+03:00||;True|2026-11-15T09:09:05.3388191+03:00||;True|2026-11-12T14:30:04.4038584+03:00||;True|2026-11-12T11:36:04.6813903+03:00||;True|2026-11-11T10:31:40.1609435+03:00||;True|2026-11-11T09:33:59.3098046+03:00||;True|2026-11-11T09:33:29.3711351+03:00||;True|2026-11-08T16:38:26.6900986+03:00||;True|2026-11-05T13:31:57.1545593+03:00||;True|2026-11-02T14:51:15.5152348+03:00||;True|2026-11-02T13:50:21.0959965+03:00||;True|2026-11-02T09:06:32.8797897+03:00||;False|2026-11-02T09:05:56.0617750+03:00||;True|2026-11-01T09:44:40.7523330+03:00||;True|2026-10-29T13:45:35.0415578+03:00||;True|2026-10-21T16:30:18.8697622+03:00||;True|2026-10-05T14:29:15.5368087+03:00||;True|2026-10-04T09:37:54.9480675+03:00||;True|2026-09-10T10:41:42.6481002+03:00||;True|2026-09-09T10:39:29.0029125+03:00||;True|2026-09-08T10:00:25.2219425+03:00||;True|2026-09-07T13:53:29.9271467+03:00||;True|2026-09-06T10:00:27.0116005+03:00||;True|2026-09-06T09:15:14.1522902+03:00||;True|2026-09-03T09:42:43.1213433+03:00||;True|2026-09-02T13:40:27.5723172+03:00||;True|2026-08-31T11:08:54.2898309+03:00||;True|2026-08-26T10:21:42.3492453+03:00||;True|2026-08-24T12:52:33.7852602+03:00||;True|2026-08-23T16:58:56.5795273+03:00||;</History>
     <LastFailureDetails />
   </PropertyGroup>
   <ItemGroup>
@@ -21,6 +21,9 @@
     </File>
     <File Include="assets/css/icons.css.map">
       <publishTime>11/26/2026 13:52:00</publishTime>
+    </File>
+    <File Include="assets/css/meltshop-heat-form.css">
+      <publishTime>12/14/2026 10:31:31</publishTime>
     </File>
     <File Include="assets/css/style.css">
       <publishTime>11/26/2026 13:52:00</publishTime>
@@ -4105,6 +4108,9 @@
     <File Include="assets/js/main.js">
       <publishTime>11/26/2026 13:52:03</publishTime>
     </File>
+    <File Include="assets/js/meltshop-records.js">
+      <publishTime>12/14/2026 10:41:21</publishTime>
+    </File>
     <File Include="assets/js/modernizr.min.js">
       <publishTime>11/26/2026 13:52:03</publishTime>
     </File>
@@ -5702,13 +5708,13 @@
       <publishTime>11/26/2026 13:52:06</publishTime>
     </File>
     <File Include="bin/BAL.dll">
-      <publishTime>12/13/2026 15:05:45</publishTime>
+      <publishTime>12/14/2026 10:50:21</publishTime>
     </File>
     <File Include="bin/BAL.dll.config">
       <publishTime>11/26/2026 13:52:05</publishTime>
     </File>
     <File Include="bin/BAL.pdb">
-      <publishTime>12/13/2026 15:05:45</publishTime>
+      <publishTime>12/14/2026 10:50:21</publishTime>
     </File>
     <File Include="bin/bionic-arm64/libSkiaSharp.so">
       <publishTime>11/26/2026 13:52:06</publishTime>
@@ -6068,10 +6074,10 @@
       <publishTime>11/26/2026 13:52:05</publishTime>
     </File>
     <File Include="bin/ProductionPortal_Solb.dll">
-      <publishTime>12/13/2026 15:05:46</publishTime>
+      <publishTime>12/14/2026 13:37:31</publishTime>
     </File>
     <File Include="bin/ProductionPortal_Solb.pdb">
-      <publishTime>12/13/2026 15:05:46</publishTime>
+      <publishTime>12/14/2026 13:37:31</publishTime>
     </File>
     <File Include="bin/RBush.dll">
       <publishTime>11/26/2026 13:52:05</publishTime>
@@ -6425,7 +6431,7 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/CCM/add.cshtml">
-      <publishTime>11/26/2026 13:51:59</publishTime>
+      <publishTime>12/14/2026 10:31:31</publishTime>
     </File>
     <File Include="Views/CCM/AddYieldRecord.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6440,7 +6446,7 @@
       <publishTime>11/26/2026 13:48:39</publishTime>
     </File>
     <File Include="Views/CCM/list.cshtml">
-      <publishTime>11/26/2026 13:51:59</publishTime>
+      <publishTime>12/14/2026 10:41:22</publishTime>
     </File>
     <File Include="Views/CCMProduction/Add - Copy.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6458,7 +6464,7 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/CMDDashboard/dashboard.cshtml">
-      <publishTime>12/10/2026 10:43:14</publishTime>
+      <publishTime>12/14/2026 10:04:19</publishTime>
     </File>
     <File Include="Views/Consumption/add.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6467,16 +6473,16 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/Delay/add.cshtml">
-      <publishTime>12/08/2026 11:55:58</publishTime>
+      <publishTime>08/12/2026 11:55:58</publishTime>
     </File>
     <File Include="Views/Delay/list.cshtml">
-      <publishTime>10/04/2026 09:36:07</publishTime>
+      <publishTime>04/10/2026 09:36:07</publishTime>
     </File>
     <File Include="Views/DelayCounterMeasure/add.cshtml">
-      <publishTime>12/08/2026 11:30:41</publishTime>
+      <publishTime>12/14/2026 09:39:11</publishTime>
     </File>
     <File Include="Views/Executive/dashboard.cshtml">
-      <publishTime>12/09/2026 14:20:52</publishTime>
+      <publishTime>09/12/2026 14:20:52</publishTime>
     </File>
     <File Include="Views/Executive/FGReport.cshtml">
       <publishTime>12/13/2026 14:13:41</publishTime>
@@ -6485,22 +6491,22 @@
       <publishTime>11/18/2026 13:20:29</publishTime>
     </File>
     <File Include="Views/Home/Index.cshtml">
-      <publishTime>12/09/2026 15:03:17</publishTime>
+      <publishTime>09/12/2026 15:03:17</publishTime>
     </File>
     <File Include="Views/Login/login.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/Maintenance/countermeasurelist.cshtml">
-      <publishTime>12/08/2026 11:58:08</publishTime>
+      <publishTime>08/12/2026 11:58:08</publishTime>
     </File>
     <File Include="Views/Maintenance/detail.cshtml">
-      <publishTime>12/13/2026 14:56:33</publishTime>
+      <publishTime>12/13/2026 15:29:57</publishTime>
     </File>
     <File Include="Views/Maintenance/list.cshtml">
-      <publishTime>12/08/2026 12:21:50</publishTime>
+      <publishTime>12/14/2026 08:56:57</publishTime>
     </File>
     <File Include="Views/Meltshop/Delay/add.cshtml">
-      <publishTime>12/10/2026 14:34:06</publishTime>
+      <publishTime>10/12/2026 14:34:06</publishTime>
     </File>
     <File Include="Views/Meltshop/Delay/detail.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6518,10 +6524,10 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/Meltshop/ElectricArcFurnace/EAFlist.cshtml">
-      <publishTime>11/26/2026 13:51:59</publishTime>
+      <publishTime>12/14/2026 10:41:21</publishTime>
     </File>
     <File Include="Views/Meltshop/LaddleFurnace/LFadd.cshtml">
-      <publishTime>11/26/2026 13:51:59</publishTime>
+      <publishTime>12/14/2026 10:31:31</publishTime>
     </File>
     <File Include="Views/Meltshop/LaddleFurnace/LFDailyHeatSummary.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6530,7 +6536,7 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/Meltshop/LaddleFurnace/LFlist.cshtml">
-      <publishTime>11/26/2026 13:51:59</publishTime>
+      <publishTime>12/14/2026 10:41:21</publishTime>
     </File>
     <File Include="Views/Meltshop/SMPDelayReport.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6587,7 +6593,7 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/Quality/SlagByProduct/SlagByProductList.cshtml">
-      <publishTime>12/10/2026 08:51:04</publishTime>
+      <publishTime>10/12/2026 08:51:04</publishTime>
     </File>
     <File Include="Views/Quality/SlagByProduct/SlagByProductPDF.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6647,10 +6653,10 @@
       <publishTime>10/26/2026 16:20:16</publishTime>
     </File>
     <File Include="Views/Reporting/ShiftProductionDashboard.cshtml">
-      <publishTime>12/13/2026 10:10:36</publishTime>
+      <publishTime>12/14/2026 10:49:22</publishTime>
     </File>
     <File Include="Views/Reporting/ShiftProductionReport.cshtml">
-      <publishTime>11/19/2026 13:04:42</publishTime>
+      <publishTime>12/14/2026 13:28:50</publishTime>
     </File>
     <File Include="Views/Reporting/SMPDailySummary.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6671,13 +6677,13 @@
       <publishTime>11/15/2026 09:07:44</publishTime>
     </File>
     <File Include="Views/RMReports/FinishedProductShiftSummaryReport.cshtml">
-      <publishTime>11/05/2026 11:35:55</publishTime>
+      <publishTime>12/14/2026 13:28:50</publishTime>
     </File>
     <File Include="Views/RMReports/FurnaceChargingDischargingSummary.cshtml">
-      <publishTime>11/05/2026 12:51:09</publishTime>
+      <publishTime>12/14/2026 13:28:50</publishTime>
     </File>
     <File Include="Views/RMReports/list.cshtml">
-      <publishTime>11/26/2026 13:51:59</publishTime>
+      <publishTime>12/14/2026 13:25:11</publishTime>
     </File>
     <File Include="Views/RollingMill/AddDetails.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6719,7 +6725,7 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/Scrapyard/list.cshtml">
-      <publishTime>11/26/2026 13:51:59</publishTime>
+      <publishTime>12/14/2026 10:41:22</publishTime>
     </File>
     <File Include="Views/Security/FireSystemKPI/FSadd.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6734,7 +6740,7 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/Shared/_Layout.cshtml">
-      <publishTime>12/10/2026 10:14:31</publishTime>
+      <publishTime>10/12/2026 10:14:31</publishTime>
     </File>
     <File Include="Views/SMPDayWiseProduction/Details.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>
@@ -6761,7 +6767,7 @@
       <publishTime>11/26/2026 13:51:59</publishTime>
     </File>
     <File Include="Views/SMPReports/SMPDailyDashboard.cshtml">
-      <publishTime>12/10/2026 10:45:51</publishTime>
+      <publishTime>10/12/2026 10:45:51</publishTime>
     </File>
     <File Include="Views/Stock/add.cshtml">
       <publishTime>11/26/2026 13:51:59</publishTime>

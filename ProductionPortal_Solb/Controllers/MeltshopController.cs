@@ -298,24 +298,11 @@ namespace ProductionPortal_Solb.Controllers
 
         public ActionResult LFadd()
         {
-            /*
-                Existing repository currently returns all EAF records.
-                For better performance, replace this with a filtered
-                repository method that only returns recent/open Heat Nos.
-            */
-            var data =
-                repo.GetAllEAFRecord() ??
-                new List<ElectricArcFurnaceBLL>();
-
-            ViewBag.HeatNo =
-                new SelectList(
-                    data,
-                    "HeatNo",
-                    "HeatNo"
-                );
+            ViewBag.HeatNo = new SelectList(repo.GetAvailableHeatNumbers(forLf: true));
 
             return View(
-                "~/Views/Meltshop/LaddleFurnace/LFadd.cshtml"
+                "~/Views/Meltshop/LaddleFurnace/LFadd.cshtml",
+                new LaddleFurnaceBLL { Date = DateTime.UtcNow.AddHours(3).Date }
             );
         }
 
@@ -336,6 +323,22 @@ namespace ProductionPortal_Solb.Controllers
                     );
                 }
 
+                var heatNumbers = repo.GetAvailableHeatNumbers(forLf: true);
+                var heatNo = heatNumbers.Find(heat => string.Equals(heat, model.HeatNo?.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (heatNo == null)
+                    ModelState.AddModelError("HeatNo", "Select an EAF heat that has not already been submitted to LF.");
+
+                if (!model.Date.HasValue || model.Date.Value < new DateTime(1753, 1, 1))
+                    ModelState.AddModelError("Date", "Enter a valid production date.");
+
+                if (!ModelState.IsValidField("HeatNo") || !ModelState.IsValidField("Date"))
+                {
+                    ViewBag.HeatNo = new SelectList(heatNumbers);
+                    return View("~/Views/Meltshop/LaddleFurnace/LFadd.cshtml", model);
+                }
+
+                model.HeatNo = heatNo;
+
                 model.StatusID =
                     1;
 
@@ -344,9 +347,6 @@ namespace ProductionPortal_Solb.Controllers
 
                 model.CreatedBy =
                     User.Identity.Name;
-
-                model.Date =
-                    DateTime.Now;
 
                 int result =
                     repo.InsertLF(

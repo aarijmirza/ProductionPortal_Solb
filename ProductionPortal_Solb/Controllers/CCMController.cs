@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
@@ -42,56 +42,58 @@ namespace ProductionPortal_Solb.Controllers
 
         public ActionResult Add(int? id)
         {
-            var vm = new DAL.Models.ViewModel.CCMMeltShopVM();
+            var master = id.HasValue ? repo.GetCCMHeatByID(id) : new CCMBLL { Date = DateTime.UtcNow.AddHours(3).Date };
+            if (master == null)
+                return HttpNotFound();
 
-            var last24Hours = DateTime.Now.AddHours(-24);
-            var heatData = mr.GetAllLFRecord(null, null);
-            var grades = repo.GetAllGrade();
-
-            if (id.HasValue)
-            {
-                // 🔹 EDIT
-                var model = repo.GetCCMHeatByID(id);   // CCMBLL
-                vm.Master = model ?? new CCMBLL();
-
-                ViewBag.HeatNo = new SelectList(
-                    heatData,
-                    "HeatNo",
-                    "HeatNo",
-                    vm.Master.HeatNo   // ✅ CORRECT
-                );
-
-                ViewBag.Grade = new SelectList(
-                    grades,
-                    "GRADE_ID",
-                    "GRADE_ID",
-                    vm.Master.Grade    // ✅ CORRECT
-                );
-            }
-            else
-            {
-                // 🔹 ADD
-                vm.Master = new CCMBLL();
-
-                ViewBag.HeatNo = new SelectList(heatData, "HeatNo", "HeatNo");
-                ViewBag.Grade = new SelectList(grades, "GRADE_ID", "GRADE_ID");
-            }
-
-            return View(vm);
+            BindAddOptions(mr.GetAvailableHeatNumbers(forLf: false), master.HeatNo);
+            return View(new CCMMeltShopVM { Master = master });
         }
 
+        private void BindAddOptions(List<string> heatNumbers, string savedHeat)
+        {
+            if (!string.IsNullOrWhiteSpace(savedHeat) &&
+                !heatNumbers.Contains(savedHeat, StringComparer.OrdinalIgnoreCase))
+                heatNumbers.Insert(0, savedHeat);
+
+            ViewBag.HeatNo = new SelectList(heatNumbers);
+            ViewBag.Grade = new SelectList(repo.GetAllGrade(), "GRADE_ID", "GRADE_ID");
+        }
 
         [HttpPost]
         public ActionResult Add(CCMMeltShopVM model, decimal[] SteelTemperature, string[] Strand)
         {
-            var data = model.Master;
+            var data = model?.Master;
+            if (data == null)
+                return new HttpStatusCodeResult(400);
 
-            if (model.Master.ID == 0 || model.Master.ID == null)
+            var existing = data.ID > 0 ? repo.GetCCMHeatByID(data.ID) : null;
+            if (data.ID > 0 && existing == null)
+                return HttpNotFound();
+
+            var heatNumbers = mr.GetAvailableHeatNumbers(forLf: false);
+            var heatNo = heatNumbers.Find(heat => string.Equals(heat, data.HeatNo?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (existing != null && string.Equals(existing.HeatNo, data.HeatNo, StringComparison.OrdinalIgnoreCase))
+                heatNo = existing.HeatNo;
+
+            if (string.IsNullOrWhiteSpace(heatNo))
+                ModelState.AddModelError("Master.HeatNo", "Select an LF heat that has not already been submitted to CCM.");
+
+            if (data.Date < new DateTime(1753, 1, 1))
+                ModelState.AddModelError("Master.Date", "Enter a valid production date.");
+
+            if (!ModelState.IsValidField("Master.HeatNo") || !ModelState.IsValidField("Master.Date"))
+            {
+                BindAddOptions(heatNumbers, existing?.HeatNo);
+                return View(model);
+            }
+
+            data.HeatNo = heatNo;
+            if (existing == null)
             {
                 model.Master.StatusID = 1;
                 model.Master.CreatedDate = DateTime.Now;
                 model.Master.CreatedBy = User.Identity.Name;
-                model.Master.Date = DateTime.Now;
 
                 // Assign Steel Temperatures dynamically
                 if (SteelTemperature != null && SteelTemperature.Length > 0)
@@ -139,14 +141,6 @@ namespace ProductionPortal_Solb.Controllers
             }
             else
             {
-                // ===============================
-                // 🔹 FETCH EXISTING RECORD
-                // ===============================
-                var existing = repo.GetCCMHeatByID(model.Master.ID);
-
-                if (existing == null)
-                    return HttpNotFound();
-
                 // ===============================
                 // 🔹 UPDATE BASIC FIELDS
                 // ===============================

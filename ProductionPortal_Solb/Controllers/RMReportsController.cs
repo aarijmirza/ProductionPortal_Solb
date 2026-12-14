@@ -1,5 +1,6 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
+using Rotativa.Options;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -111,11 +112,7 @@ namespace ProductionPortal_Solb.Controllers
                     : "RM2F-FPS-1016";
 
             ViewBag.RevisionNo = "02";
-            ViewBag.AutoPrint = download;
-
-            return View(
-                "~/Views/RMReports/FinishedProductShiftSummaryReport.cshtml"
-            );
+            return RenderReport("FinishedProductShiftSummaryReport", selectedFromDate, selectedToDate, download);
         }
 
         public ActionResult FurnaceChargingDischargingSummary(
@@ -211,12 +208,23 @@ namespace ProductionPortal_Solb.Controllers
             ViewBag.RevisionNo =
                 "02";
 
-            ViewBag.AutoPrint =
-                download;
+            return RenderReport("FurnaceChargingDischargingSummary", selectedFromDate, selectedToDate, download);
+        }
 
-            return View(
-                "~/Views/RMReports/FurnaceChargingDischargingSummary.cshtml"
-            );
+        private ActionResult RenderReport(string reportName, DateTime fromDate, DateTime toDate, bool download)
+        {
+            if (!download)
+                return View(reportName);
+
+            ViewBag.IsPdfDownload = true;
+            return new RollingMillPdfResult(reportName)
+            {
+                FileName = string.Format("{0}_{1:yyyyMMdd}_{2:yyyyMMdd}.pdf", reportName, fromDate, toDate),
+                PageSize = Size.A4,
+                PageOrientation = Orientation.Landscape,
+                PageMargins = new Margins { Top = 5, Bottom = 5, Left = 5, Right = 5 },
+                CustomSwitches = "--print-media-type --disable-javascript"
+            };
         }
     }
 }
