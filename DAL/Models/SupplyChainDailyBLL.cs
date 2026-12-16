@@ -27,6 +27,10 @@ namespace DAL.Models
         public decimal? DailyDispatch { get; set; }
         public decimal? RebarDispatch { get; set; }
         public decimal? WireRodDispatch { get; set; }
+        public decimal? BilletDispatch { get; set; }
+        public decimal? PlainBarDispatch { get; set; }
+        public decimal? RebarInCoilDispatch { get; set; }
+        public decimal? PlainBarStock { get; set; }
         public decimal? DailyDispatchTarget { get; set; }
         public int? DailyTruck { get; set; }
         public int? DailyTruckTarget { get; set; }

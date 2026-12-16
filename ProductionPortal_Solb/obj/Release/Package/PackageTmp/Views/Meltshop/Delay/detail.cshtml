@@ -95,7 +95,7 @@
             Record not found or model is empty.
         </div>
 
-        <a href="@Url.Action("Index", "Delay")" class="btn btn-secondary">
+        <a href="@Url.Action("SMPlist", "Delay")" class="btn btn-secondary">
             Back
         </a>
     </div>
@@ -269,12 +269,12 @@
             </div>
 
             <div class="text-right mt-3">
-                <a href="@Url.Action("Index", "Delay")" class="btn btn-secondary btn-back">
+                <a href="@Url.Action("SMPlist", "Delay")" class="btn btn-secondary btn-back">
                     Back
                 </a>
 
-                <a href="@Url.Action("Edit", "Delay", new { id = Model.ID })" class="btn btn-warning">
-                    Edit
+                <a href="@Url.Action("detail", "Maintenance", new { id = Model.ID, source = "SteelMaking" })" class="btn btn-warning">
+                    Maintenance Details
                 </a>
             </div>
 

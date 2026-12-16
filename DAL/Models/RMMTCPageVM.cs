@@ -66,6 +66,7 @@ namespace DAL.Models
         public string HeatNo { get; set; }
         public string SteelGrade { get; set; }
         public string Specification { get; set; }
+        public string Profile { get; set; }
         public string ProductType { get; set; }
 
         public decimal? BarSize { get; set; }

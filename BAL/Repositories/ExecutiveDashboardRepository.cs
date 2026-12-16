@@ -261,16 +261,16 @@ namespace BAL.Repositories
         // =============================================================
         // EXECUTIVE REPORT - PRODUCTION, DISPATCH AND STOCK
         // Production : dbo.BundlingSection.TheoriticalWeight
-        //              Profile RB = Rebar, WR (W...) = Wire Rod
-        //              Day   = production day before the report date
+        //              Profiles are reported separately for each mill.
+        //              Day   = selected report date
         //              Month = 1st of that month .. production day
-        // Dispatch   : dbo.SupplyChainDaily (total only) of the production day
+        // Dispatch   : product entries from the selected report date and month.
         // Stock      : dbo.SupplyChainDaily.Rebar / WireRodCoil of the report date
         // =============================================================
         public ExecutiveFGReportVM GetExecutiveFGReport(DateTime reportDate)
         {
             reportDate = reportDate.Date;
-            DateTime productionDate = reportDate.AddDays(-1);
+            DateTime productionDate = reportDate;
             DateTime monthStart = new DateTime(productionDate.Year, productionDate.Month, 1);
 
             var report = new ExecutiveFGReportVM
@@ -279,11 +279,13 @@ namespace BAL.Repositories
                 ProductionDate = productionDate
             };
 
-            var wireRod = new ExecutiveFGReportRowVM { Plant = "RM2", Product = "Wire Rod" };
             report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "SMP", Product = "Billet" });
             report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "RM1", Product = "Rebar" });
             report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "RM2", Product = "Rebar" });
-            report.Rows.Add(wireRod);
+            report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "RM1", Product = "Plain Bar" });
+            report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "RM2", Product = "Plain Bar" });
+            report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "RM2", Product = "Rebar in Coil" });
+            report.Rows.Add(new ExecutiveFGReportRowVM { Plant = "RM2", Product = "Wire Rod" });
 
             const string sql = @"
 SELECT N'SMP' AS Plant, N'Billet' AS Product,
@@ -306,23 +308,34 @@ CROSS APPLY (VALUES (
     CASE WHEN N.Plant IN (N'RM1', N'RM01', N'ROLLINGMILL1', N'ROLLINGMILL01', N'ROLLINGMILL') THEN N'RM1'
          WHEN N.Plant IN (N'RM2', N'RM02', N'ROLLINGMILL2', N'ROLLINGMILL02') THEN N'RM2' END,
     CASE WHEN N.Profile LIKE N'W%' THEN N'Wire Rod'
-         WHEN N.Profile IN (N'RB', N'PB', N'RC', N'RIC', N'REBAR', N'PLAIN BAR', N'REBAR IN COIL') THEN N'Rebar' END
+         WHEN N.Profile IN (N'RB', N'REBAR') THEN N'Rebar'
+         WHEN N.Profile IN (N'PB', N'PLAIN BAR') THEN N'Plain Bar'
+         WHEN N.Profile IN (N'RC', N'RIC', N'REBAR IN COIL', N'REBAR COIL') THEN N'Rebar in Coil' END
 )) T(Plant, Product)
 WHERE B.StatusID = 1 AND B.[Date] >= @MonthStart AND B.[Date] < DATEADD(DAY, 1, @ProductionDate)
 GROUP BY T.Plant, T.Product;
 
-SELECT TOP 1 S.Rebar, S.WireRodCoil
-FROM dbo.SupplyChainDaily S
-WHERE ISNULL(S.StatusID, 1) = 1 AND S.ReportDate >= @ReportDate
+WITH Daily AS (
+    SELECT S.*, CAST(S.ReportDate AS date) AS EntryDate,
+           ROW_NUMBER() OVER (PARTITION BY CAST(S.ReportDate AS date) ORDER BY S.ID DESC) AS RowNumber
+    FROM dbo.SupplyChainDaily S
+    WHERE ISNULL(S.StatusID, 1) = 1
+      AND S.ReportDate >= DATEADD(MONTH, DATEDIFF(MONTH, 0, @ReportDate), 0)
       AND S.ReportDate < DATEADD(DAY, 1, @ReportDate)
-ORDER BY S.ID DESC;
-
-SELECT TOP 1 S.DailyDispatch, S.MTDDispatch, S.RebarDispatch, S.WireRodDispatch
-FROM    dbo.SupplyChainDaily S
-WHERE   ISNULL(S.StatusID, 1) = 1
-        AND S.ReportDate >= @ReportDate
-        AND S.ReportDate <  DATEADD(DAY, 1, @ReportDate)
-ORDER BY S.ID DESC;";
+)
+SELECT Product, SUM(CASE WHEN EntryDate = @ReportDate THEN Dispatch END) AS DayDispatch,
+       SUM(Dispatch) AS MonthDispatch,
+       MAX(CASE WHEN EntryDate = @ReportDate THEN Stock END) AS PresentStock
+FROM Daily
+CROSS APPLY (VALUES
+    (N'Billet', BilletDispatch, Billet),
+    (N'Rebar', RebarDispatch, Rebar),
+    (N'Plain Bar', PlainBarDispatch, PlainBarStock),
+    (N'Rebar in Coil', RebarInCoilDispatch, RebarInCoil),
+    (N'Wire Rod', WireRodDispatch, WireRodCoil)
+) ProductEntries(Product, Dispatch, Stock)
+WHERE RowNumber = 1
+GROUP BY Product;";
 
             using (SqlConnection connection = new SqlConnection(connectionString))
             using (SqlCommand command = new SqlCommand(sql, connection))
@@ -350,21 +363,23 @@ ORDER BY S.ID DESC;";
                         row.ProductionMonth = GetNullableDecimal(reader, "MonthTon");
                     }
 
-                    if (reader.NextResult() && reader.Read())
+                    if (reader.NextResult())
                     {
-                        report.HasStockRecord = true;
-                        report.SharedRebarStock = GetNullableDecimal(reader, "Rebar");
-                        wireRod.PresentStock = GetNullableDecimal(reader, "WireRodCoil");
+                        while (reader.Read())
+                        {
+                            // Shared stock and dispatch belong to the product, so assign them once.
+                            var row = report.Rows.First(x => x.Product == GetString(reader, "Product"));
+                            row.DispatchDay = GetNullableDecimal(reader, "DayDispatch");
+                            row.DispatchMonth = GetNullableDecimal(reader, "MonthDispatch");
+                            row.PresentStock = GetNullableDecimal(reader, "PresentStock");
+                        }
                     }
 
-                    if (reader.NextResult() && reader.Read())
-                    {
-                        report.HasDispatchRecord = true;
-                        report.TotalDispatchDay = GetNullableDecimal(reader, "DailyDispatch");
-                        report.TotalDispatchMonth = GetNullableDecimal(reader, "MTDDispatch");
-                        report.SharedRebarDispatchDay = GetNullableDecimal(reader, "RebarDispatch");
-                        wireRod.DispatchDay = GetNullableDecimal(reader, "WireRodDispatch");
-                    }
+                    report.HasStockRecord = report.Rows.Any(row => row.PresentStock.HasValue);
+                    report.HasDispatchRecord = report.Rows.Any(row => row.DispatchDay.HasValue);
+                    report.TotalDispatchDay = report.HasDispatchRecord ? report.Rows.Sum(row => row.DispatchDay) : null;
+                    report.TotalDispatchMonth = report.Rows.Any(row => row.DispatchMonth.HasValue)
+                        ? report.Rows.Sum(row => row.DispatchMonth) : null;
                 }
             }
 

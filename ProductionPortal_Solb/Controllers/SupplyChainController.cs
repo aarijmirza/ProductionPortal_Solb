@@ -128,8 +128,9 @@ namespace ProductionPortal_Solb.Controllers
 
             if (!data.ReportDate.HasValue)
                 ModelState.AddModelError("ReportDate", "Select a report date.");
-            if (data.RebarDispatch < 0 || data.WireRodDispatch < 0)
-                ModelState.AddModelError("", "Dispatch amounts must be zero or greater.");
+            if (data.RebarDispatch < 0 || data.WireRodDispatch < 0 || data.BilletDispatch < 0 ||
+                data.PlainBarDispatch < 0 || data.RebarInCoilDispatch < 0 || data.PlainBarStock < 0)
+                ModelState.AddModelError("", "Product dispatch and stock amounts must be zero or greater.");
             if (!ModelState.IsValid)
                 return View(data);
 

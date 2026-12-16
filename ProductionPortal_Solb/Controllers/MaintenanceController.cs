@@ -253,12 +253,14 @@ namespace ProductionPortal_Solb.Controllers
             ViewBag.SteelMakingRecords =
                 steelMakingRecords;
 
+            ViewBag.SteelUpdatedEquipment = repo.GetUpdatedSmpDelayEquipmentByDate(steelStartDate, steelEndDate);
+
             ViewBag.RollingMillRecords =
                 rollingMillRecords;
 
-            var submittedCountermeasures = new DelayCounterMeasureRepository().GetSubmittedDelayIds();
-            ViewBag.SteelCountermeasureIds = new HashSet<int>(submittedCountermeasures["SteelMaking"]);
-            ViewBag.RollingCountermeasureIds = new HashSet<int>(submittedCountermeasures["RollingMill"]);
+            var submittedCountermeasures = new DelayCounterMeasureRepository().GetSubmittedDelayClosure();
+            ViewBag.SteelCountermeasureIds = submittedCountermeasures["SteelMaking"].ToDictionary(status => status.Key, status => status.Value);
+            ViewBag.RollingCountermeasureIds = submittedCountermeasures["RollingMill"].ToDictionary(status => status.Key, status => status.Value);
 
 
             List<PlantDelayBLL> records =
@@ -364,9 +366,12 @@ namespace ProductionPortal_Solb.Controllers
                     if (User.IsInRole("User") || User.IsInRole("Administrator"))
                         ViewBag.SmpEquipmentAreas = repo.GetActiveSmpEquipmentAreas();
 
+                    var updatedEquipment = repo.GetUpdatedSmpDelayEquipment(id);
+                    ViewBag.UpdatedEquipment = updatedEquipment;
+
                     ViewBag.EquipmentItems = repo.GetMaintenanceSteelMakingEquipmentList(
                         model.Area,
-                        model.Equipments
+                        updatedEquipment ?? model.Equipments
                     );
 
                     /*

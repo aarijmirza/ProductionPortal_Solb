@@ -227,11 +227,37 @@ namespace BAL.Repositories
                 new SqlParameter("@CreatedBy", SqlDbType.NVarChar, 50) { Value = createdBy }));
         }
 
+        public string GetUpdatedSmpDelayEquipment(int delayId)
+        {
+            return DBHelper.ExecuteScalar(@"
+                SELECT NULLIF(LTRIM(RTRIM(UpdatedEquipment)), N'')
+                FROM dbo.SMPDelayDaywise
+                WHERE ID = @DelayID;",
+                CommandType.Text,
+                new SqlParameter("@DelayID", SqlDbType.Int) { Value = delayId }) as string;
+        }
+
+
+        public Dictionary<int, string> GetUpdatedSmpDelayEquipmentByDate(DateTime fromDate, DateTime toDate)
+        {
+            return new DBHelper().GetTableFromQuery(@"
+                SELECT ID, LTRIM(RTRIM(UpdatedEquipment)) AS UpdatedEquipment
+                FROM dbo.SMPDelayDaywise
+                WHERE ProductionDate >= @FromDate
+                  AND ProductionDate < DATEADD(day, 1, @ToDate)
+                  AND NULLIF(LTRIM(RTRIM(UpdatedEquipment)), N'') IS NOT NULL;",
+                new SqlParameter("@FromDate", SqlDbType.Date) { Value = fromDate.Date },
+                new SqlParameter("@ToDate", SqlDbType.Date) { Value = toDate.Date })
+                .Rows.Cast<DataRow>()
+                .ToDictionary(row => (int)row["ID"], row => (string)row["UpdatedEquipment"]);
+        }
+
+
         public bool UpdateSmpDelayEquipment(int delayId, string description, string updatedBy)
         {
             return DBHelper.ExecuteNonQuery(@"
                 UPDATE dbo.SMPDelayDaywise
-                SET Equipment = @Description, UpdatedBy = @UpdatedBy, UpdatedDate = GETDATE()
+                SET UpdatedEquipment = @Description, UpdatedBy = @UpdatedBy, UpdatedDate = GETDATE()
                 WHERE ID = @DelayID AND ISNULL(StatusID, 1) = 1;",
                 CommandType.Text,
                 new SqlParameter("@DelayID", SqlDbType.Int) { Value = delayId },
@@ -1104,6 +1130,108 @@ new SqlParameter(
             return list;
         }
 
+
+        public List<PlantDelayBLL> GetSmpDaywiseDelays(DateTime? fromDate, DateTime? toDate, int? id = null)
+        {
+            const string query = @"
+SELECT ID, ProductionDate AS [Date], DelayCode AS Delaycode, Plant, Area, ShiftGroup AS Shift,
+    DelayStart AS StartTime, DelayFinish AS EndTime, TotalMinutes AS TotalDuration,
+    Agency AS AgencyName, AgencyCode, Equipment AS Equipments, Team, ShiftIncharge, HotOut,
+    COALESCE(DelayType, (SELECT TOP 1 A.DelayType FROM dbo.DelayAgency A
+        WHERE A.StatusID = 1 AND A.AgencyCode = D.AgencyCode ORDER BY A.AgencyID)) AS DelayType,
+    Component, Reason, DelayDescription, ReasonForOccurrence AS ReasonForOccurence,
+    ActionTaken, ISNULL(StatusID, 1) AS StatusID, CreatedBy, CreatedDate
+FROM dbo.SMPDelayDaywise D
+WHERE ISNULL(StatusID, 1) = 1
+  AND ((@ID IS NOT NULL AND ID = @ID)
+       OR (@ID IS NULL AND ProductionDate BETWEEN @FromDate AND @ToDate))
+ORDER BY ProductionDate DESC, ID DESC;";
+
+            var rows = new DBHelper().GetTableFromQuery(query,
+                new SqlParameter("@FromDate", SqlDbType.Date) { Value = (object)fromDate?.Date ?? DBNull.Value },
+                new SqlParameter("@ToDate", SqlDbType.Date) { Value = (object)toDate?.Date ?? DBNull.Value },
+                new SqlParameter("@ID", SqlDbType.Int) { Value = (object)id ?? DBNull.Value });
+
+            return JsonConvert.DeserializeObject<List<PlantDelayBLL>>(JsonConvert.SerializeObject(rows));
+        }
+
+        public string InsertSmpDaywiseDelay(PlantDelayBLL data)
+        {
+            if (data == null || !data.Date.HasValue || !IsSmpClockTime(data.StartTime) || !IsSmpClockTime(data.EndTime))
+                throw new ArgumentException("Production date, start time and end time are required.");
+
+            var duration = data.EndTime.Value - data.StartTime.Value;
+            if (duration < TimeSpan.Zero)
+                duration += TimeSpan.FromDays(1);
+
+            // Lock the same counter as the SMP daywise Excel import.
+            const string query = @"
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+DECLARE @NextNumber int;
+SELECT @NextNumber = ISNULL(MAX(CASE
+    WHEN DelayCode LIKE N'SS-SMP-%' AND SUBSTRING(DelayCode, 8, 50) <> N''
+      AND SUBSTRING(DelayCode, 8, 50) NOT LIKE N'%[^0-9]%'
+    THEN CONVERT(int, SUBSTRING(DelayCode, 8, 50)) END), 0) + 1
+FROM dbo.SMPDelayDaywise WITH (UPDLOCK, HOLDLOCK);
+DECLARE @DelayCode nvarchar(50);
+SET @DelayCode = N'SS-SMP-' + CASE WHEN @NextNumber < 1000
+    THEN RIGHT(N'000' + CONVERT(nvarchar(20), @NextNumber), 3)
+    ELSE CONVERT(nvarchar(20), @NextNumber) END;
+
+INSERT dbo.SMPDelayDaywise
+    (DelayCode, ProductionDate, Plant, Area, ShiftGroup, DelayStart, DelayFinish, TotalMinutes,
+     Agency, AgencyCode, Equipment, Team, ShiftIncharge, HotOut, DelayType, Component, Reason,
+     DelayDescription, ReasonForOccurrence, ActionTaken, StatusID, CreatedBy, CreatedDate)
+VALUES
+    (@DelayCode, @Date, N'Steel Making', @Area, @Shift, @Start, @Finish, @Minutes,
+     @Agency, @AgencyCode, @Equipment, @Team, @ShiftIncharge, @HotOut, @DelayType, @Component, @Reason,
+     @Description, @Occurrence, @ActionTaken, 1, @CreatedBy, GETDATE());
+
+COMMIT TRANSACTION;
+SELECT @DelayCode AS DelayCode;";
+
+            var rows = new DBHelper().GetTableFromQuery(query,
+                new SqlParameter("@Date", SqlDbType.Date) { Value = data.Date.Value.Date },
+                SmpDelayText("@Area", data.Area), SmpDelayText("@Shift", data.Shift),
+                new SqlParameter("@Start", SqlDbType.Time) { Value = data.StartTime.Value },
+                new SqlParameter("@Finish", SqlDbType.Time) { Value = data.EndTime.Value },
+                new SqlParameter("@Minutes", SqlDbType.Int) { Value = (int)duration.TotalMinutes },
+                SmpDelayText("@Agency", data.AgencyName), SmpDelayText("@AgencyCode", data.AgencyCode),
+                SmpDelayText("@Equipment", data.Equipments), SmpDelayText("@Team", data.Team),
+                SmpDelayText("@ShiftIncharge", data.ShiftIncharge),
+                new SqlParameter("@HotOut", SqlDbType.Int) { Value = (object)data.HotOut ?? DBNull.Value },
+                SmpDelayText("@DelayType", data.DelayType), SmpDelayText("@Component", data.Component),
+                SmpDelayText("@Reason", data.Reason), SmpDelayText("@Description", data.DelayDescription),
+                SmpDelayText("@Occurrence", data.ReasonForOccurence),
+                SmpDelayText("@ActionTaken", data.ActionTaken), SmpDelayText("@CreatedBy", data.CreatedBy));
+
+            return Convert.ToString(rows.Rows[0]["DelayCode"]);
+        }
+
+        public bool DeleteSmpDaywiseDelay(int id, string updatedBy)
+        {
+            var rows = new DBHelper().GetTableFromQuery(@"
+UPDATE dbo.SMPDelayDaywise
+SET StatusID = 3, UpdatedBy = @UpdatedBy, UpdatedDate = GETDATE()
+WHERE ID = @ID AND ISNULL(StatusID, 1) = 1;
+SELECT @@ROWCOUNT AS Affected;",
+                new SqlParameter("@ID", SqlDbType.Int) { Value = id }, SmpDelayText("@UpdatedBy", updatedBy));
+            return Convert.ToInt32(rows.Rows[0]["Affected"]) == 1;
+        }
+
+        private static SqlParameter SmpDelayText(string name, string value)
+        {
+            return new SqlParameter(name, SqlDbType.NVarChar, -1)
+            {
+                Value = string.IsNullOrWhiteSpace(value) ? (object)DBNull.Value : value.Trim()
+            };
+        }
+
+        private static bool IsSmpClockTime(TimeSpan? value)
+        {
+            return value.HasValue && value.Value >= TimeSpan.Zero && value.Value < TimeSpan.FromDays(1);
+        }
 
         public List<PlantDelayBLL> GetAllDelay(
     DateTime fromDate,

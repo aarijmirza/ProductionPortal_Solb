@@ -1,8 +1,9 @@
-﻿
+
 using DAL.Models;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Data.SqlClient;
 using WebAPICode.Helpers;
 
@@ -226,10 +227,14 @@ namespace BAL.Repositories
                 parameters
             );
 
-            if (dt == null) return list;
+            if (dt == null || dt.Rows.Count == 0) return list;
+
+            var profiles = GetDetailProfiles(mtcID);
 
             foreach (DataRow row in dt.Rows)
             {
+                string profile;
+                profiles.TryGetValue(GetInt(row, "ID"), out profile);
                 list.Add(new RMMTCDetailBLL
                 {
                     ID = GetInt(row, "ID"),
@@ -238,6 +243,7 @@ namespace BAL.Repositories
                     HeatNo = GetString(row, "HeatNo"),
                     SteelGrade = GetString(row, "SteelGrade"),
                     Specification = GetString(row, "Specification"),
+                    Profile = profile,
                     ProductType = GetString(row, "ProductType"),
                     BarSize = GetNullableDecimal(row, "BarSize"),
                     ActualNoOfBundles = GetNullableInt(row, "ActualNoOfBundles"),
@@ -271,6 +277,33 @@ namespace BAL.Repositories
             }
 
             return list;
+        }
+
+        private Dictionary<int, string> GetDetailProfiles(int mtcID)
+        {
+            const string query = @"
+SELECT D.ID, COALESCE(B.Profile, NULLIF(LTRIM(RTRIM(Q.ProductType)), N'')) AS Profile
+FROM dbo.RMMTCDetail D
+JOIN dbo.QCInspectionRM Q ON Q.ID = D.QCInspectionRMID
+OUTER APPLY (
+    SELECT MIN(LTRIM(RTRIM(S.Profile))) AS Profile
+    FROM dbo.BundlingSection S
+    CROSS APPLY (SELECT LTRIM(RTRIM(REPLACE(LOWER(S.Size), N'mm', N''))) AS SizeText) Z
+    WHERE S.HeatNo = D.HeatNo
+      AND S.StatusID = 1
+      AND NULLIF(LTRIM(RTRIM(S.Profile)), N'') IS NOT NULL
+      AND (D.BarSize IS NULL OR CAST(CASE WHEN ISNUMERIC(Z.SizeText) = 1 AND Z.SizeText NOT LIKE N'%[^0-9.]%' THEN Z.SizeText END AS float) = D.BarSize)
+      AND (
+            REPLACE(UPPER(LTRIM(RTRIM(S.Plant))), N' ', N'') = REPLACE(UPPER(LTRIM(RTRIM(Q.Site))), N' ', N'')
+            OR (Q.Site = N'RM1' AND S.Plant = N'Rolling Mill 1')
+            OR (Q.Site = N'RM2' AND S.Plant = N'Rolling Mill 2')
+          )
+    HAVING COUNT(DISTINCT LTRIM(RTRIM(S.Profile))) = 1
+) B
+WHERE D.MTCID = @MTCID AND D.StatusID = 1;";
+
+            var rows = new DBHelper().GetTableFromQuery(query, P("@MTCID", SqlDbType.Int, mtcID));
+            return rows.Rows.Cast<DataRow>().ToDictionary(row => GetInt(row, "ID"), row => GetString(row, "Profile"));
         }
 
         public List<RMMTCListRowBLL> GetMTCList(string search = null)

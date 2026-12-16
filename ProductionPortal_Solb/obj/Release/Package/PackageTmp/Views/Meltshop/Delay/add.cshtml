@@ -56,7 +56,8 @@
         <div class="alert alert-danger" role="alert">@TempData["ErrorMessage"]</div>
     }
 
-    <form action="/delay/SMPadd" id="addprofileform" method="post">
+    <form action="@Url.Action("SMPadd", "Delay")" id="addprofileform" method="post">
+        @Html.AntiForgeryToken()
 
         <div class="row">
             <div class="col-lg-12">
@@ -68,7 +69,7 @@
                         <div class="form-row">
                             <div class="form-group col-md-3">
                                 <label>Date</label>
-                                <input type="date" class="form-control" id="date" name="Date">
+                                <input type="date" class="form-control" id="date" name="Date" required>
                             </div>
                             <div class="form-group col-md-3">
                                 <label for="date">Plant</label>
@@ -148,12 +149,12 @@
                                 <input type="text" id="AgencyCodeInput" class="form-control" name="AgencyCode" readonly />
                             </div>
                             <div class="form-group col-md-3">
-                                <label>Start Time</label>
-                                <input type="time" class="form-control" name="StartTime" required/>
+                                <label for="smpStartTime">Start Time *</label>
+                                <input type="time" class="form-control" id="smpStartTime" name="StartTime" required/>
                             </div>
                             <div class="form-group col-md-3">
-                                <label>End Time</label>
-                                <input type="time" class="form-control" name="EndTime" required/>
+                                <label for="smpEndTime">End Time *</label>
+                                <input type="time" class="form-control" id="smpEndTime" name="EndTime" required/>
                             </div>
                         </div>
                         <div class="form-row">
@@ -186,7 +187,7 @@
                             </div>
                             <div class="form-group col-md-6">
                                 <label>Component Failed</label>
-                                <input type="text" class="form-control" name="Components" />
+                                <input type="text" class="form-control" name="Component" />
 
                                 @*@Html.DropDownListFor(model => model.Components,
                                     ViewBag.Component as SelectList,

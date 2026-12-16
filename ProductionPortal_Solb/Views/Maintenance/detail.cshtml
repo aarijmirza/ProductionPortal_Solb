@@ -76,6 +76,7 @@
             actions.Count > 0 || attachment != null);
     }
 
+    var updatedEquipment = ViewBag.UpdatedEquipment as string;
     var equipmentItems =
         ViewBag.EquipmentItems as IEnumerable<string>
         ?? new List<string>();
@@ -99,6 +100,33 @@
     {
         reportStatuses.Add(currentReportStatus);
     }
+}
+
+@if (canEditEquipment && isSteelMaking)
+{
+    <link href="@Url.Content("~/assets/plugins/select2/select2.min.css")" rel="stylesheet" />
+    <style>
+        #equipmentUpdateForm .select2-selection--single {
+            display: flex;
+            align-items: center;
+            height: calc(1.5em + .75rem + 2px);
+            border: 1px solid #d8dee7;
+            border-radius: .25rem;
+            background: #eef0f3;
+        }
+
+        #equipmentUpdateForm .select2-selection__rendered {
+            padding-left: .75rem;
+            padding-right: 2rem;
+            color: #344357;
+        }
+
+        #equipmentUpdateForm .select2-selection__arrow { height: 100%; right: .375rem; }
+        #equipmentUpdateForm .select2-container--focus .select2-selection--single,
+        #equipmentUpdateForm .select2-container--open .select2-selection--single {
+            border-color: #a41140;
+        }
+    </style>
 }
 
 <style>
@@ -499,7 +527,7 @@
 
                         <div class="col-md-8">
                             <div class="form-group mb-md-0">
-                                <label class="font-weight-bold">
+                                <label for="EquipmentDropdown" class="font-weight-bold">
                                     Equipment
                                 </label>
 
@@ -509,7 +537,7 @@
                                         required>
 
                                     <option value="">
-                                        -- Select Equipment --
+                                        @(isSteelMaking ? "" : "-- Select Equipment --")
                                     </option>
 
                                     @foreach (
@@ -519,7 +547,7 @@
                                     {
                                         bool isSelected =
                                             string.Equals(
-                                                isSteelMaking ? (Model.Equipments ?? "").Trim() : (Model.Equipments ?? ""),
+                                                isSteelMaking ? (updatedEquipment ?? Model.Equipments ?? "").Trim() : (Model.Equipments ?? ""),
                                                 equipmentItem ?? "",
                                                 StringComparison.OrdinalIgnoreCase
                                             );
@@ -556,6 +584,12 @@
                                         </strong>
                                     </small>
                                 }
+                                @if (isSteelMaking)
+                                {
+                                    <small class="form-text text-muted">
+                                        Updated Equipment: <strong>@(updatedEquipment ?? "-")</strong>
+                                    </small>
+                                }
                             </div>
                         </div>
 
@@ -574,7 +608,7 @@
             }
             else
             {
-                <!-- Non-User roles can view current equipment only. -->
+                <!-- Read-only equipment details. -->
                 <div class="row">
                     <div class="col-md-6">
                         <ul class="info-list">
@@ -584,6 +618,13 @@
                                     @(Model.Equipments ?? "-")
                                 </span>
                             </li>
+                            @if (isSteelMaking)
+                            {
+                                <li>
+                                    <span class="info-label">Updated Equipment</span>
+                                    <span class="info-value">@(updatedEquipment ?? "-")</span>
+                                </li>
+                            }
                         </ul>
                     </div>
                 </div>
@@ -1071,6 +1112,11 @@
                                     id="FailureCategory2RootCause">
                                 <option value="">-- please select --</option>
 
+                                <option value="Crisis"
+                                        @((analysis != null && string.Equals(analysis.FailureCategory2RootCause, "Crisis", StringComparison.OrdinalIgnoreCase)) ? "selected" : "")>
+                                    Crisis
+                                </option>
+
                                 <option value="Shortage of Spares"
                                         @((analysis != null && string.Equals(analysis.FailureCategory2RootCause, "Shortage of Spares", StringComparison.OrdinalIgnoreCase)) ? "selected" : "")>
                                     Shortage of Spares
@@ -1214,6 +1260,10 @@
 </div>
 
 <script src="@Url.Content("~/assets/plugins/sweet-alert2/sweetalert2.min.js")"></script>
+@if (canEditEquipment && isSteelMaking)
+{
+    <script src="@Url.Content("~/assets/plugins/select2/select2.min.js")"></script>
+}
 
 <script>
     $(document).ready(function () {
@@ -1253,6 +1303,15 @@
         });
 
         var equipmentDialog = document.getElementById("smpEquipmentDialog");
+        var $equipment = $("#EquipmentDropdown");
+        if (equipmentDialog && $.fn.select2) {
+            $equipment.select2({
+                width: "100%",
+                placeholder: "Select equipment",
+                minimumResultsForSearch: 0,
+                language: { noResults: function () { return "No matching equipment"; } }
+            });
+        }
         $("#openSmpEquipment").on("click", function () { equipmentDialog.showModal(); });
         $("#closeSmpEquipment").on("click", function () { equipmentDialog.close(); });
 
@@ -1268,7 +1327,13 @@
                         return;
                     }
                     if (response.availableForDelay) {
-                        $("#EquipmentDropdown").append(new Option(response.equipment, response.equipment, true, true));
+                        var existing = $equipment.find("option").filter(function () {
+                            return this.value.trim().toLowerCase() === response.equipment.trim().toLowerCase();
+                        }).first();
+                        if (!existing.length) {
+                            $equipment.append(new Option(response.equipment, response.equipment));
+                        }
+                        $equipment.val(existing.length ? existing.val() : response.equipment).trigger("change");
                         $("#smpEquipmentNotice").text("Equipment added. Select Save Equipment to assign it to this delay.");
                     } else {
                         $("#smpEquipmentNotice").text("Equipment added to the selected area.");

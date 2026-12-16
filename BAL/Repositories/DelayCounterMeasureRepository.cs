@@ -96,23 +96,27 @@ namespace BAL.Repositories
             return Convert.ToInt32(dt.Rows[0]["ID"]);
         }
 
-        public ILookup<string, int> GetSubmittedDelayIds()
+        public ILookup<string, KeyValuePair<int, bool>> GetSubmittedDelayClosure()
         {
             DataTable rows = new DBHelper().GetTableFromQuery(@"
-                SELECT N'SteelMaking' AS RecordSource, [SMPDelayID] AS DelayID
-                FROM dbo.DelayCounterMeasure
-                WHERE [RecordSource] = N'SteelMaking' AND [SMPDelayID] > 0
-                  AND ISNULL([StatusID], 1) = 1
-                  AND NULLIF(LTRIM(RTRIM([CounterMeasure])), N'') IS NOT NULL
-                UNION
-                SELECT N'RollingMill' AS RecordSource, [PlantDelayID] AS DelayID
-                FROM dbo.DelayCounterMeasure
-                WHERE ISNULL([RecordSource], N'RollingMill') = N'RollingMill' AND [PlantDelayID] > 0
-                  AND ISNULL([StatusID], 1) = 1
-                  AND NULLIF(LTRIM(RTRIM([CounterMeasure])), N'') IS NOT NULL;");
+                WITH Submitted AS (
+                    SELECT ISNULL(RecordSource, N'RollingMill') AS Source,
+                        CASE WHEN RecordSource = N'SteelMaking' THEN SMPDelayID ELSE PlantDelayID END AS DelayID,
+                        CounterMeasureStatus
+                    FROM dbo.DelayCounterMeasure
+                    WHERE ISNULL(RecordSource, N'RollingMill') IN (N'SteelMaking', N'RollingMill')
+                      AND ISNULL(StatusID, 1) = 1
+                      AND NULLIF(LTRIM(RTRIM(CounterMeasure)), N'') IS NOT NULL
+                )
+                SELECT Source, DelayID,
+                    MIN(CASE WHEN UPPER(LTRIM(RTRIM(CounterMeasureStatus))) = N'CLOSED' THEN 1 ELSE 0 END) AS AllClosed
+                FROM Submitted
+                WHERE DelayID > 0
+                GROUP BY Source, DelayID;");
 
             return rows.Rows.Cast<DataRow>().ToLookup(
-                row => (string)row["RecordSource"], row => (int)row["DelayID"]);
+                row => (string)row["Source"],
+                row => new KeyValuePair<int, bool>((int)row["DelayID"], (int)row["AllClosed"] == 1));
         }
 
         public DelayCounterMeasureVM GetPageData(

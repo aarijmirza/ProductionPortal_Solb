@@ -155,8 +155,9 @@ namespace ProductionPortal_Solb.Controllers
                     if (!descriptions.Add(item.CounterMeasure) || (item.ID > 0 && !editedIds.Add(item.ID)))
                         throw new ArgumentException("Remove duplicate countermeasures from the form.");
 
+                    var current = existing.SingleOrDefault(saved => saved.ID == item.ID);
                     var status = string.IsNullOrWhiteSpace(item.CounterMeasureStatus)
-                        ? "Open" : statuses.FirstOrDefault(value => string.Equals(value,
+                        ? (current?.CounterMeasureStatus ?? "Open") : statuses.FirstOrDefault(value => string.Equals(value,
                             item.CounterMeasureStatus.Trim(), StringComparison.OrdinalIgnoreCase));
                     if (status == null)
                         throw new ArgumentException("Select a valid countermeasure status.");
@@ -171,7 +172,6 @@ namespace ProductionPortal_Solb.Controllers
                         (saved.CounterMeasure ?? "").Trim(), item.CounterMeasure, StringComparison.OrdinalIgnoreCase)))
                         throw new ArgumentException("Countermeasure " + (index + 1) + " already exists for this analysis.");
 
-                    var current = existing.SingleOrDefault(saved => saved.ID == item.ID);
                     if (item.ID > 0 && current == null)
                         throw new ArgumentException("An edited countermeasure does not belong to the selected analysis.");
 
@@ -190,6 +190,21 @@ namespace ProductionPortal_Solb.Controllers
                     item.EvidenceFileName = null;
 
                     var file = Request.Files["EvidenceFiles[" + index + "]"];
+                    var previousStatus = current?.CounterMeasureStatus ?? "Open";
+                    if (!string.Equals(status, previousStatus, StringComparison.OrdinalIgnoreCase) &&
+                        (string.IsNullOrWhiteSpace(item.SAPOrderNo) ||
+                         string.IsNullOrWhiteSpace(item.SubOrderNumber) ||
+                         string.IsNullOrWhiteSpace(item.Responsible) ||
+                         !item.TargetDate.HasValue ||
+                         string.IsNullOrWhiteSpace(item.EvidenceForCompletion) ||
+                         ((file == null || file.ContentLength <= 0) && string.IsNullOrWhiteSpace(current?.EvidenceFile)) ||
+                         (status != "Closed" && string.IsNullOrWhiteSpace(item.ReasonForNotClosing))))
+                    {
+                        throw new ArgumentException("Complete all countermeasure fields and attach evidence before changing the status.");
+                    }
+                    if (status == "Closed")
+                        item.ReasonForNotClosing = null;
+
                     string path = SaveEvidenceFile(file, plantDelayID, analysis.ID, index);
                     if (path != null)
                     {

@@ -11,13 +11,15 @@
         steelMakingRecordsObject as IEnumerable<DAL.Models.PlantDelayBLL>
         ?? Enumerable.Empty<DAL.Models.PlantDelayBLL>();
 
+    var steelUpdatedEquipment = ViewBag.SteelUpdatedEquipment as Dictionary<int, string> ?? new Dictionary<int, string>();
+
     var rollingMillRecordsObject = (object)ViewBag.RollingMillRecords;
     var rollingMillDelays =
         rollingMillRecordsObject as IEnumerable<DAL.Models.PlantDelayBLL>
         ?? Enumerable.Empty<DAL.Models.PlantDelayBLL>();
 
-    var steelCountermeasureIds = (object)ViewBag.SteelCountermeasureIds as HashSet<int> ?? new HashSet<int>();
-    var rollingCountermeasureIds = (object)ViewBag.RollingCountermeasureIds as HashSet<int> ?? new HashSet<int>();
+    var steelCountermeasureIds = (object)ViewBag.SteelCountermeasureIds as Dictionary<int, bool> ?? new Dictionary<int, bool>();
+    var rollingCountermeasureIds = (object)ViewBag.RollingCountermeasureIds as Dictionary<int, bool> ?? new Dictionary<int, bool>();
 
     var filledSmpAnalysisIds = ViewBag.FilledSmpAnalysisIds as HashSet<int> ?? new HashSet<int>();
     var failureAnalysisStatusObject = (object)ViewBag.FailureAnalysisStatus;
@@ -772,13 +774,12 @@
                                         <tr>
                                             <th>Date</th>
                                             <th>Area</th>
-                                            <th>Start Time</th>
-                                            <th>End Time</th>
                                             <th>Total Duration</th>
                                             <th>Delay Type</th>
                                             <th>Agency</th>
                                             <th>Delay Code</th>
                                             <th>Equipment</th>
+                                            <th>Updated Equipment</th>
                                             <th>Description</th>
                                             <th>Failure Analysis</th>
                                             <th>Countermeasure</th>
@@ -799,7 +800,11 @@
 
                                                 bool failureAnalysisFilled = filledSmpAnalysisIds.Contains(item.ID);
 
-                                                bool countermeasureSubmitted = steelCountermeasureIds.Contains(item.ID);
+                                                string updatedEquipment;
+                                                steelUpdatedEquipment.TryGetValue(item.ID, out updatedEquipment);
+
+                                                bool countermeasureClosed;
+                                                steelCountermeasureIds.TryGetValue(item.ID, out countermeasureClosed);
 
                                                 <tr>
                                                     <td>
@@ -810,13 +815,12 @@
                                                     </td>
 
                                                     <td>@item.Area</td>
-                                                    <td>@item.StartTime</td>
-                                                    <td>@item.EndTime</td>
                                                     <td>@item.TotalDuration</td>
                                                     <td>@item.DelayType</td>
                                                     <td>@item.AgencyName</td>
                                                     <td>@item.Delaycode</td>
                                                     <td>@item.Equipments</td>
+                                                    <td>@(updatedEquipment ?? "-")</td>
                                                     <td>@item.DelayDescription</td>
 
                                                     <td class="text-center"
@@ -836,11 +840,11 @@
                                                     </td>
 
                                                     <td class="text-center"
-                                                        data-order="@(countermeasureSubmitted ? 1 : 0)"
-                                                        data-search="@(countermeasureSubmitted ? "Submitted" : "Pending")">
-                                                        <span class="failure-analysis-indicator @(countermeasureSubmitted ? "failure-analysis-filled" : "failure-analysis-pending")">
+                                                        data-order="@(countermeasureClosed ? 1 : 0)"
+                                                        data-search="@(countermeasureClosed ? "Closed" : "Pending")">
+                                                        <span class="failure-analysis-indicator @(countermeasureClosed ? "failure-analysis-filled" : "failure-analysis-pending")">
                                                             <span class="failure-analysis-light"></span>
-                                                            <span>@(countermeasureSubmitted ? "Submitted" : "Pending")</span>
+                                                            <span>@(countermeasureClosed ? "Closed" : "Pending")</span>
                                                         </span>
                                                     </td>
 
@@ -1139,7 +1143,8 @@
                                                     failureAnalysisStatus.ContainsKey(item.ID) &&
                                                     failureAnalysisStatus[item.ID];
 
-                                                bool countermeasureSubmitted = rollingCountermeasureIds.Contains(item.ID);
+                                                bool countermeasureClosed;
+                                                rollingCountermeasureIds.TryGetValue(item.ID, out countermeasureClosed);
 
                                                 <tr>
                                                     <td>
@@ -1176,11 +1181,11 @@
                                                     </td>
 
                                                     <td class="text-center"
-                                                        data-order="@(countermeasureSubmitted ? 1 : 0)"
-                                                        data-search="@(countermeasureSubmitted ? "Submitted" : "Pending")">
-                                                        <span class="failure-analysis-indicator @(countermeasureSubmitted ? "failure-analysis-filled" : "failure-analysis-pending")">
+                                                        data-order="@(countermeasureClosed ? 1 : 0)"
+                                                        data-search="@(countermeasureClosed ? "Closed" : "Pending")">
+                                                        <span class="failure-analysis-indicator @(countermeasureClosed ? "failure-analysis-filled" : "failure-analysis-pending")">
                                                             <span class="failure-analysis-light"></span>
-                                                            <span>@(countermeasureSubmitted ? "Submitted" : "Pending")</span>
+                                                            <span>@(countermeasureClosed ? "Closed" : "Pending")</span>
                                                         </span>
                                                     </td>
 

@@ -173,15 +173,6 @@ namespace ProductionPortal_Solb.Controllers
                         );
                 }
 
-                /*
-                 * When an MTC row is selected, its ID is the saved
-                 * QCInspectionRM identity and must be updated, not inserted.
-                 */
-                if (model.ID <= 0 && model.MTCID > 0)
-                {
-                    model.ID = model.MTCID;
-                }
-
                 bool isUpdate =
                     model.ID > 0;
 

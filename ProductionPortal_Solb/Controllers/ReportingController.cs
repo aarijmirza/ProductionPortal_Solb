@@ -832,6 +832,55 @@ namespace ProductionPortal_Solb.Controllers
         }
 
 
+        private static List<PlantDelayBLL> GetDistinctDowntimeDetails(IEnumerable<PlantDelayBLL> delays)
+        {
+            Func<string, string> normalize = value =>
+                new string((value ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            var details = new List<PlantDelayBLL>();
+            foreach (var group in delays.GroupBy(row => new
+            {
+                Date = row.Date?.Date,
+                Plant = normalize(row.Plant),
+                Equipment = normalize(row.Equipments),
+                Agency = normalize(row.AgencyCode),
+                Type = normalize(row.DelayType)
+            }))
+            {
+                var kept = new List<PlantDelayBLL>();
+                foreach (var row in group.OrderByDescending(row => row.TotalDuration ?? 0).ThenByDescending(row => row.ID))
+                {
+                    // Retain separate equipment/agency events and source rows with unresolved times.
+                    bool isCopy = row.StartTime.HasValue && row.EndTime.HasValue && group.Key.Equipment.Length > 0 &&
+                        kept.Any(existing =>
+                        {
+                            if (normalize(existing.Shift) == normalize(row.Shift) ||
+                                !existing.StartTime.HasValue || !existing.EndTime.HasValue)
+                                return false;
+
+                            if (row.StartTime == existing.StartTime && row.EndTime == existing.EndTime)
+                                return true;
+
+                            string description = normalize(row.DelayDescription);
+                            return row.StartTime <= row.EndTime && existing.StartTime <= existing.EndTime &&
+                                row.StartTime >= existing.StartTime && row.EndTime <= existing.EndTime &&
+                                description.Length > 0 &&
+                                (description == normalize(existing.DelayDescription) ||
+                                 (normalize(row.ReasonForOccurence).Length > 0 &&
+                                  normalize(row.ReasonForOccurence) == normalize(existing.ReasonForOccurence)));
+                        });
+                    if (!isCopy)
+                        kept.Add(row);
+                }
+                details.AddRange(kept);
+            }
+
+            return details.OrderBy(row => row.Date?.Date)
+                .ThenBy(row => row.StartTime.HasValue && row.StartTime.Value.Hours < 7
+                    ? row.StartTime.Value + TimeSpan.FromDays(1) : row.StartTime)
+                .ThenBy(row => row.ID)
+                .ToList();
+        }
+
         public ActionResult ShiftProductionDashboard(
     DateTime? fromdate,
     DateTime? todate,
@@ -1326,6 +1375,50 @@ namespace ProductionPortal_Solb.Controllers
                         : selectedDays * getShiftMinutes(selectedShift);
             }
 
+            // All-shifts RRR uses one 07:00-to-07:00 operational day per mill.
+            // Use the same recorded delay rows as the Downtime Details table.
+            Func<DateTime, string, Tuple<DateTime, string>> rollingDay = (date, mill) =>
+                Tuple.Create(date.Date, normalizeRollingMillPlant(mill));
+            var downtimeDetailRows = GetDistinctDowntimeDetails(delayData);
+            var rollingDelays = downtimeDetailRows.Where(row => row.Date.HasValue)
+                .ToLookup(row => rollingDay(row.Date.Value, row.Plant));
+            var rollingDays = shiftDetails.Select(row => rollingDay(row.Date, row.Plant))
+                .Union(dischargedData.Select(row => rollingDay(row.Date, row.Plant)))
+                .Union(rollingDelays.Select(group => group.Key))
+                .Where(day => day.Item2 == "RM1" || day.Item2 == "RM2")
+                .ToList();
+            var plannedDelayTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "ScheduledDelay", "Scheduled Delay", "Scheduled", "Planned Downtime", "PlannedDownTime"
+            };
+
+            decimal rrrActualMinutes = 0m;
+            decimal rrrPlannedMinutes = 0m;
+            decimal rrrScheduledDowntime = 0m;
+            decimal rrrTotalDowntime = 0m;
+            decimal rollingWindowMinutes = string.IsNullOrWhiteSpace(selectedShift) ? 1440m : getShiftMinutes(selectedShift);
+            foreach (var day in rollingDays)
+            {
+                var dayDelays = rollingDelays[day];
+                decimal total = dayDelays.Sum(row => (decimal)(row.TotalDuration ?? 0));
+                decimal planned = dayDelays
+                    .Where(row => plannedDelayTypes.Contains((row.DelayType ?? "").Trim()))
+                    .Sum(row => (decimal)(row.TotalDuration ?? 0));
+
+                rrrTotalDowntime += total;
+                rrrScheduledDowntime += planned;
+                rrrActualMinutes += Math.Max(0m, rollingWindowMinutes - total);
+                rrrPlannedMinutes += Math.Max(0m, rollingWindowMinutes - planned);
+            }
+
+            if (rollingDays.Count > 0)
+            {
+                ViewBag.RrrActualMinutes = rrrActualMinutes;
+                ViewBag.RrrPlannedMinutes = rrrPlannedMinutes;
+                ViewBag.RrrScheduledDowntime = rrrScheduledDowntime;
+                ViewBag.RrrTotalDowntime = rrrTotalDowntime;
+            }
+
             int monthlyDays =
                 (toDate - monthStartDate).Days + 1;
 
@@ -1376,6 +1469,9 @@ namespace ProductionPortal_Solb.Controllers
                     .Select(x => x.ShiftIncharge.Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
+
+            ViewBag.DowntimeDetailRows = downtimeDetailRows;
+            ViewBag.DowntimeDetailTotal = downtimeDetailRows.Sum(row => row.TotalDuration ?? 0);
 
             var vm =
                 new ShiftProductionReportVM

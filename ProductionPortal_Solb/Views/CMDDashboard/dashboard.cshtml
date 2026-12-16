@@ -1225,6 +1225,47 @@
             text-anchor: middle;
         }
 
+    .closure-month-history {
+        margin: 0 12px 12px;
+        border: 1px solid #dce4ed;
+        border-radius: .5rem;
+        padding: .45rem .6rem;
+    }
+
+    .closure-month-history summary {
+        cursor: pointer;
+        color: #26354a;
+        font-size: .8rem;
+        font-weight: 700;
+    }
+
+    .closure-month-history .closure-detail-table { width: 100%; margin: .4rem 0 0; }
+
+    .closure-detail-table {
+        width: calc(100% - 24px);
+        margin: 0 12px 12px;
+        font-size: .78rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .closure-detail-table caption {
+        caption-side: top;
+        padding: .2rem .35rem;
+        font-weight: 700;
+        color: #26354a;
+    }
+
+    .closure-detail-table th, .closure-detail-table td {
+        padding: .25rem .35rem;
+        vertical-align: middle;
+    }
+
+    .closure-detail-table th:not(:first-child), .closure-detail-table td {
+        text-align: right;
+    }
+
+    .closure-detail-table .line-legend-color { display: inline-block; margin-right: .25rem; }
+
     .closure-chart-panel {
         border: 1px solid #d8e1e9;
         border-radius: 16px;
@@ -2358,7 +2399,7 @@
                 onclick="toggleCMDDashboardSection(this)">
             <span class="dashboard-toggle-title">
                 Counter Measures Closure Rate
-                <small>Accumulated position - each agency shown separately</small>
+                <small>Current Closed status grouped by countermeasure creation month.</small>
             </span>
             <span class="dashboard-toggle-icon" aria-hidden="true">
                 <i class="fa fa-chevron-down"></i>
@@ -2382,12 +2423,13 @@
                     // Start from the first month that actually has counter measures,
                     // so empty 0% months before data existed are not drawn.
                     int firstClosureMonth = plantClosureRows
-                        .Where(x => x.MonthNumber >= 1 && x.MonthNumber <= 12 && x.TotalCounterMeasures > 0)
+                        .Where(x => x.MonthNumber >= 1 && x.MonthNumber <= 12 && x.ClosedCounterMeasures > 0)
                         .Select(x => x.MonthNumber)
                         .DefaultIfEmpty(Model.ToDate.Month)
                         .Min();
 
                     var items = plantClosureRows
+                        .Where(x => x.ClosedCounterMeasures > 0)
                         .Where(x => x.MonthNumber >= firstClosureMonth && x.MonthNumber <= Model.ToDate.Month)
                         .Where(x => !string.Equals(
                             string.IsNullOrWhiteSpace(x.Department) ? "" : x.Department.Trim(),
@@ -2397,21 +2439,12 @@
                         .OrderBy(x => x.MonthNumber)
                         .ToList();
 
-                    var dateWiseItems = plantClosureRows
-                        .Where(x => x.MonthNumber == 13)
-                        .Where(x => !string.Equals(
-                            string.IsNullOrWhiteSpace(x.Department) ? "" : x.Department.Trim(),
-                            "Total",
-                            StringComparison.OrdinalIgnoreCase
-                        ))
-                        .ToList();
-
-                    var months = items
-                        .Select(x => x.MonthNumber)
-                        .Where(x => x >= 1 && x <= 12)
-                        .Distinct()
-                        .OrderBy(x => x)
-                        .ToList();
+                    // Show current closure status when legacy records have no usable closure dates.
+                    bool showCurrentStatus = !items.Any();
+                    var chartItems = showCurrentStatus
+                        ? plantClosureRows.Where(x => x.MonthNumber == 14 && x.ClosedCounterMeasures > 0).ToList()
+                        : items;
+                    var months = chartItems.Select(x => x.MonthNumber).Distinct().OrderBy(x => x).ToList();
 
                     var departments = new[]
                     {
@@ -2433,47 +2466,19 @@
                         ? "STEEL MAKING PLANT"
                         : (plant == "RM1" ? "ROLLING MILL 1" : "ROLLING MILL 2");
 
-                    string selectedPeriodTitle = Model.FromDate.Date == Model.ToDate.Date
-                        ? "Selected date: " + Model.FromDate.ToString("dd MMM yyyy")
-                        : "Selected period: " +
-                          Model.FromDate.ToString("dd MMM yyyy") +
-                          " to " +
-                          Model.ToDate.ToString("dd MMM yyyy");
-
                     const decimal svgWidth = 720m;
                     const decimal svgHeight = 380m;
                     const decimal plotLeft = 54m;
-                    const decimal plotTop = 27m;
+                    const decimal plotTop = 56m;
                     const decimal plotRight = 22m;
                     const decimal plotBottom = 60m;
 
                     decimal plotWidth = svgWidth - plotLeft - plotRight;
                     decimal plotHeight = svgHeight - plotTop - plotBottom;
 
-                    var totalChartValues = items
-                        .Select(x => Math.Max(
-                            0m,
-                            Math.Min(100m, Convert.ToDecimal(x.ClosurePercentage))
-                        ))
-                        .ToList();
-
-                    decimal chartMinimum = 0m;
-                    decimal chartMaximum = 100m;
-
-                    if (totalChartValues.Any())
-                    {
-                        decimal rawMaximum = totalChartValues.Max();
-
-                        chartMaximum = Math.Min(
-                            100m,
-                            Math.Max(
-                                10m,
-                                Math.Ceiling((rawMaximum + 8m) / 10m) * 10m
-                            )
-                        );
-                    }
-
-                    decimal chartRange = Math.Max(10m, chartMaximum - chartMinimum);
+                    const decimal chartMinimum = 0m;
+                    const decimal chartMaximum = 100m;
+                    const decimal chartRange = chartMaximum - chartMinimum;
                     decimal monthGroupWidth = months.Any()
                         ? plotWidth / months.Count
                         : plotWidth;
@@ -2495,53 +2500,13 @@
                     <div class="chart-panel closure-chart-panel">
                         <div class="panel-title">@plantTitle</div>
 
-                        <!--<div class="closure-period-summary">-->
-                        @*<div class="closure-period-title">
-                                @selectedPeriodTitle &middot; date-wise closure %
-                            </div>*@
-                        <!--<div class="closure-total-kpi">
-                                <span>Combined Total Closure</span>
-                                <strong>totalDateWisePercentage</strong>
-                            </div>
-                            <div class="card">
-                                <div class="card-body">
-                                    <h6 style=" text-align: center; font-size:12px;">DTD Accumulated</h6>
-                                    <div class="closure-period-grid">
-                                        for (int dateDepartmentIndex = 0; dateDepartmentIndex < departments.Count; dateDepartmentIndex++)
-                                        {
-                                            string dateDepartment = departments[dateDepartmentIndex];
-                                            string dateSeriesColor = lineColors[dateDepartmentIndex % lineColors.Length];
-                                            string dateItemStyle = "--series-color:" + dateSeriesColor + ";";
-                                            var dateItem = dateWiseItems
-                                                .FirstOrDefault(x => string.Equals(
-                                                    string.IsNullOrWhiteSpace(x.Department) ? "Overall" : x.Department.Trim(),
-                                                    dateDepartment,
-                                                    StringComparison.OrdinalIgnoreCase
-                                                ));
-                                            string datePercentage = dateItem != null
-                                                ? dateItem.ClosurePercentage.ToString("N1") + "%"
-                                                : "No data";
-
-                                            <div class="closure-period-item" style="dateItemStyle">
-                                                <span class="closure-period-dot"></span>
-                                                <div class="closure-period-copy">
-                                                    <span>dateDepartment</span>
-                                                    <strong>datePercentage</strong>
-                                                </div>
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
-                            </div>
-                        </div>-->
-
-                        @if (items.Any())
+                        @if (chartItems.Any())
                         {
                             <svg class="line-chart"
                                  viewBox="0 0 720 380"
                                  preserveAspectRatio="xMidYMid meet"
                                  role="img"
-                                 aria-label="@plant counter measures accumulated closure rate grouped bar chart">
+                                 aria-label="@(plant + (showCurrentStatus ? " current countermeasure closure status" : " monthly cumulative closure rate"))">
 
                                 @for (int tickIndex = 0; tickIndex <= 4; tickIndex++)
                                 {
@@ -2576,6 +2541,13 @@
                                 @for (int monthIndex = 0; monthIndex < months.Count; monthIndex++)
                                 {
                                     int monthNumber = months[monthIndex];
+                                    string monthLabel = showCurrentStatus ? "Current status" : CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(monthNumber);
+                                    decimal monthCenter = plotLeft + (monthIndex + .5m) * monthGroupWidth;
+                                    @Html.Raw(string.Format(CultureInfo.InvariantCulture,
+                                        "<text class=\"axis-label\" x=\"{0:0.##}\" y=\"{1:0.##}\" text-anchor=\"middle\">{2}</text>",
+                                        monthCenter, plotTop + plotHeight + 23m, monthLabel))
+
+
                                     decimal groupStartX =
                                         plotLeft +
                                         monthIndex * monthGroupWidth +
@@ -2585,7 +2557,7 @@
                                     {
                                         string department = departments[departmentIndex];
                                         string barColor = lineColors[departmentIndex % lineColors.Length];
-                                        var barItem = items.FirstOrDefault(x =>
+                                        var barItem = chartItems.FirstOrDefault(x =>
                                             x.MonthNumber == monthNumber &&
                                             string.Equals(
                                                 string.IsNullOrWhiteSpace(x.Department) ? "" : x.Department.Trim(),
@@ -2612,16 +2584,7 @@
                                                 departmentIndex * (barWidth + barGap);
                                             decimal barY = plotTop + plotHeight - visibleBarHeight;
                                             decimal barCenterX = barX + barWidth / 2m;
-                                            bool showBarLabel =
-                                                safePercentage > 0m &&
-                                                (
-                                                    months.Count <= 4 ||
-                                                    monthIndex == months.Count - 1
-                                                );
-                                            decimal barLabelY = Math.Max(
-                                                plotTop + 10m,
-                                                barY - 10m
-                                            );
+                                            decimal barLabelY = barY - 5m;
 
                                             <rect class="closure-bar"
                                                   x="@barX.ToString(CultureInfo.InvariantCulture)"
@@ -2631,59 +2594,105 @@
                                                   rx="3"
                                                   fill="@barColor">
                                                 <title>
-                                                    @department &middot; @barItem.ClosurePercentage.ToString("N1")%
+                                                    @monthLabel &middot; @department &middot; @barItem.ClosedCounterMeasures of @barItem.TotalCounterMeasures closed (@barItem.ClosurePercentage.ToString("N1")%)
                                                 </title>
                                             </rect>
 
-                                            if (showBarLabel)
-                                            {
-                                                @Html.Raw(
-                                                                                                                     string.Format(
-                                                                                                                         CultureInfo.InvariantCulture,
-                                                                                                                         "<text class=\"closure-bar-label\" x=\"{0:0.##}\" y=\"{1:0.##}\">{2:0}%</text>",
-                                                                                                                         barCenterX,
-                                                                                                                         barLabelY,
-                                                                                                                         barItem.ClosurePercentage
-                                                                                                                     )
-                                                                                                                 )
-                                            }
+                                            @Html.Raw(string.Format(
+                                                CultureInfo.InvariantCulture,
+                                                "<text class=\"closure-bar-label\" transform=\"translate({0:0.##} {1:0.##}) rotate(-90)\" style=\"text-anchor:start\">{2:0.#}%</text>",
+                                                barCenterX + 4m, barLabelY, barItem.ClosurePercentage))
                                         }
                                     }
                                 }
                             </svg>
-                            <h6 style=" text-align: center; font-size:12px;">YTD Accumulated</h6>
-                            <div class="line-legend">
-                                @for (int departmentIndex = 0; departmentIndex < departments.Count; departmentIndex++)
-                                {
-                                    string department = departments[departmentIndex];
-                                    string seriesColor = lineColors[departmentIndex % lineColors.Length];
-                                    string legendStyle = "--series-color:" + seriesColor + ";";
-                                    var latest = items
-                                        .Where(x => string.Equals(
-                                            string.IsNullOrWhiteSpace(x.Department) ? "Overall" : x.Department.Trim(),
-                                            department,
-                                            StringComparison.OrdinalIgnoreCase
-                                        ))
-                                        .OrderByDescending(x => x.MonthNumber)
-                                        .FirstOrDefault();
-                                    string latestValue = latest != null
-                                        ? latest.ClosurePercentage.ToString("N1") + "%"
-                                        : "No data";
-
-                                    <span class="line-legend-item" style="@legendStyle">
-                                        <span class="line-legend-color"></span>
-                                        <span>@department</span>
-                                        <strong>@latestValue</strong>
-                                    </span>
-                                }
-                            </div>
                         }
                         else
                         {
                             <div class="closure-empty-state">
-                                No accumulated counter-measure records found for this plant in @Model.ToDate.Year.
+                                No eligible countermeasures marked Closed among records through @Model.ToDate.ToString("dd MMM yyyy").
                             </div>
                         }
+
+                        <table class="table table-sm closure-detail-table">
+                            <caption>Current status of records through @Model.ToDate.ToString("dd MMM yyyy")</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Agency</th>
+                                    <th scope="col">Closed</th>
+                                    <th scope="col">Total</th>
+                                    <th scope="col">Rate</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (int departmentIndex = 0; departmentIndex < departments.Count; departmentIndex++)
+                                {
+                                    string department = departments[departmentIndex];
+                                    string legendStyle = "--series-color:" + lineColors[departmentIndex] + ";";
+                                    var latest = plantClosureRows.LastOrDefault(x => x.TotalCounterMeasures > 0 && x.MonthNumber == 14 &&
+                                        string.Equals((x.Department ?? "").Trim(), department, StringComparison.OrdinalIgnoreCase));
+
+                                    <tr>
+                                        <th scope="row">
+                                            <span class="line-legend-color" style="@legendStyle" aria-hidden="true"></span>
+                                            @(department == "Cranes" ? "Crane" : department)
+                                        </th>
+                                        @if (latest != null)
+                                        {
+                                            <td>@latest.ClosedCounterMeasures</td>
+                                            <td>@latest.TotalCounterMeasures</td>
+                                            <td><strong>@(latest.ClosurePercentage.ToString("N1") + "%")</strong></td>
+                                        }
+                                        else
+                                        {
+                                            <td colspan="3" class="text-muted">No eligible records</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+
+                        <details class="closure-month-history">
+                            <summary>Month-by-month closure rates</summary>
+                            <div class="table-responsive">
+                                <table class="table table-sm closure-detail-table">
+                                    <caption>Cumulative rates by creation month</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Month</th>
+                                            @foreach (var department in departments)
+                                            {
+                                                <th scope="col">@(department == "Cranes" ? "Crane" : department)</th>
+                                            }
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (int periodMonth = 1; periodMonth <= Model.ToDate.Month; periodMonth++)
+                                        {
+                                            <tr>
+                                                <th scope="row">@CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(periodMonth)</th>
+                                                @foreach (var department in departments)
+                                                {
+                                                    var entry = plantClosureRows.FirstOrDefault(x => x.TotalCounterMeasures > 0 && x.MonthNumber == periodMonth &&
+                                                        string.Equals((x.Department ?? "").Trim(), department, StringComparison.OrdinalIgnoreCase));
+                                                    if (entry == null)
+                                                    {
+                                                        <td class="text-muted">-</td>
+                                                    }
+                                                    else
+                                                    {
+                                                        <td>
+                                                            <strong>@(entry.ClosurePercentage.ToString("N1") + "%")</strong>
+                                                            <small class="d-block text-muted">@(entry.ClosedCounterMeasures)/@(entry.TotalCounterMeasures)</small>
+                                                        </td>
+                                                    }
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
                     </div>
                 }
             </div>

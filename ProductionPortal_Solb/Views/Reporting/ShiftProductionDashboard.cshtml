@@ -847,7 +847,9 @@
         .ToList();
 
     // ActualRollingTime = TotalTime(mins) - TotalDelayDuration
-    decimal actualRollingTime = totalTimeMins - Convert.ToDecimal(totalDelayDuration);
+    decimal actualRollingTime = ViewBag.RrrActualMinutes != null
+        ? Convert.ToDecimal(ViewBag.RrrActualMinutes)
+        : totalTimeMins - Convert.ToDecimal(totalDelayDuration);
 
     if (actualRollingTime < 0)
     {
@@ -855,7 +857,9 @@
     }
 
     // PlannedRollingTime = TotalTime(mins) - PlannedDowntime
-    decimal plannedRollingTime = totalTimeMins - plannedDowntime;
+    decimal plannedRollingTime = ViewBag.RrrPlannedMinutes != null
+        ? Convert.ToDecimal(ViewBag.RrrPlannedMinutes)
+        : totalTimeMins - plannedDowntime;
 
     if (plannedRollingTime < 0)
     {
@@ -2743,6 +2747,10 @@
 
         <div id="downtimeDetailsBody" style="display:none;">
             <div class="card-body table-responsive">
+                @{
+                    var downtimeDetailRows = ViewBag.DowntimeDetailRows as List<DAL.Models.PlantDelayBLL> ?? delays;
+                    int downtimeDetailTotal = (int?)ViewBag.DowntimeDetailTotal ?? downtimeDetailRows.Sum(row => row.TotalDuration ?? 0);
+                }
                 <table class="table table-bordered table-striped">
                     <thead>
                         <tr>
@@ -2761,9 +2769,9 @@
                     </thead>
 
                     <tbody>
-                        @if (delays.Any())
+                        @if (downtimeDetailRows.Any())
                         {
-                            foreach (var item in delays)
+                            foreach (var item in downtimeDetailRows)
                             {
                                 <tr>
                                     <td>
@@ -2808,11 +2816,11 @@
 
                     <tfoot>
                         <tr class="font-weight-bold">
-                            <td colspan="5" class="text-right">
+                            <th scope="row" colspan="3" class="text-right">
                                 Total
-                            </td>
+                            </th>
 
-                            <td>@totalDelayDuration</td>
+                            <td>@downtimeDetailTotal.ToString("0.##")</td>
                             <td colspan="7"></td>
                         </tr>
                     </tfoot>

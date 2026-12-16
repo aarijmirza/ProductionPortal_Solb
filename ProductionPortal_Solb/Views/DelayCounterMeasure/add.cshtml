@@ -551,7 +551,7 @@
                                             <label>Status</label>
 
                                             <select name="CounterMeasures[@index].CounterMeasureStatus"
-                                                    class="form-control counter-status">
+                                                    class="form-control counter-status" disabled>
                                                 <option value="Open" selected="@(editCountermeasure?.CounterMeasureStatus == "Open" ? "selected" : null)">Open</option>
                                                 <option value="In Progress" selected="@(editCountermeasure?.CounterMeasureStatus == "In Progress" ? "selected" : null)">In Progress</option>
                                                 <option value="Closed" selected="@(editCountermeasure?.CounterMeasureStatus == "Closed" ? "selected" : null)">Closed</option>
@@ -578,6 +578,7 @@
                                             <div class="evidence-file-box">
                                                 <input type="file"
                                                        name="EvidenceFiles[@index]"
+                                                       data-existing-evidence="@(!string.IsNullOrWhiteSpace(editCountermeasure?.EvidenceFile) ? "true" : "false")"
                                                        class="form-control-file evidence-file"
                                                        accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
 
@@ -735,7 +736,7 @@
                                 <label>Status</label>
 
                                 <select name="CounterMeasures[${counterIndex}].CounterMeasureStatus"
-                                        class="form-control counter-status">
+                                        class="form-control counter-status" disabled>
                                     <option value="Open" selected="@(editCountermeasure?.CounterMeasureStatus == "Open" ? "selected" : null)">Open</option>
                                     <option value="In Progress" selected="@(editCountermeasure?.CounterMeasureStatus == "In Progress" ? "selected" : null)">In Progress</option>
                                     <option value="Closed" selected="@(editCountermeasure?.CounterMeasureStatus == "Closed" ? "selected" : null)">Closed</option>
@@ -803,6 +804,28 @@
 
             reIndexCounterMeasures();
             updateRemoveButtons();
+        });
+
+        function updateStatusDropdown(entry) {
+            var status = entry.find(".counter-status");
+            if (status.data("initial-status") === undefined) status.data("initial-status", status.val());
+            var fields = ["CounterMeasure", "SAPOrderNo", "SubOrderNumber", "Responsible",
+                "TargetDate", "EvidenceForCompletion"];
+            if (status.val() !== "Closed") {
+                fields.push("ReasonForNotClosing");
+            }
+
+            var complete = fields.every(function (field) {
+                return (entry.find("[name$='." + field + "']").val() || "").trim().length > 0;
+            });
+            var evidence = entry.find(".evidence-file")[0];
+            var hasEvidence = evidence && (evidence.files.length > 0 ||
+                evidence.getAttribute("data-existing-evidence") === "true");
+            status.prop("disabled", !complete || !hasEvidence);
+        }
+
+        $("#counterMeasureForm").on("input change", ".countermeasure-entry :input", function () {
+            updateStatusDropdown($(this).closest(".countermeasure-entry"));
         });
 
         $(document).on("change", ".counter-status", function () {
@@ -937,6 +960,16 @@
         $("#counterMeasureForm").on("submit", function (event) {
             var form = $(this);
 
+            var incompleteStatusChange = form.find(".counter-status:disabled").toArray().some(function (select) {
+                var status = $(select);
+                return status.data("initial-status") !== undefined && status.val() !== status.data("initial-status");
+            });
+            if (incompleteStatusChange) {
+                event.preventDefault();
+                Swal.fire("Complete the countermeasure fields and attach evidence before saving a status change.");
+                return false;
+            }
+
             if (!updateSaveButton()) {
                 event.preventDefault();
                 return false;
@@ -953,6 +986,9 @@
             return true;
         });
 
+        $(".countermeasure-entry").each(function () {
+            updateStatusDropdown($(this));
+        });
         updateRemoveButtons();
 
     });

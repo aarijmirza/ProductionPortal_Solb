@@ -23,7 +23,7 @@ namespace BAL.Repositories
             try
             {
                 SqlParameter[] p =
-                    new SqlParameter[40];
+                    new SqlParameter[44];
 
                 p[0] =
                     new SqlParameter(
@@ -342,6 +342,15 @@ namespace BAL.Repositories
                     Precision = 18, Scale = 3, Value = (object)model.WireRodDispatch ?? DBNull.Value
                 };
 
+                p[40] = new SqlParameter("@BilletDispatch", SqlDbType.Decimal)
+                { Precision = 18, Scale = 3, Value = (object)model.BilletDispatch ?? DBNull.Value };
+                p[41] = new SqlParameter("@PlainBarDispatch", SqlDbType.Decimal)
+                { Precision = 18, Scale = 3, Value = (object)model.PlainBarDispatch ?? DBNull.Value };
+                p[42] = new SqlParameter("@RebarInCoilDispatch", SqlDbType.Decimal)
+                { Precision = 18, Scale = 3, Value = (object)model.RebarInCoilDispatch ?? DBNull.Value };
+                p[43] = new SqlParameter("@PlainBarStock", SqlDbType.Decimal)
+                { Precision = 18, Scale = 3, Value = (object)model.PlainBarStock ?? DBNull.Value };
+
                 new DBHelper()
                     .ExecuteNonQueryReturn(
                         "sp_SaveSupplyChainDaily",
@@ -547,6 +556,10 @@ namespace BAL.Repositories
                     ShortBar = r.Field<decimal?>("ShortBar"),
                     RebarDispatch = r.Field<decimal?>("RebarDispatch"),
                     WireRodDispatch = r.Field<decimal?>("WireRodDispatch"),
+                    BilletDispatch = r.Field<decimal?>("BilletDispatch"),
+                    PlainBarDispatch = r.Field<decimal?>("PlainBarDispatch"),
+                    RebarInCoilDispatch = r.Field<decimal?>("RebarInCoilDispatch"),
+                    PlainBarStock = r.Field<decimal?>("PlainBarStock"),
                     WTDTruck = r["WTDTruck"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDTruck"]),
                     WTDTruckTarget = r["WTDTruckTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDTruckTarget"]),
                     MTDTruck = r["MTDTruck"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDTruck"]),

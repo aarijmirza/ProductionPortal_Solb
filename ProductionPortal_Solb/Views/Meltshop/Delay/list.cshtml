@@ -132,6 +132,7 @@
                                     <th>Start Time</th>
                                     <th>End Time</th>
                                     <th>Delay Code</th>
+                                    <th>Agency</th>
                                     <th>Equipment</th>
                                     <th>Reason</th>
                                     <th>Action</th>
@@ -145,8 +146,9 @@
                                     <tr>
                                         <td>@(item.Date?.ToString("dd-MM-yyyy", gregorian))</td>
                                         <td>@item.Area</td>
-                                        <td>@item.StartTime</td>
-                                        <td>@item.EndTime</td>
+                                        <td>@(item.StartTime?.ToString(@"hh\:mm") ?? "-")</td>
+                                        <td>@(item.EndTime?.ToString(@"hh\:mm") ?? "-")</td>
+                                        <td>@item.Delaycode</td>
                                         <td>@item.AgencyName</td>
                                         <td>@item.Equipments</td>
                                         <td>@item.Reason</td>
@@ -332,11 +334,25 @@
         }
     });
 
+</script>
+
+<form id="smpDeleteForm" method="post" action="@Url.Action("smpdelaydelete", "Delay")" hidden>
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" />
+    <input type="hidden" name="fromDate" value="@ViewBag.FromDate" />
+    <input type="hidden" name="toDate" value="@ViewBag.ToDate" />
+</form>
+@if (TempData["ErrorMessage"] is string)
+{
+    <div class="alert alert-danger" role="alert">@TempData["ErrorMessage"]</div>
+}
+
+<script>
     function confirmDelete(ID) {
 
         Swal.fire({
             title: "Are you sure?",
-            text: "This record will be permanently deleted.",
+            text: "Remove this delay from the active SMP list?",
             icon: "warning",
             showCancelButton: true,
             confirmButtonColor: "#d33",
@@ -346,7 +362,9 @@
 
             if (result.isConfirmed) {
                 // Redirect to delete action
-                window.location.href = '/delay/smpdelaydelete?ID=' + ID;
+                var form = document.getElementById("smpDeleteForm");
+                form.elements.namedItem("id").value = ID;
+                form.submit();
             }
         });
     }

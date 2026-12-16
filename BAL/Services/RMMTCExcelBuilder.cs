@@ -61,7 +61,7 @@ namespace BAL.Services
                         gradeLimitsPath,
                         first.Specification,
                         first.SteelGrade,
-                        first.ProductType,
+                        string.IsNullOrWhiteSpace(first.ProductType) ? first.Profile : first.ProductType,
                         first.BarSize
                     );
 
@@ -227,7 +227,7 @@ namespace BAL.Services
 
             SetNumber(sheetXml, "B" + row, item.BarSize);
             SetNumber(sheetXml, "C" + row, item.NominalWeight);
-            SetText(sheetXml, "D" + row, item.ProductType ?? "");
+            SetText(sheetXml, "D" + row, string.IsNullOrWhiteSpace(item.Profile) ? item.ProductType : item.Profile);
             SetText(sheetXml, "E" + row, item.HeatNo ?? "");
             SetNumber(sheetXml, "F" + row, item.YieldStrength);
             SetNumber(sheetXml, "G" + row, item.TensileStrength);
@@ -256,7 +256,7 @@ namespace BAL.Services
             SetText(
                 sheetXml,
                 "J" + row,
-                GetBendRebendResult(item.ProductType)
+                item.BendTestObserved ? "OK" : "-"
             );
 
             SetNumber(sheetXml, "K" + row, item.C);
@@ -278,20 +278,6 @@ namespace BAL.Services
                 ? "please refer to D.N"
                 : value.Trim();
         }
-
-        private static string GetBendRebendResult(string productType)
-        {
-            string value = (productType ?? string.Empty).Trim().ToUpperInvariant();
-
-            if (value.Contains("WIRE"))
-                return "-";
-
-            if (value.Contains("REBAR") || value == "BAR" || value.Contains("RE BAR"))
-                return "No Crack";
-
-            return string.Empty;
-        }
-
 
         private void ClearDataRow(
             XDocument sheetXml,
@@ -761,6 +747,7 @@ namespace BAL.Services
                 || key == "REBARCOIL"
                 || key == "REBARINCOIL"
                 || key == "RIC"
+                || key == "RC"
             )
                 return "REBAR";
 

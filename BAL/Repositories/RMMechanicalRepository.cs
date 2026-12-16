@@ -453,18 +453,6 @@ namespace BAL.Repositories
                 return 0;
             }
 
-            /*
-             * MTC rows use QCInspectionRM.ID as their identity. If the View
-             * posts only MTCID, convert it to ID so the existing row updates.
-             * The stored procedure also performs a HeatNo-based upsert as the
-             * final database-level duplicate guard.
-             */
-            if (model.ID <= 0 && model.MTCID > 0)
-            {
-                model.ID = model.MTCID;
-            }
-
-
             SqlParameter[] parameters =
             {
         new SqlParameter(

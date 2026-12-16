@@ -1,0 +1,450 @@
+@model ProductionPortal_Solb.Controllers.OperationsKpiReport
+@using System.Globalization
+@{
+    ViewBag.Title = "Operations KPI";
+    var year = Model.Period.Year;
+    var month = Model.Period.Month;
+    var months = Enumerable.Range(1, 12).Select(number => new SelectListItem
+    {
+        Value = number.ToString(),
+        Text = CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(number),
+        Selected = number == month
+    });
+    var departmentSections = Model.Metrics.GroupBy(metric => metric.Department).ToList();
+    var portalCount = Model.Metrics.Count(metric => metric.Automatic && metric.Actual.HasValue);
+    var manualCount = Model.Metrics.Count(metric => !metric.Automatic && metric.Actual.HasValue);
+    var pendingCount = Model.Metrics.Count(metric => !metric.Automatic && !metric.Actual.HasValue);
+    var missingPortalCount = Model.Metrics.Count(metric => metric.Automatic && !metric.Actual.HasValue);
+    Func<decimal?, string> display = value => value.HasValue
+        ? value.Value.ToString("#,0.######", CultureInfo.InvariantCulture)
+        : "-";
+}
+<div class="xp-breadcrumbbar">
+</div>
+<div class="xp-contentbar operations-kpi">
+    <header class="operations-kpi-hero">
+        <div>
+            <h1>Operations KPI</h1>
+            <p>@(Model.Department ?? "All departments") &middot; @Model.Period.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</p>
+        </div>
+        <a class="btn operations-kpi-download" href="@Url.Action("Download", new { year, month, department = Model.Department })">
+            <i class="fa fa-download" aria-hidden="true"></i> Download Excel
+        </a>
+    </header>
+
+    <div class="card operations-kpi-card">
+        <div class="card-body">
+            @using (Html.BeginForm("Index", "OperationsKpi", FormMethod.Get))
+            {
+                <div class="form-row align-items-end operations-kpi-period">
+                    <div class="form-group col-md-2">
+                        <label for="year">Year</label>
+                        <input class="form-control" type="number" name="year" id="year" value="@year" min="2000" max="2099" required />
+                    </div>
+                    <div class="form-group col-md-3">
+                        <label for="month">Month</label>
+                        @Html.DropDownList("month", months, new { @class = "form-control" })
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="department">Department</label>
+                        @Html.DropDownList("department", new SelectList(Model.Departments, Model.Department), "All departments", new { @class = "form-control" })
+                    </div>
+                    <div class="form-group col-md-3">
+                        <button class="btn btn-primary" type="submit">Apply Filters</button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (TempData["KpiSuccess"] != null)
+    {
+        <div class="alert alert-success" role="status">@TempData["KpiSuccess"]</div>
+    }
+    @if (TempData["KpiError"] != null)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["KpiError"]</div>
+    }
+
+    <dl class="operations-kpi-coverage">
+        <div><dt>Portal actuals</dt><dd>@portalCount</dd></div>
+        <div><dt>Manual actuals</dt><dd>@manualCount</dd></div>
+        <div><dt>Manual entries pending</dt><dd>@pendingCount</dd></div>
+        <div><dt>Missing portal data</dt><dd>@missingPortalCount</dd></div>
+    </dl>
+
+    <div class="card operations-kpi-card">
+        <div class="card-body">
+            <div class="operations-kpi-toolbar">
+                <h2>KPI scorecard</h2>
+                <div class="operations-kpi-search" id="kpiListFilters" hidden>
+                    <div>
+                        <label for="kpiSearch">Search KPIs</label>
+                        <input class="form-control" type="search" id="kpiSearch" placeholder="Search name or unit" />
+                    </div>
+                    <div>
+                        <label for="kpiEntryFilter">Actuals</label>
+                        <select class="form-control" id="kpiEntryFilter">
+                            <option value="">All KPIs</option>
+                            <option value="portal">Portal actuals</option>
+                            <option value="manual">Manual actuals</option>
+                            <option value="pending">Manual entries pending</option>
+                            <option value="missing">Missing portal data</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            @if (year != 2026)
+            {
+                <p class="text-muted">Workbook targets are available for 2026.</p>
+            }
+            @if (Model.Department == null || Model.Department == "Steel Making")
+            {
+                <p class="text-muted">Heat actuals are monthly totals. The workbook heat target is shown as supplied, pending unit confirmation.</p>
+            }
+            @if (departmentSections.Count > 1)
+            {
+                <nav class="operations-kpi-departments" aria-label="Jump to department">
+                    @foreach (var departmentSection in departmentSections)
+                    {
+                        var anchor = departmentSection.Key.Replace(" ", "-").ToLowerInvariant();
+                        <a href="#kpi-@anchor">@departmentSection.Key</a>
+                    }
+                </nav>
+            }
+            @foreach (var departmentSection in departmentSections)
+            {
+                var anchor = departmentSection.Key.Replace(" ", "-").ToLowerInvariant();
+                <section class="operations-kpi-department" id="kpi-@anchor" data-kpi-department aria-labelledby="kpi-@anchor-heading">
+                    <header class="operations-kpi-department-header">
+                        <h3 id="kpi-@anchor-heading">@departmentSection.Key</h3>
+                        <span>@departmentSection.Count() KPIs</span>
+                    </header>
+                    <div class="table-responsive">
+                        <table class="table operations-kpi-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">KPI</th>
+                                    <th scope="col">Unit</th>
+                                    <th scope="col" class="text-right">Annual Target</th>
+                                    <th scope="col" class="text-right">Monthly Target</th>
+                                    <th scope="col" class="operations-kpi-actual">Monthly Actual</th>
+                                </tr>
+                            </thead>
+                            @foreach (var group in departmentSection.GroupBy(metric => metric.Group))
+                            {
+                                <tbody data-kpi-group>
+                                    <tr class="operations-kpi-group"><th colspan="5" scope="rowgroup">@group.Key</th></tr>
+                                    @foreach (var metric in group)
+                                    {
+                                        var source = metric.Automatic
+                                            ? (metric.Actual.HasValue ? "portal" : "missing")
+                                            : (metric.Actual.HasValue ? "manual" : "pending");
+                                        <tr data-kpi-source="@source">
+                                            <th scope="row">@metric.Label</th>
+                                            <td>@metric.Unit</td>
+                                            <td class="text-right">@display(metric.AnnualTarget)</td>
+                                            <td class="text-right">@display(metric.MonthlyTarget)</td>
+                                            <td>
+                                                @if (metric.Automatic)
+                                                {
+                                                    <span>@(metric.Actual.HasValue ? display(metric.Actual) : "No portal data")</span>
+                                                    <small class="operations-kpi-source" data-source="@source">Portal</small>
+                                                }
+                                                else
+                                                {
+                                                    using (Html.BeginForm("Save", "OperationsKpi", FormMethod.Post, new { @class = "input-group input-group-sm operations-kpi-entry" }))
+                                                    {
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="id" value="@metric.Id" />
+                                                        <input type="hidden" name="year" value="@year" />
+                                                        <input type="hidden" name="month" value="@month" />
+                                                        <input type="hidden" name="department" value="@Model.Department" />
+                                                        <input type="number" class="form-control" name="actual" step="0.000001" min="0"
+                                                               max="@(metric.Unit == "%" ? "100" : "9999999999999.999999")"
+                                                               value="@(metric.Actual?.ToString("0.######", CultureInfo.InvariantCulture))"
+                                                               aria-label="@metric.Label monthly actual" placeholder="Enter actual" />
+                                                        <div class="input-group-append">
+                                                            <button type="submit" class="btn btn-outline-primary" aria-label="Save @metric.Label">Save</button>
+                                                        </div>
+                                                    }
+                                                }
+                                                @if (!metric.Automatic)
+                                                {
+                                                    <small class="operations-kpi-source" data-source="@source">@(metric.Actual.HasValue ? "Manual" : "Pending entry")</small>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            }
+                        </table>
+                    </div>
+                </section>
+            }
+            <p id="kpiNoResults" class="text-center text-muted py-4 mb-0" role="status" hidden>No KPIs match your filters.</p>
+        </div>
+    </div>
+</div>
+
+@section styles {
+    <style>
+        .operations-kpi {
+            color: #202b3b;
+        }
+
+            .operations-kpi [hidden] {
+                display: none !important;
+            }
+
+        .operations-kpi-hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: .75rem;
+            padding: 1.35rem 1.5rem;
+            margin-bottom: 1rem;
+            border-radius: .85rem;
+            background: linear-gradient(105deg, #620e24, #a41140);
+            color: #fff;
+        }
+
+            .operations-kpi-hero h1 {
+                color: inherit;
+                font-size: 1.6rem;
+                margin: 0 0 .25rem;
+            }
+
+            .operations-kpi-hero p {
+                margin: 0;
+                color: inherit;
+            }
+
+        .operations-kpi-total {
+            padding: .3rem .75rem;
+            border: 1px solid #ffffff70;
+            border-radius: 1rem;
+        }
+
+        .operations-kpi-card {
+            margin-bottom: 1rem;
+        }
+
+        .operations-kpi-period .form-group {
+            margin-bottom: 0;
+        }
+
+        .operations-kpi-coverage {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: .75rem;
+            margin: 0 0 1rem;
+        }
+
+            .operations-kpi-coverage > div {
+                background: #fff;
+                border: 1px solid #e0e5ec;
+                border-radius: .75rem;
+                padding: .8rem 1rem;
+            }
+
+            .operations-kpi-coverage dt {
+                font-size: .85rem;
+                color: #53647a;
+                font-weight: 600;
+            }
+
+            .operations-kpi-coverage dd {
+                margin: .2rem 0 0;
+                font-size: 1.35rem;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+
+        .operations-kpi-download {
+            background: #fff;
+            color: #81143a;
+            font-weight: 600;
+            border-radius: .55rem;
+        }
+
+        .operations-kpi-departments {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            margin: 0 0 1.25rem;
+        }
+
+            .operations-kpi-departments a {
+                border: 1px solid #e4d4dd;
+                background: #fbf5f8;
+                color: #752042;
+                border-radius: 2rem;
+                padding: .3rem .7rem;
+                font-size: .85rem;
+            }
+
+        .operations-kpi-department {
+            border: 1px solid #e0e5ec;
+            border-radius: .75rem;
+            overflow: hidden;
+            margin-bottom: 1rem;
+            scroll-margin-top: 5.5rem;
+        }
+
+        .operations-kpi-department-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: .75rem;
+            padding: .8rem 1rem;
+            background: #f6f3f7;
+            border-left: 4px solid #a41140;
+            color: #596779;
+        }
+
+            .operations-kpi-department-header h3 {
+                color: #492239;
+                font-size: 1.05rem;
+                margin: 0;
+            }
+
+        .operations-kpi-toolbar, .operations-kpi-search {
+            display: flex;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: .75rem;
+        }
+
+        .operations-kpi-toolbar {
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+            .operations-kpi-toolbar h2 {
+                margin: 0;
+                font-size: 1.12rem;
+                align-self: center;
+            }
+
+        .operations-kpi-search > div {
+            flex: 1 1 11rem;
+        }
+
+        .operations-kpi-search label {
+            display: block;
+            margin-bottom: .2rem;
+        }
+
+        .operations-kpi-table {
+            margin-bottom: 0;
+            color: inherit;
+        }
+
+            .operations-kpi-table thead {
+                color: #fff;
+                background: #7e1232;
+            }
+
+                .operations-kpi-table thead th {
+                    vertical-align: middle;
+                    white-space: nowrap;
+                    border: 0;
+                }
+
+            .operations-kpi-table .operations-kpi-group th {
+                background: #eef2f6;
+                color: #344559;
+                padding: .55rem .75rem;
+            }
+
+            .operations-kpi-table td, .operations-kpi-table th {
+                vertical-align: middle;
+            }
+
+            .operations-kpi-table [scope="row"] {
+                min-width: 13rem;
+                font-weight: 600;
+            }
+
+            .operations-kpi-table td {
+                font-variant-numeric: tabular-nums;
+            }
+
+        .operations-kpi-actual {
+            min-width: 13rem;
+        }
+
+        .operations-kpi-entry {
+            max-width: 17rem;
+        }
+
+        .operations-kpi-source {
+            display: inline-block;
+            margin: .25rem .25rem 0 0;
+            padding: .1rem .45rem;
+            border-radius: .3rem;
+            background: #eef2f6;
+            color: #44566b;
+        }
+
+            .operations-kpi-source[data-source="portal"] {
+                background: #e5f4ee;
+                color: #166448;
+            }
+
+            .operations-kpi-source[data-source="pending"] {
+                background: #fff3dd;
+                color: #754a0a;
+            }
+
+        @@media (max-width: 767px) {
+            .operations-kpi-coverage {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .operations-kpi-period .form-group {
+                margin-bottom: .65rem;
+            }
+        }
+    </style>
+}
+
+@section scripts {
+    <script>
+        (function () {
+            var search = document.getElementById("kpiSearch");
+            var source = document.getElementById("kpiEntryFilter");
+            var groups = document.querySelectorAll("[data-kpi-department] [data-kpi-group]");
+            var empty = document.getElementById("kpiNoResults");
+
+            function filter() {
+                var term = search.value.trim().toLowerCase();
+                var total = 0;
+
+                Array.prototype.forEach.call(groups, function (group) {
+                    var visible = 0;
+                    Array.prototype.forEach.call(group.querySelectorAll("[data-kpi-source]"), function (row) {
+                        var cellText = row.cells[0].textContent + " " + row.cells[1].textContent;
+                        var matches = (!source.value || row.dataset.kpiSource === source.value)
+                            && cellText.toLowerCase().indexOf(term) !== -1;
+                        row.hidden = !matches;
+                        if (matches) visible++;
+                    });
+                    group.hidden = visible === 0;
+                    total += visible;
+                });
+
+                document.querySelectorAll("[data-kpi-department]").forEach(function (department) {
+                    department.hidden = !department.querySelector("[data-kpi-group]:not([hidden])");
+                });
+                empty.hidden = total !== 0;
+            }
+
+            search.addEventListener("input", filter);
+            source.addEventListener("change", filter);
+            document.getElementById("kpiListFilters").hidden = false;
+        })();
+    </script>
+}

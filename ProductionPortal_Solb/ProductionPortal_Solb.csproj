@@ -618,6 +618,7 @@
     <Compile Include="Controllers\RMMechanicalController.cs" />
     <Compile Include="Controllers\RMMTCController.cs" />
     <Compile Include="Controllers\RMReportsController.cs" />
+    <Compile Include="Controllers\OperationsKpiController.cs" />
     <Compile Include="Controllers\RollingMillPdfResult.cs" />
     <Compile Include="Controllers\SMPDayWiseProductionController.cs" />
     <Compile Include="Controllers\SMPProductionDelayController.cs" />
@@ -2632,6 +2633,8 @@
     <Content Include="Views\SMPReports\IntegratedReport.cshtml" />
     <Content Include="Views\SMPReports\ProductionSummary.cshtml" />
     <Content Include="Views\RMReports\list.cshtml" />
+    <Content Include="Views\OperationsKpi\Index.cshtml" />
+    <Content Include="App_Data\OperationsKpi2026.json" />
     <Content Include="Views\RollingMill\AddDetails.cshtml" />
     <Content Include="Views\Quality\BilletBoard\BilletBoardingPDF.cshtml" />
     <Content Include="Views\Quality\CastMillCertificate\castmillCertificate.cshtml" />

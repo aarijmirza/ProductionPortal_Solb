@@ -126,6 +126,8 @@ namespace DAL.Models
 
         public int TotalCounterMeasures { get; set; }
 
+        public int ClosedCounterMeasures { get; set; }
+
         public decimal ClosurePercentage { get; set; }
     }
 

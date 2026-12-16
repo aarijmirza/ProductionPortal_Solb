@@ -68,6 +68,7 @@
     <Compile Include="Repositories\LimeReactivityRepository.cs" />
     <Compile Include="Repositories\MaintenanceRepository.cs" />
     <Compile Include="Repositories\MeltshopRepository.cs" />
+    <Compile Include="Repositories\OperationsKpiRepository.cs" />
     <Compile Include="Repositories\RMMechanicalRepository.cs" />
     <Compile Include="Repositories\RMMTCRepository.cs" />
     <Compile Include="Repositories\RollingMillDailyTargetRepository.cs" />

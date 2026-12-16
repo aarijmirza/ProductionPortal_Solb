@@ -196,16 +196,18 @@ namespace ProductionPortal_Solb.Controllers
         // Production, Dispatch and Stock (own page, not on the dashboard).
         public ActionResult FGReport(DateTime? date)
         {
-            DateTime reportDate = (date ?? DateTime.Today).Date;
+            DateTime today = DateTime.UtcNow.AddHours(3).Date;
+            DateTime defaultReportDate = today.AddDays(-1);
+            DateTime reportDate = (date ?? defaultReportDate).Date;
             ExecutiveFGReportVM model;
 
-            if (!ModelState.IsValid || reportDate <= DateTime.MinValue.Date || reportDate > DateTime.Today)
+            if (!ModelState.IsValid || reportDate == DateTime.MinValue.Date || reportDate > today)
             {
                 ViewBag.FGReportError = "Select a valid report date up to today.";
                 return View("FGReport", new ExecutiveFGReportVM
                 {
-                    ReportDate = DateTime.Today,
-                    ProductionDate = DateTime.Today.AddDays(-1)
+                    ReportDate = defaultReportDate,
+                    ProductionDate = defaultReportDate
                 });
             }
 
@@ -221,7 +223,7 @@ namespace ProductionPortal_Solb.Controllers
                 model = new ExecutiveFGReportVM
                 {
                     ReportDate = reportDate,
-                    ProductionDate = reportDate.AddDays(-1)
+                    ProductionDate = reportDate
                 };
             }
 

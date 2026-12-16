@@ -193,21 +193,19 @@ namespace DAL.Models
 
         public List<ExecutiveFGReportRowVM> Rows { get; set; }
 
-        public decimal? SharedRebarDispatchDay { get; set; }
         public decimal? TotalDispatchDay { get; set; }
         public decimal? TotalDispatchMonth { get; set; }
 
         public decimal TotalProductionDay { get { return Rows.Sum(x => x.ProductionDay ?? 0m); } }
         public decimal TotalProductionMonth { get { return Rows.Sum(x => x.ProductionMonth ?? 0m); } }
 
-        public decimal? SharedRebarStock { get; set; }
         public int UnclassifiedProductionRows { get; set; }
 
         public decimal? TotalStock
         {
             get
             {
-                var amounts = Rows.Select(row => row.PresentStock).Concat(new[] { SharedRebarStock });
+                var amounts = Rows.Select(row => row.PresentStock);
                 return amounts.Any(value => value.HasValue) ? amounts.Sum() : null;
             }
         }

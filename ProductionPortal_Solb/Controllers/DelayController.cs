@@ -809,15 +809,18 @@ namespace ProductionPortal_Solb.Controllers
 
             return View(model);
         }
-        public ActionResult smpdelaydelete(int ID)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult smpdelaydelete(int id, DateTime? fromDate, DateTime? toDate)
         {
-            var UpdatedBy = User.Identity.Name;
-            int rtn = repo.Delete(ID, UpdatedBy);
-            TempData["SuccessMessage"] = "Data Delete Successfully";
+            if (repo.DeleteSmpDaywiseDelay(id, User.Identity.Name))
+                TempData["SuccessMessage"] = "Delay deleted successfully.";
+            else
+                TempData["ErrorMessage"] = "Active SMP delay record not found.";
 
-            return RedirectToAction("SMPlist");
-
+            return RedirectToAction("SMPlist", new { fromDate, toDate });
         }
+
         public ActionResult delete(int ID)
         {
             var UpdatedBy = User.Identity.Name;
@@ -1087,7 +1090,7 @@ namespace ProductionPortal_Solb.Controllers
             }
 
             List<PlantDelayBLL> data =
-                repo.GetAllDelay(
+                repo.GetSmpDaywiseDelays(
                     selectedFromDate,
                     selectedToDate
                 );
@@ -1144,75 +1147,12 @@ namespace ProductionPortal_Solb.Controllers
         }
 
         [HttpGet]
-        public JsonResult GetEquipmentByArea(
-    string areaId)
+        public JsonResult GetEquipmentByArea(string areaId)
         {
-            try
-            {
-                var equipmentSource =
-                    repo.GetAllEquipments()
-                    ?? new List<DelayEquipmentBLL>();
-
-                var equipment =
-                    equipmentSource
-                        .Where(x =>
-                            x != null &&
-                            x.PlantArea == areaId
-                        )
-                        .Select(x => new
-                        {
-                            Value =
-                                !string.IsNullOrWhiteSpace(x.Code)
-                                    ? x.Code
-                                    : (
-                                        (x.Description ?? "") +
-                                        " - " +
-                                        (x.LocationName ?? "")
-                                    ).Trim(' ', '-'),
-
-                            Text =
-                                (
-                                    (x.Description ?? "") +
-                                    (
-                                        string.IsNullOrWhiteSpace(
-                                            x.LocationName
-                                        )
-                                            ? ""
-                                            : " - " +
-                                              x.LocationName
-                                    )
-                                ).Trim()
-                        })
-                        .Where(x =>
-                            !string.IsNullOrWhiteSpace(
-                                x.Text
-                            )
-                        )
-                        .OrderBy(x =>
-                            x.Text
-                        )
-                        .ToList();
-
-                return Json(
-                    equipment,
-                    JsonRequestBehavior.AllowGet
-                );
-            }
-            catch (Exception ex)
-            {
-                Response.StatusCode =
-                    500;
-
-                return Json(
-                    new
-                    {
-                        message =
-                            "Unable to load equipment. " +
-                            ex.Message
-                    },
-                    JsonRequestBehavior.AllowGet
-                );
-            }
+            var equipment = repo.GetMaintenanceSteelMakingEquipmentList(areaId, null)
+                .Select(description => new { Value = description, Text = description })
+                .ToList();
+            return Json(equipment, JsonRequestBehavior.AllowGet);
         }
 
         private static bool RequiresEquipmentSelection(PlantDelayBLL delay)
@@ -1229,54 +1169,52 @@ namespace ProductionPortal_Solb.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult SMPadd(PlantDelayBLL data)
         {
-            if (data != null)
+            if (data == null || !data.StartTime.HasValue || !data.EndTime.HasValue ||
+                data.StartTime < TimeSpan.Zero || data.StartTime >= TimeSpan.FromDays(1) ||
+                data.EndTime < TimeSpan.Zero || data.EndTime >= TimeSpan.FromDays(1))
             {
-                var agencies = repo.GetAllAgency()?.ToList()
-                    ?? new List<PlantDelayBLL>();
-
-                var selectedAgency = agencies
-                    .Where(a => a.AgencyCode == data.AgencyCode)
-                    .FirstOrDefault();
-
-                if (selectedAgency != null)
-                {
-                    data.AgencyName = selectedAgency.AgencyName;  // Agency ka Name
-                    data.AgencyCode = selectedAgency.AgencyCode;  // Agency ka Code
-                    data.DelayType = selectedAgency.DelayType;
-                }
-
-                if (RequiresEquipmentSelection(data))
-                {
-                    TempData["ErrorMessage"] = "Select the actual equipment before saving this delay.";
-                    return RedirectToAction("SMPadd");
-                }
-
-                // Delay Code Auto Generate
-                data.Delaycode = repo.GenerateSMPDelayCode();
-                data.StatusID = 1;
-                data.CreatedDate = DateTime.Now;
-                data.CreatedBy = User.Identity.Name;
-                // int rtn1 = AddEntry(data);
-                int rtn = repo.Insert(data);
-                if (rtn > 0)
-                {
-                    TempData["SuccessMessage"] = "Data saved successfully";
-                }
-                else
-                {
-                    TempData["ErrorMessage"] = "Data not saved. Please try again.";
-                    return RedirectToAction("SMPlist"); // 👈 back to form
-                }
-            }
-            else
-            {
-                TempData["ErrorMessage"] = "Invalid data submitted.";
-                return RedirectToAction("SMPlist");
+                TempData["ErrorMessage"] = "Enter a valid Start Time and End Time.";
+                return RedirectToAction("SMPadd");
             }
 
-            return RedirectToAction("SMPlist");
+            if (!data.Date.HasValue || !ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = "Enter a valid production date and check the form values.";
+                return RedirectToAction("SMPadd");
+            }
+
+            var selectedAgency = repo.GetAllAgency()?.FirstOrDefault(a => a.AgencyCode == data.AgencyCode);
+            data.AgencyName = selectedAgency?.AgencyName;
+            data.AgencyCode = selectedAgency?.AgencyCode;
+            data.DelayType = selectedAgency?.DelayType;
+
+            if (RequiresEquipmentSelection(data))
+            {
+                TempData["ErrorMessage"] = "Select the actual equipment before saving this delay.";
+                return RedirectToAction("SMPadd");
+            }
+
+            var area = (data.Area ?? "").Trim().ToUpperInvariant();
+            if (area == "2") area = "EAF";
+            if (area == "3") area = "LF";
+            if (area == "4") area = "CCM";
+            data.Area = string.IsNullOrWhiteSpace(area) ? data.Plant : area;
+            data.CreatedBy = User.Identity.Name;
+
+            try
+            {
+                string delayCode = repo.InsertSmpDaywiseDelay(data);
+                TempData["SuccessMessage"] = "Delay " + delayCode + " saved successfully.";
+                return RedirectToAction("SMPlist", new { fromDate = data.Date, toDate = data.Date });
+            }
+            catch (System.Data.SqlClient.SqlException)
+            {
+                TempData["ErrorMessage"] = "The SMP delay could not be saved. Check the entered values and try again.";
+                return RedirectToAction("SMPadd");
+            }
         }
 
         [HttpPost]
@@ -1322,12 +1260,12 @@ namespace ProductionPortal_Solb.Controllers
 
         public ActionResult SMPdetails(int id)
         {
-            var model = repo.GetDelayByID(id);
+            var model = repo.GetSmpDaywiseDelays(null, null, id).FirstOrDefault();
 
             if (model == null)
             {
                 TempData["ErrorMessage"] = "Record not found.";
-                return RedirectToAction("Index");
+                return RedirectToAction("SMPlist");
             }
 
             return View("~/Views/Meltshop/Delay/detail.cshtml", model);

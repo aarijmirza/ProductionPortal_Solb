@@ -6,10 +6,10 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
     ViewBag.Title = "Production, Dispatch and Stock";
 
-    var fg = Model ?? new DAL.Models.ExecutiveFGReportVM { ReportDate = DateTime.Today, ProductionDate = DateTime.Today.AddDays(-1) };
+    var fg = Model ?? new DAL.Models.ExecutiveFGReportVM { ReportDate = DateTime.UtcNow.AddHours(3).Date.AddDays(-1), ProductionDate = DateTime.UtcNow.AddHours(3).Date.AddDays(-1) };
     Func<decimal?, string> fgNum = v => v.HasValue ? v.Value.ToString("N2") : "-";
 
-    DateTime fgToday = DateTime.Today;
+    DateTime fgToday = DateTime.UtcNow.AddHours(3).Date;
     DateTime fgYesterday = fgToday.AddDays(-1);
     DateTime fgMonthStart = new DateTime(fg.ProductionDate.Year, fg.ProductionDate.Month, 1);
     string pdfFileName = "Production_Dispatch_Stock_" + fg.ReportDate.ToString("yyyyMMdd") + ".pdf";
@@ -579,49 +579,64 @@
                         <table class="fgr-table">
                             <thead>
                                 <tr>
-                                    <th colspan="7" class="fgr-report-title">
+                                    <th colspan="8" class="fgr-report-title">
                                         Executive Report - Production, Dispatch and Stock - @fg.ReportDate.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant() - 7:00am
                                     </th>
                                 </tr>
                                 <tr>
+                                    <th rowspan="2">Date</th>
+                                    <th colspan="2">Particular</th>
+                                    <th colspan="2">Production (Tons)</th>
+                                    <th colspan="2">Dispatch (Tons)</th>
+                                    <th>Stock (Tons)</th>
+                                </tr>
+                                <tr>
+                                    <th>Finished Product</th>
                                     <th>Plant</th>
-                                    <th>FG</th>
-                                    <th>Production<small>Day-Ton</small></th>
-                                    <th>Production<small>Acc.-Month-Ton</small></th>
-                                    <th>Dispatch<small>Day-Ton</small></th>
-                                    <th>Dispatch<small>Acc.-Month-Ton</small></th>
-                                    <th>Present Stock<small>Acc.-Month-Ton</small></th>
+                                    <th>Day</th>
+                                    <th>Month Accumulation</th>
+                                    <th>Day</th>
+                                    <th>Month Accumulation</th>
+                                    <th>Month Accumulation</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var row in fg.Rows)
+                                @{
+                                    bool firstReportRow = true;
+                                }
+                                @foreach (var product in fg.Rows.GroupBy(row => row.Product))
                                 {
-                                    <tr>
-                                        @if (row.Product != "Wire Rod")
-                                        {
-                                            <th scope="row" class="fgr-plant" rowspan="@(row.Plant == "RM2" ? 2 : 1)">@row.Plant</th>
-                                        }
-                                        <td>@row.Product</td>
-                                        <td>@fgNum(row.ProductionDay ?? 0m)</td>
-                                        <td>@fgNum(row.ProductionMonth ?? 0m)</td>
-                                        @if (row.Plant == "RM1")
-                                        {
-                                            <td rowspan="2">@fgNum(fg.SharedRebarDispatchDay)</td>
-                                            <td rowspan="2">-</td>
-                                            <td rowspan="2">@fgNum(fg.SharedRebarStock)</td>
-                                        }
-                                        else if (row.Product != "Rebar")
-                                        {
-                                            <td>@fgNum(row.DispatchDay)</td>
-                                            <td>@fgNum(row.DispatchMonth)</td>
-                                            <td>@fgNum(row.PresentStock)</td>
-                                        }
-                                    </tr>
+                                    int rowSpan = product.Count();
+                                    bool firstProductRow = true;
+                                    foreach (var row in product)
+                                    {
+                                        <tr>
+                                            @if (firstReportRow)
+                                            {
+                                                <th scope="rowgroup" class="fgr-plant" rowspan="@(fg.Rows.Count + 1)">@fg.ReportDate.ToString("dd.MM.yyyy")</th>
+                                                firstReportRow = false;
+                                            }
+                                            @if (firstProductRow)
+                                            {
+                                                <th scope="row" class="fgr-plant" rowspan="@rowSpan">@row.Product</th>
+                                            }
+                                            <td>@row.Plant</td>
+                                            <td>@fgNum(row.ProductionDay ?? 0m)</td>
+                                            <td>@fgNum(row.ProductionMonth ?? 0m)</td>
+                                            @if (firstProductRow)
+                                            {
+                                                <td rowspan="@rowSpan">@fgNum(row.DispatchDay)</td>
+                                                <td rowspan="@rowSpan">@fgNum(row.DispatchMonth)</td>
+                                                <td rowspan="@rowSpan">@fgNum(row.PresentStock)</td>
+                                                firstProductRow = false;
+                                            }
+                                        </tr>
+                                    }
                                 }
                                 <tr class="fgr-total">
-                                    <td colspan="2">Total</td>
-                                    <td>@fg.TotalProductionDay.ToString("N2")</td>
-                                    <td>@fg.TotalProductionMonth.ToString("N2")</td>
+                                    <td colspan="@(fg.Rows.Count == 0 ? 3 : 2)">Total</td>
+                                    <td>@fgNum(fg.TotalProductionDay)</td>
+                                    <td>@fgNum(fg.TotalProductionMonth)</td>
                                     <td>@fgNum(fg.TotalDispatchDay)</td>
                                     <td>@fgNum(fg.TotalDispatchMonth)</td>
                                     <td>@fgNum(fg.TotalStock)</td>
@@ -631,7 +646,7 @@
                     </div>
 
                     <div class="fgr-notes">
-                        <span>Rebar dispatch and stock are shared across both rolling mills. Month-to-date dispatch is recorded as a total.</span>
+                        <span>Rebar and Plain Bar dispatch and stock are shared across both mills. Month accumulation uses saved daily product dispatch entries.</span>
                         @if (fg.UnclassifiedProductionRows > 0)
                         {
                             <span class="fgr-warn">@fg.UnclassifiedProductionRows production row(s) excluded because the plant or profile could not be classified.</span>

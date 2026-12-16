@@ -307,6 +307,7 @@ namespace BAL.Repositories
                                         ),
 
                                     TotalCounterMeasures = GetInt(reader, "TotalCounterMeasures"),
+                                    ClosedCounterMeasures = GetInt(reader, "ClosedCounterMeasures"),
                                     ClosurePercentage =
                                         GetDecimal(
                                             reader,

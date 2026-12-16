@@ -1366,6 +1366,9 @@
                 .substring(0, 10);
         }
 
+        var inspectionLoad = 0;
+        var inspectionReady = true;
+
         function bindBoardingDetail(data) {
 
             if (!data) {
@@ -1376,6 +1379,8 @@
                 "#BilletBoardingID",
                 data.BilletBoardingID
             );
+
+            setValue("#ID", data.ID || 0);
 
             setValue(
                 "#MTCID",
@@ -1649,6 +1654,12 @@
                 var boardingID =
                     row.data("id");
 
+                var load = ++inspectionLoad;
+                inspectionReady = false;
+                setValue("#ID", 0);
+                setValue("#MTCID", 0);
+                $("#mtcTable tbody tr").removeClass("selected");
+
                 setValue(
                     "#BilletBoardingID",
                     boardingID
@@ -1693,16 +1704,16 @@
                     },
                     success: function (response) {
 
-                        if (String($("#BilletBoardingID").val()) !== String(boardingID) ||
-                            String($("#HeatNo").val()) !== String(row.data("heatno"))) return;
+                        if (load !== inspectionLoad) return;
 
                         if (
                             response &&
-                            response.success
+                            response.success && response.data
                         ) {
                             bindBoardingDetail(
                                 response.data
                             );
+                            inspectionReady = true;
                         }
                     },
                     error: function () {
@@ -1936,6 +1947,9 @@
                     return;
                 }
 
+                var load = ++inspectionLoad;
+                inspectionReady = false;
+                setValue("#ID", 0);
                 setValue("#MTCID", mtcID);
                 setValue("#MTCHeatNo", heatNo);
                 setValue("#HeatNo", heatNo);
@@ -1954,6 +1968,7 @@
                         mtcID: mtcID
                     },
                     success: function (response) {
+                        if (load !== inspectionLoad) return;
                         if (
                             response &&
                             response.success &&
@@ -1962,6 +1977,7 @@
                             bindMTCDetail(
                                 response.data
                             );
+                            inspectionReady = true;
                         }
                         else {
                             Swal.fire({
@@ -2076,22 +2092,12 @@
             }
         );
 
-        $("#btnGenerateMTC").on(
-            "click",
-            function () {
-
-                $("#addprofileform")
-                    .attr(
-                        "action",
-                        '@Url.Action("GenerateMTC", "Quality")'
-                    )
-                    .attr(
-                        "method",
-                        "post"
-                    );
+        $("#addprofileform").on("submit", function (event) {
+            if (!inspectionReady) {
+                event.preventDefault();
+                Swal.fire("Select a heat", "Wait for the heat details to load, or select the heat again.", "info");
             }
-        );
-
+        });
 
         $("#btnDelete").on(
             "click",

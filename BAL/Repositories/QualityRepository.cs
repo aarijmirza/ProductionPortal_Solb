@@ -915,7 +915,9 @@ namespace BAL.Repositories
 
             var model = MapInspection(dt.Rows[0]);
             model.BilletBoardingID = boardingID;
-            if (!string.IsNullOrWhiteSpace(heatNo)) model.HeatNo = heatNo.Trim();
+            if (!string.IsNullOrWhiteSpace(heatNo) &&
+                !string.Equals(heatNo.Trim(), model.HeatNo?.Trim(), StringComparison.OrdinalIgnoreCase))
+                return null;
             ApplyBoardingChemistry(model);
             return model;
         }
