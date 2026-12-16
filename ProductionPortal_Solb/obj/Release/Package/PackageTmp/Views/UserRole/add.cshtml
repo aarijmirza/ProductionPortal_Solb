@@ -1,52 +1,132 @@
-﻿@model DAL.Models.UserRoleBLL
-@using System.Web.Configuration;
+@model DAL.Models.UserRoleBLL
+@using ProductionPortal_Solb.Controllers
 @{
-    ViewBag.Title = "add";
+    ViewBag.Title = Model.ID == 0 ? "Add Role" : "Edit Role";
+    var selected = new HashSet<string>((Model.FormControllers ?? "").Split(','), StringComparer.OrdinalIgnoreCase);
+    var modules = new[]
+    {
+        new { Name = "Dashboards", Forms = new[] { "Reporting", "Executive", "FGReport", "Home", "CMDDashboard", "SMPDailyDashboard", "ShiftProductionDashboard", "UtilityDailyReport" } },
+        new { Name = "Steel Making Plant", Forms = new[] { "Scrapyard", "Meltshop", "LadleFurnace", "CCM", "CCMProduction", "SMPDayWiseProduction", "SMPProductionDelay", "CCMYield", "Delay" } },
+        new { Name = "Quality Control", Forms = new[] { "HeatChemistry", "QCInspection", "Quality", "RMMechanical", "RMMTC" } },
+        new { Name = "Raw Material", Forms = new[] { "SlagByProduct", "HBIDRI", "LimeReactivity", "FerroAlloy", "Fluorspar", "CokeCoal" } },
+        new { Name = "Rolling Mill", Forms = new[] { "RollingMill", "Target", "BilletCharging", "FurnaceDischarge", "HourlyData", "BundleSection", "RollingMillDelay" } },
+        new { Name = "CMD Maintenance", Forms = new[] { "Maintenance", "CountermeasureReport", "DelayCounterMeasure" } },
+        new { Name = "Supply Chain", Forms = new[] { "SupplyChain", "MaterialStock", "Stock" } },
+        new { Name = "Utility Consumption", Forms = new[] { "Consumption" } },
+        new { Name = "EHSS", Forms = new[] { "Security" } },
+        new { Name = "Reports", Forms = new[] { "SMPReports", "RMReports", "OperationsKpi", "RMMonthlyPerformanceReport", "SupplyChainReport" } }
+    };
+    var groupedForms = new HashSet<string>(modules.SelectMany(module => module.Forms), StringComparer.OrdinalIgnoreCase);
+    var otherForms = PortalFormAccess.Forms.Keys.Where(form => !groupedForms.Contains(form) && form != "BilletBoard" && form != "Boarding").OrderBy(form => form).ToArray();
+    if (otherForms.Length > 0)
+    {
+        modules = modules.Concat(new[] { new { Name = "Other Forms", Forms = otherForms } }).ToArray();
+    }
 }
-
-<!-- Start XP Breadcrumbbar -->
-<div class="xp-breadcrumbbar">
-    <div class="row">
-        <div class="col-md-6 col-lg-6">
-            <h4 class="xp-page-title">User Role</h4>
+<div class="xp-contentbar pb-5 mb-5">
+    <div class="card">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
+            <h4 class="mb-0">@ViewBag.Title</h4>
+            <button type="submit" form="role-permissions-form" class="btn btn-primary">Save Role</button>
         </div>
-        <div class="col-md-6 col-lg-6">
-            <div class="xp-breadcrumb">
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="@Url.Action("Index" ,"Home")"><i class="icon-home"></i></a></li>
-                    <li class="breadcrumb-item"><a href="#">Setting</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">User Role</li>
-                </ol>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- End XP Breadcrumbbar -->
-<!-- Start XP Contentbar -->
-<div class="xp-contentbar">
-    <!-- Start XP Row -->
-    <div class="row">
-        <!-- Start XP Col -->
-        <div class="col-lg-12">
-            <div class="card m-b-30">
-                <form method="post" action="/UserRole/Save">
-                    <div class="card-body">
-                        <div class="form-row">
-                            <div class="form-group col-md-6">
-                                <label for="RoleName">Role Name</label>
-                                <input type="text" class="form-control" id="RoleName" name="RoleName" placeholder="Role Name">
-                            </div>
-                            <div class="form-group col-md-6" style="align-self: end;">
-                                <button type="submit" class="btn btn-primary">Submit</button>
-                            </div>
-                        </div>
+        <div class="card-body">
+            @using (Html.BeginForm("Save", "UserRole", FormMethod.Post, new { id = "role-permissions-form" }))
+            {
+                @Html.AntiForgeryToken()
+                @Html.HiddenFor(m => m.ID)
+                foreach (var key in new[] { "BilletBoard", "Boarding" }.SelectMany(form => PortalFormAccess.Operations
+                    .Where(operation => PortalFormAccess.HasPermission(selected, form, operation)).Select(operation => form + ":" + operation)))
+                {
+                    <input type="hidden" name="forms" value="@key" />
+                }
+                @Html.ValidationSummary(false, "", new { @class = "text-danger" })
+                <div class="form-group">
+                    @Html.LabelFor(m => m.RoleName, "Role Name")
+                    @if (Model.ID != 0 && Model.FormControllers == null)
+                    {
+                        @Html.TextBoxFor(m => m.RoleName, new { @class = "form-control", @readonly = "readonly" })
+                    }
+                    else
+                    {
+                        @Html.TextBoxFor(m => m.RoleName, new { @class = "form-control", required = "required", maxlength = 100 })
+                    }
+                </div>
+                if (Model.ID != 0 && Model.FormControllers == null)
+                {
+                    <div class="form-group">
+                        <label><input type="checkbox" name="useFormPermissions" value="true" /> Apply an empty permission set if no forms are selected</label>
                     </div>
-                </form>
-            </div>
+                }
+                <fieldset class="form-group">
+                    <legend class="h6">Form access</legend>
+                    <p class="text-muted">Detail includes lists, reports, dashboards and downloads. Select each operation the role can perform.</p>
+                    @foreach (var module in modules)
+                    {
+                        <section class="role-permission-module border rounded mb-3" aria-label="@module.Name">
+                            <div class="bg-light border-bottom px-3 py-2 d-flex flex-wrap justify-content-between align-items-center">
+                                <h5 class="h6 mb-0">@module.Name</h5>
+                                <label class="mb-0 ml-2">
+                                    <input type="checkbox" class="module-select-all" aria-label="Select all @module.Name permissions" />
+                                    Select all
+                                </label>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" class="pl-3" style="width: 48%;">Form / Report / Dashboard</th>
+                                            @foreach (var operation in PortalFormAccess.Operations)
+                                            {
+                                                <th scope="col" class="text-center" style="width: 13%;">@operation</th>
+                                            }
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var form in module.Forms.Where(form => PortalFormAccess.Forms.ContainsKey(form)))
+                                        {
+                                            <tr>
+                                                <th scope="row" class="pl-3 font-weight-normal">@PortalFormAccess.GetDisplayName(form)</th>
+                                                @foreach (var operation in PortalFormAccess.Operations)
+                                                {
+                                                    var key = form + ":" + operation;
+                                                    <td class="text-center">
+                                                        @if (!PortalFormAccess.ReportModules.Contains(form) || operation == "Detail")
+                                                        {
+                                                            <input type="checkbox" name="forms" value="@key" aria-label="@(PortalFormAccess.GetDisplayName(form) + " " + operation)" @(PortalFormAccess.HasPermission(selected, form, operation) ? "checked" : "") />
+                                                        }
+                                                    </td>
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    }
+                </fieldset>
+                <button type="submit" class="btn btn-primary">Save Role</button>
+                <a href="@Url.Action("list")" class="btn btn-secondary">Cancel</a>
+            }
         </div>
-        <!-- Start XP Col -->
     </div>
-    <!-- End XP Row -->
 </div>
-<!-- Start XP Contentbar -->
+<script>
+    document.querySelectorAll('.role-permission-module').forEach(function (module) {
+        var selectAll = module.querySelector('.module-select-all');
+        var permissions = Array.from(module.querySelectorAll('input[type="checkbox"][name="forms"]'));
+
+        function updateSelectAll() {
+            var selected = permissions.filter(function (permission) { return permission.checked; }).length;
+            selectAll.checked = permissions.length > 0 && selected === permissions.length;
+            selectAll.indeterminate = selected > 0 && selected < permissions.length;
+        }
+
+        selectAll.addEventListener('change', function () {
+            permissions.forEach(function (permission) { permission.checked = selectAll.checked; });
+            updateSelectAll();
+        });
+
+        permissions.forEach(function (permission) { permission.addEventListener('change', updateSelectAll); });
+        updateSelectAll();
+    });
+</script>

@@ -81,15 +81,8 @@
         ViewBag.EquipmentItems as IEnumerable<string>
         ?? new List<string>();
 
-    // Equipment dropdown/save is available ONLY to Role = User.
-    bool canEditEquipment =
-        User != null &&
-        User.Identity != null &&
-        User.Identity.IsAuthenticated &&
-        (
-            User.IsInRole("User") ||
-            User.IsInRole("Administrator")
-        );
+    bool canEditEquipment = (object)ViewBag.CanEditEquipment as bool? == true;
+    bool canAddEquipment = (object)ViewBag.CanAddSmpEquipment as bool? == true;
 
     bool lockSavedAnalysis = isSteelMaking && hasAnalysis;
     bool showFailureReportStatus = Model != null && Model.TotalDuration >= 60;
@@ -630,18 +623,20 @@
                 </div>
             }
 
-            @if (canEditEquipment && isSteelMaking)
+            @if (isSteelMaking && (canEditEquipment || canAddEquipment))
             {
                 var areas = ViewBag.SmpEquipmentAreas as IEnumerable<KeyValuePair<int, string>>
                     ?? new List<KeyValuePair<int, string>>();
                 var area = (Model.Area ?? "").Trim().ToUpperInvariant();
                 var defaultArea = area == "EAF" ? "2" : area == "LF" ? "3" : area == "CCM" ? "4" : area;
-                <button type="button" id="openSmpEquipment" class="btn btn-outline-primary mt-3">Add Equipment</button>
                 <span id="smpEquipmentNotice" class="ml-2" role="status">@TempData["EquipmentSuccess"]</span>
                 if (TempData["EquipmentError"] != null)
                 {
                     <div class="text-danger" role="alert">@TempData["EquipmentError"]</div>
                 }
+                if (canAddEquipment)
+                {
+                    <button type="button" id="openSmpEquipment" class="btn btn-outline-primary mt-3">Add Equipment</button>
                 <dialog id="smpEquipmentDialog" class="border rounded p-4" aria-labelledby="smpEquipmentTitle" style="width: min(440px, 90vw);">
                     @using (Html.BeginForm("AddSmpEquipment", "Maintenance", FormMethod.Post, new { id = "addSmpEquipmentForm" }))
                     {
@@ -667,6 +662,7 @@
                         <button type="submit" class="btn btn-success">Add Equipment</button>
                     }
                 </dialog>
+                }
             }
 
             <hr />
@@ -1304,7 +1300,7 @@
 
         var equipmentDialog = document.getElementById("smpEquipmentDialog");
         var $equipment = $("#EquipmentDropdown");
-        if (equipmentDialog && $.fn.select2) {
+        if ($equipment.length && $.fn.select2) {
             $equipment.select2({
                 width: "100%",
                 placeholder: "Select equipment",
@@ -1326,7 +1322,7 @@
                         error.text(response.message);
                         return;
                     }
-                    if (response.availableForDelay) {
+                    if (response.availableForDelay && $equipment.length) {
                         var existing = $equipment.find("option").filter(function () {
                             return this.value.trim().toLowerCase() === response.equipment.trim().toLowerCase();
                         }).first();
@@ -1346,7 +1342,7 @@
         });
 
         $("#equipmentUpdateForm").on("submit", function (e) {
-            if (equipmentDialog) return;
+            if (@(isSteelMaking ? "true" : "false")) return;
 
             e.preventDefault();
 

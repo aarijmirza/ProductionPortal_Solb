@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -34,10 +34,11 @@ namespace ProductionPortal_Solb.Controllers
             {
                 var user = repo.GetAuthenticateUser(Username, Password); // get user from DB
 
-                if (user != null)
+                var access = user == null ? null : new UserRepository().GetActiveAccess(user.ID);
+                if (access != null)
                 {
                     // Example: Get role from user object
-                    var roles = user.UserRole[0].RoleName; // e.g., "Admin" or "User"
+                    var roles = access.RoleName; // e.g., "Admin" or "User"
                     var userid = user.ID;
 
                     var userData = $"{roles}|{userid}";
@@ -63,7 +64,11 @@ namespace ProductionPortal_Solb.Controllers
                     //Session["UserRole"] = user.UserRole[0].RoleName;
                     Session["UserRole"] = roles;
 
-                    return RedirectToAction("Index", "Home");
+                    var grants = access.FormControllers?.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                    var landing = grants == null || PortalFormAccess.HasPermission(grants, "Home", "Detail")
+                        ? "Index"
+                        : "Forms";
+                    return RedirectToAction(landing, "Home");
                 }
                 else
                 {

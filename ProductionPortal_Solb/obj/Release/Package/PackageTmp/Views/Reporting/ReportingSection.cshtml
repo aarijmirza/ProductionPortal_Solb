@@ -1,5 +1,9 @@
-﻿@{
+@using ProductionPortal_Solb.Controllers
+
+@{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var grants = Context.Items["PortalFormControllers"] as string[];
+    Func<string, bool> canView = module => grants == null || PortalFormAccess.HasPermission(grants, module, "Detail");
 }
 
 <style>
@@ -200,74 +204,88 @@
     <!-- ================= REPORT CARDS ================= -->
     <div class="row">
 
-        <!-- SMP Daily Report -->
-        <div class="col-md-4">
-            <div class="card report-card">
-                <div class="card-body text-center">
-                    <div class="report-icon">SMP</div>
-                    <div class="report-title">Steel Making Plant Daily Dashboard</div>
+        @if (canView("SMPDailyDashboard"))
+        {
+            <!-- SMP Daily Report -->
+            <div class="col-md-4">
+                <div class="card report-card">
+                    <div class="card-body text-center">
+                        <div class="report-icon">SMP</div>
+                        <div class="report-title">Steel Making Plant Daily Dashboard</div>
 
-                    <button type="button"
-                            class="btn btn-primary btn-report openReport"
-                            data-report-type="SMP"
-                            data-url="@Url.Action("SMPDailyDashboard", "SMPReports")">
-                        View Report
-                    </button>
+                        <button type="button"
+                                class="btn btn-primary btn-report openReport"
+                                data-report-type="SMP"
+                                data-url="@Url.Action("SMPDailyDashboard", "SMPReports")">
+                            View Report
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
+        }
 
-        <!-- Rolling Mill Daily Report -->
-        <div class="col-md-4">
-            <div class="card report-card">
-                <div class="card-body text-center">
-                    <div class="report-icon">RM</div>
-                    <div class="report-title">Rolling Mill Daily Dashboard</div>
+        @if (canView("ShiftProductionDashboard"))
+        {
+            <!-- Rolling Mill Daily Report -->
+            <div class="col-md-4">
+                <div class="card report-card">
+                    <div class="card-body text-center">
+                        <div class="report-icon">RM</div>
+                        <div class="report-title">Rolling Mill Daily Dashboard</div>
 
-                    <button type="button"
-                            class="btn btn-primary btn-report openReport"
-                            data-report-type="RollingMill"
-                            data-url="@Url.Action("ShiftProductionDashboard", "Reporting")">
-                        View Report
-                    </button>
+                        <button type="button"
+                                class="btn btn-primary btn-report openReport"
+                                data-report-type="RollingMill"
+                                data-url="@Url.Action("ShiftProductionDashboard", "Reporting")">
+                            View Report
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
+        }
 
-        <!-- Utility Daily Report -->
-        <div class="col-md-4">
-            <div class="card report-card">
-                <div class="card-body text-center">
-                    <div class="report-icon">UTL</div>
-                    <div class="report-title">Utility Daily Dashboard</div>
-                    <button type="button"
-                            class="btn btn-primary btn-report openReport"
-                            data-report-type="Utility"
-                            data-url="@Url.Action("UtilityDailyReport", "Consumption")">
-                        View Report
-                    </button>
+        @if (canView("UtilityDailyReport"))
+        {
+            <!-- Utility Daily Report -->
+            <div class="col-md-4">
+                <div class="card report-card">
+                    <div class="card-body text-center">
+                        <div class="report-icon">UTL</div>
+                        <div class="report-title">Utility Daily Dashboard</div>
+                        <button type="button"
+                                class="btn btn-primary btn-report openReport"
+                                data-report-type="Utility"
+                                data-url="@Url.Action("UtilityDailyReport", "Consumption")">
+                            View Report
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
+        }
 
-        <!-- CMD Daily Performance Report -->
-        <div class="col-md-4">
-            <div class="card report-card">
-                <div class="card-body text-center">
-                    <div class="report-icon">CMD</div>
-                    <div class="report-title">CMD Daily Performance Dashboard</div>
+        @if (canView("CMDDashboard"))
+        {
+            <!-- CMD Daily Performance Report -->
+            <div class="col-md-4">
+                <div class="card report-card">
+                    <div class="card-body text-center">
+                        <div class="report-icon">CMD</div>
+                        <div class="report-title">CMD Daily Performance Dashboard</div>
 
-                    <button type="button"
-                            class="btn btn-primary btn-report openReport"
-                            data-report-type="CMD"
-                            data-url="@Url.Action("dashboard", "CMDDashboard")">
-                        View Report
-                    </button>
+                        <button type="button"
+                                class="btn btn-primary btn-report openReport"
+                                data-report-type="CMD"
+                                data-url="@Url.Action("dashboard", "CMDDashboard")">
+                            View Report
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
+        }
 
-        @if (User.IsInRole("Administrator") || User.IsInRole("Rolling Mill User") || User.IsInRole("Supply Chain"))
+        @if (grants == null
+            ? User.IsInRole("Administrator") || User.IsInRole("Rolling Mill User") || User.IsInRole("Supply Chain")
+            : canView("SupplyChainReport"))
         {
             <!-- Supply Chain Department Report -->
             <div class="col-md-4">

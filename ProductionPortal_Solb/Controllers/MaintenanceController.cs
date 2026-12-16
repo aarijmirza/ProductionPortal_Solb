@@ -277,18 +277,7 @@ namespace ProductionPortal_Solb.Controllers
                     .ToList();
 
 
-            var failureAnalysisStatus = new Dictionary<int, bool>();
-            foreach (var record in rollingMillRecords)
-            {
-                if (record == null || record.ID <= 0 || failureAnalysisStatus.ContainsKey(record.ID))
-                    continue;
-
-                var analysis = repo.GetMaintenanceAnalysisByDelayID(record.ID);
-                failureAnalysisStatus[record.ID] = analysis != null && analysis.ID > 0 &&
-                    !string.IsNullOrWhiteSpace(analysis.SAPBreakdownOrder);
-            }
-
-            ViewBag.FailureAnalysisStatus = failureAnalysisStatus;
+            ViewBag.FailureAnalysisStatus = repo.GetRollingFailureAnalysisStatus(rollingMillRecords.Select(record => record.ID));
             ViewBag.FilledSmpAnalysisIds = repo.GetFilledSmpAnalysisIds(steelStartDate, steelEndDate);
 
             return View(
@@ -357,13 +346,15 @@ namespace ProductionPortal_Solb.Controllers
 
                 ViewBag.RecordSource =
                     normalizedSource;
+                ViewBag.CanEditEquipment = CanManageEquipment("Edit");
+                ViewBag.CanAddSmpEquipment = normalizedSource == "SteelMaking" && CanManageEquipment("Add");
 
 
                 if (
                     normalizedSource == "SteelMaking"
                 )
                 {
-                    if (User.IsInRole("User") || User.IsInRole("Administrator"))
+                    if ((bool)ViewBag.CanAddSmpEquipment)
                         ViewBag.SmpEquipmentAreas = repo.GetActiveSmpEquipmentAreas();
 
                     var updatedEquipment = repo.GetUpdatedSmpDelayEquipment(id);
@@ -572,10 +563,16 @@ namespace ProductionPortal_Solb.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "User,Administrator")]
+        [Authorize]
         [ValidateAntiForgeryToken]
         public JsonResult AddSmpEquipment(int delayId, int plantArea, string description)
         {
+            if (!CanManageEquipment("Add"))
+            {
+                Response.StatusCode = 403;
+                return Json(new { success = false, message = "Equipment add access is required." });
+            }
+
             description = (description ?? "").Trim();
             if (description.Length == 0 || description.Length > 250)
                 return Json(new { success = false, message = "Enter an equipment description of up to 250 characters." });
@@ -608,10 +605,13 @@ namespace ProductionPortal_Solb.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "User,Administrator")]
+        [Authorize]
         [ValidateAntiForgeryToken]
         public ActionResult UpdateSmpDelayEquipment(int delayId, string equipments)
         {
+            if (!CanManageEquipment("Edit"))
+                return new HttpStatusCodeResult(403);
+
             var delay = repo.GetMaintenanceRecordBySourceID(delayId, "SteelMaking");
             var selected = (equipments ?? "").Trim();
             if (delay != null && selected.Length > 0 && selected.Length <= 250 &&
@@ -1642,6 +1642,15 @@ namespace ProductionPortal_Solb.Controllers
                         cleanValues
                       )
                     : null;
+        }
+
+
+        private bool CanManageEquipment(string operation)
+        {
+            var grants = HttpContext.Items["PortalFormControllers"] as string[];
+            return grants != null
+                ? PortalFormAccess.HasPermission(grants, "Maintenance", operation)
+                : User.IsInRole("User") || User.IsInRole("Administrator");
         }
 
 

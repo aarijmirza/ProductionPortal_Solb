@@ -1,4 +1,4 @@
-﻿
+
 @{
     ViewBag.Title = "list";
 }
@@ -84,16 +84,19 @@
                                             }
                                         </td>
                                         <td>
-                                            <div class="btn-group btn-group-sm" style="float: none;">
-                                                <button type="button" class="tabledit-edit-button btn btn-sm btn-info" style="float: none; margin: 5px; background-color: #703ce6; ">
-                                                    <span class="ti-pencil">
-                                                    </span>
-                                                </button>
-                                                <button type="button" onclick="Delete(@item.ID);" class="tabledit-delete-button btn btn-sm btn-info active" style="float: none; margin: 5px;">
-                                                    <span class="ti-trash">
-                                                    </span>
-                                                </button>
-                                            </div>
+                                            @if (item.StatusID == 1 && !string.Equals(item.RoleName, "Administrator", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <a href="@Url.Action("add", new { id = item.ID })" class="btn btn-sm btn-info">Edit</a>
+                                                if (!string.Equals(item.RoleName, "Administrator", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    using (Html.BeginForm("Delete", null, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Deactivate this record?');" }))
+                                                    {
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="id" value="@item.ID" />
+                                                        <button type="submit" class="btn btn-sm btn-danger">Deactivate</button>
+                                                    }
+                                                }
+                                            }
                                         </td>
                                     </tr>
                                 }
@@ -108,27 +111,3 @@
     <!-- End XP Row -->
 </div>
 <!-- End XP Contentbar -->
-<script>
-function Delete(id) {
-    if (!confirm("Are you sure you want to delete this role?")) {
-        return;
-    }
-
-    $.ajax({
-        url: '@Url.Action("Delete", "UserRole")',
-        type: 'POST',
-        data: { id: id },
-        success: function (response) {
-            if (response.success) {
-                alert(response.message);
-                location.reload(); // reload the page to refresh the list
-            } else {
-                alert("Error: " + response.message);
-            }
-        },
-        error: function () {
-            alert("An error occurred while deleting the role.");
-        }
-    });
-}
-</script>

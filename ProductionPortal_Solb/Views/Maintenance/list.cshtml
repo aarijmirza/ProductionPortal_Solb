@@ -779,7 +779,6 @@
                                             <th>Agency</th>
                                             <th>Delay Code</th>
                                             <th>Equipment</th>
-                                            <th>Updated Equipment</th>
                                             <th>Description</th>
                                             <th>Failure Analysis</th>
                                             <th>Countermeasure</th>
@@ -819,8 +818,7 @@
                                                     <td>@item.DelayType</td>
                                                     <td>@item.AgencyName</td>
                                                     <td>@item.Delaycode</td>
-                                                    <td>@item.Equipments</td>
-                                                    <td>@(updatedEquipment ?? "-")</td>
+                                                    <td>@(string.IsNullOrWhiteSpace(updatedEquipment) ? item.Equipments : updatedEquipment)</td>
                                                     <td>@item.DelayDescription</td>
 
                                                     <td class="text-center"

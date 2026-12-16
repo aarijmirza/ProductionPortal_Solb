@@ -1,7 +1,12 @@
-﻿@model List<DAL.Models.BilletBoardBLL>
+@model List<DAL.Models.BilletBoardBLL>
 @using System.Globalization
+@using ProductionPortal_Solb.Controllers
 @{
     ViewBag.Title = "list";
+    var grants = Context.Items["PortalFormControllers"] as string[];
+    bool canAdd = grants == null || PortalFormAccess.HasPermission(grants, "Quality", "Add");
+    bool canEdit = grants == null ? User.IsInRole("Administrator") || User.IsInRole("QC User") : PortalFormAccess.HasPermission(grants, "Quality", "Edit");
+    bool canDelete = grants == null ? User.IsInRole("Administrator") || User.IsInRole("QC User") : PortalFormAccess.HasPermission(grants, "Quality", "Delete");
     var billets = Model ?? new List<DAL.Models.BilletBoardBLL>();
     string selectedFromDate = Convert.ToString(ViewBag.FromDate ?? "");
     string selectedToDate = Convert.ToString(ViewBag.ToDate ?? "");
@@ -29,7 +34,7 @@
 </div>
 <!-- End XP Breadcrumbbar -->
 <!-- Filters Section -->
-@if (User.IsInRole("Administrator") || User.IsInRole("QC User"))
+@if (canEdit)
 {
     <div class="xp-breadcrumbbar" style="padding: 50px 30px 0 30px;">
         <div class="row">
@@ -56,11 +61,14 @@
                             </div>
 
                             <div class="d-flex justify-content-end">
-                                <div class="form-group d-flex align-items-end mr-3">
+                                @if (canAdd)
+                                {
+                                    <div class="form-group d-flex align-items-end mr-3">
                                     <a id="addSampleBtn" class="btn btn-info text-white" href="@Url.Action("AddBillet", "Quality")">
                                         <i class="fa fa-plus-circle"></i> Add Billet
                                     </a>
-                                </div>
+                                    </div>
+                                }
                                 <div class="form-group d-flex align-items-end">
                                     @*<button type="button" id="exportExcel" class="btn btn-success mr-2">
                                             <i class="fa fa-file-excel-o"></i> Export Excel
@@ -121,13 +129,22 @@
                                                 <i class="mdi mdi-book-open-page-variant"></i> Detail
                                             </a>
 
-                                            @if (User.IsInRole("Administrator") || User.IsInRole("QC User"))
+                                            @if (canEdit)
                                             {
                                                 <a href="@Url.Action("AddBillet", "Quality", new { id = item.ID })"
                                                    class="btn btn-sm btn-warning"
                                                    onclick="event.stopPropagation();">
                                                     <i class="mdi mdi-pencil"></i> Edit
                                                 </a>
+                                            }
+                                            @if (canDelete)
+                                            {
+                                                using (Html.BeginForm("Delete", "BilletBoard", FormMethod.Post, new { @class = "d-inline billet-delete-form" }))
+                                                {
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@item.ID" />
+                                                    <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                                }
                                             }
                                         </td>
                                     </tr>
@@ -172,22 +189,27 @@
         }
     });
 
-    function confirmDelete(heatNo) {
+    $(document).on('submit', '.billet-delete-form', function (event) {
+        event.preventDefault();
+        var form = this;
 
         Swal.fire({
-            title: "Are you sure?",
-            text: "This record will be permanently deleted.",
-            icon: "warning",
+            title: 'Delete this Billet Boarding?',
+            text: 'The linked chemical analysis will also be deactivated.',
+            icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: "#d33",
-            cancelButtonColor: "#3085d6",
-            confirmButtonText: "Yes, delete it!"
-        }).then((result) => {
+            confirmButtonText: 'Delete'
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
 
-            if (result.isConfirmed) {
-                // Redirect to delete action
-                window.location.href = '/CCM/delete?heatNo=' + heatNo;
-            }
+            var button = $(form).find('button').prop('disabled', true);
+            $.post(form.action, $(form).serialize())
+                .done(function (response) {
+                    if (response.success) window.location.reload();
+                    else Swal.fire('Delete failed', response.message, 'error');
+                })
+                .fail(function () { Swal.fire('Delete failed', 'The record could not be deleted.', 'error'); })
+                .always(function () { button.prop('disabled', false); });
         });
-    }
+    });
 </script>

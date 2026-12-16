@@ -512,17 +512,22 @@ namespace BAL.Repositories
             return list;
         }
 
-        public SupplyChainDailyBLL GetSupplyChainDailyByDate(DateTime date)
+        public SupplyChainDailyBLL GetSupplyChainDailyByDate(DateTime date, bool includePreviousDay = false)
         {
             var rows = new DBHelper().GetTableFromQuery(@"
-                SELECT TOP (1) ID FROM dbo.SupplyChainDaily
-                WHERE ReportDate >= @Date AND ReportDate < DATEADD(day, 1, @Date)
+                DECLARE @ID int;
+                SELECT TOP (1) @ID = ID FROM dbo.SupplyChainDaily
+                WHERE ReportDate >= @FromDate AND ReportDate < DATEADD(day, 1, @Date)
                   AND ISNULL(StatusID, 1) = 1
-                ORDER BY ID DESC;",
-                new[] { new SqlParameter("@Date", SqlDbType.Date) { Value = date.Date } });
+                ORDER BY CASE WHEN ReportDate >= @Date THEN 0 ELSE 1 END, ID DESC;
+                IF @ID IS NOT NULL
+                    EXEC dbo.sp_GetSupplyChainDailyByID @ID = @ID;",
+                new SqlParameter("@Date", SqlDbType.Date) { Value = date.Date },
+                new SqlParameter("@FromDate", SqlDbType.Date) { Value = includePreviousDay && date.Date > DateTime.MinValue.Date ? date.Date.AddDays(-1) : date.Date });
 
-            return rows.Rows.Count == 0 ? null : GetSupplyChainDailyByID(Convert.ToInt32(rows.Rows[0]["ID"]));
+            return rows.Rows.Count == 0 ? null : MapSupplyChainDaily(rows.Rows[0]);
         }
+
 
         public SupplyChainDailyBLL GetSupplyChainDailyByID(int id)
         {
@@ -536,60 +541,7 @@ namespace BAL.Repositories
                 if (dt == null || dt.Rows.Count == 0)
                     return new SupplyChainDailyBLL();
 
-                DataRow r = dt.Rows[0];
-
-                return new SupplyChainDailyBLL
-                {
-                    ID = r["ID"] == DBNull.Value ? 0 : Convert.ToInt32(r["ID"]),
-                    ReportDate = r["ReportDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["ReportDate"]),
-
-                    Scrap = r["Scrap"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Scrap"]),
-                    DRI = r["DRI"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DRI"]),
-                    HBI = r["HBI"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["HBI"]),
-
-                    Billet = r["Billet"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Billet"]),
-                    Rebar = r["Rebar"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Rebar"]),
-                    WireRodCoil = r["WireRodCoil"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WireRodCoil"]),
-                    RebarInCoil = r["RebarInCoil"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["RebarInCoil"]),
-                    EpoxyRebar = r["EpoxyRebar"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["EpoxyRebar"]),
-
-                    ShortBar = r.Field<decimal?>("ShortBar"),
-                    RebarDispatch = r.Field<decimal?>("RebarDispatch"),
-                    WireRodDispatch = r.Field<decimal?>("WireRodDispatch"),
-                    BilletDispatch = r.Field<decimal?>("BilletDispatch"),
-                    PlainBarDispatch = r.Field<decimal?>("PlainBarDispatch"),
-                    RebarInCoilDispatch = r.Field<decimal?>("RebarInCoilDispatch"),
-                    PlainBarStock = r.Field<decimal?>("PlainBarStock"),
-                    WTDTruck = r["WTDTruck"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDTruck"]),
-                    WTDTruckTarget = r["WTDTruckTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDTruckTarget"]),
-                    MTDTruck = r["MTDTruck"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDTruck"]),
-                    MTDTruckTarget = r["MTDTruckTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDTruckTarget"]),
-                    DailyDispatch = r["DailyDispatch"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DailyDispatch"]),
-                    DailyDispatchTarget = r["DailyDispatchTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DailyDispatchTarget"]),
-                    DailyTruck = r["DailyTruck"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["DailyTruck"]),
-                    DailyTruckTarget = r["DailyTruckTarget"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["DailyTruckTarget"]),
-                    WTDDispatch = r["WTDDispatch"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDDispatch"]),
-                    WTDDispatchTarget = r["WTDDispatchTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDDispatchTarget"]),
-                    MTDDispatch = r["MTDDispatch"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDDispatch"]),
-                    MTDDispatchTarget = r["MTDDispatchTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDDispatchTarget"]),
-
-                    RawMaterialsReceived = r["RawMaterialsReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["RawMaterialsReceived"]),
-                    SubRawMaterialsReceived = r["SubRawMaterialsReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["SubRawMaterialsReceived"]),
-                    RefractoryMaterialsReceived = r["RefractoryMaterialsReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["RefractoryMaterialsReceived"]),
-                    FuelOilReceived = r["FuelOilReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["FuelOilReceived"]),
-                    OtherReceived = r["OtherReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["OtherReceived"]),
-
-                    MillScale = r["MillScale"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MillScale"]),
-                    Slag = r["Slag"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Slag"]),
-                    Dust = r["Dust"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Dust"]),
-                    Sludge = r["Sludge"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Sludge"]),
-
-                    StatusID = r["StatusID"] == DBNull.Value ? 0 : Convert.ToInt32(r["StatusID"]),
-                    CreatedBy = r["CreatedBy"] == DBNull.Value ? "" : Convert.ToString(r["CreatedBy"]),
-                    CreatedDate = r["CreatedDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["CreatedDate"]),
-                    UpdatedBy = r["UpdatedBy"] == DBNull.Value ? "" : Convert.ToString(r["UpdatedBy"]),
-                    UpdatedDate = r["UpdatedDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["UpdatedDate"])
-                };
+                return MapSupplyChainDaily(dt.Rows[0]);
             }
             catch
             {
@@ -597,6 +549,62 @@ namespace BAL.Repositories
             }
         }
 
+
+        private static SupplyChainDailyBLL MapSupplyChainDaily(DataRow r)
+        {
+            return new SupplyChainDailyBLL
+            {
+                ID = r["ID"] == DBNull.Value ? 0 : Convert.ToInt32(r["ID"]),
+                ReportDate = r["ReportDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["ReportDate"]),
+
+                Scrap = r["Scrap"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Scrap"]),
+                DRI = r["DRI"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DRI"]),
+                HBI = r["HBI"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["HBI"]),
+
+                Billet = r["Billet"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Billet"]),
+                Rebar = r["Rebar"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Rebar"]),
+                WireRodCoil = r["WireRodCoil"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WireRodCoil"]),
+                RebarInCoil = r["RebarInCoil"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["RebarInCoil"]),
+                EpoxyRebar = r["EpoxyRebar"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["EpoxyRebar"]),
+
+                ShortBar = r.Field<decimal?>("ShortBar"),
+                RebarDispatch = r.Field<decimal?>("RebarDispatch"),
+                WireRodDispatch = r.Field<decimal?>("WireRodDispatch"),
+                BilletDispatch = r.Field<decimal?>("BilletDispatch"),
+                PlainBarDispatch = r.Field<decimal?>("PlainBarDispatch"),
+                RebarInCoilDispatch = r.Field<decimal?>("RebarInCoilDispatch"),
+                PlainBarStock = r.Field<decimal?>("PlainBarStock"),
+                WTDTruck = r["WTDTruck"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDTruck"]),
+                WTDTruckTarget = r["WTDTruckTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDTruckTarget"]),
+                MTDTruck = r["MTDTruck"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDTruck"]),
+                MTDTruckTarget = r["MTDTruckTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDTruckTarget"]),
+                DailyDispatch = r["DailyDispatch"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DailyDispatch"]),
+                DailyDispatchTarget = r["DailyDispatchTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["DailyDispatchTarget"]),
+                DailyTruck = r["DailyTruck"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["DailyTruck"]),
+                DailyTruckTarget = r["DailyTruckTarget"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["DailyTruckTarget"]),
+                WTDDispatch = r["WTDDispatch"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDDispatch"]),
+                WTDDispatchTarget = r["WTDDispatchTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["WTDDispatchTarget"]),
+                MTDDispatch = r["MTDDispatch"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDDispatch"]),
+                MTDDispatchTarget = r["MTDDispatchTarget"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MTDDispatchTarget"]),
+
+                RawMaterialsReceived = r["RawMaterialsReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["RawMaterialsReceived"]),
+                SubRawMaterialsReceived = r["SubRawMaterialsReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["SubRawMaterialsReceived"]),
+                RefractoryMaterialsReceived = r["RefractoryMaterialsReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["RefractoryMaterialsReceived"]),
+                FuelOilReceived = r["FuelOilReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["FuelOilReceived"]),
+                OtherReceived = r["OtherReceived"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["OtherReceived"]),
+
+                MillScale = r["MillScale"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["MillScale"]),
+                Slag = r["Slag"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Slag"]),
+                Dust = r["Dust"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Dust"]),
+                Sludge = r["Sludge"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["Sludge"]),
+
+                StatusID = r["StatusID"] == DBNull.Value ? 0 : Convert.ToInt32(r["StatusID"]),
+                CreatedBy = r["CreatedBy"] == DBNull.Value ? "" : Convert.ToString(r["CreatedBy"]),
+                CreatedDate = r["CreatedDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["CreatedDate"]),
+                UpdatedBy = r["UpdatedBy"] == DBNull.Value ? "" : Convert.ToString(r["UpdatedBy"]),
+                UpdatedDate = r["UpdatedDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["UpdatedDate"])
+            };
+        }
 
         public List<SupplyChainReceivedMaterialBLL>
             GetReceivedMaterials(int supplyChainDailyID)

@@ -2622,6 +2622,31 @@ SELECT @@ROWCOUNT AS Affected;",
             }
         }
 
+        public Dictionary<int, bool> GetRollingFailureAnalysisStatus(IEnumerable<int> delayIds)
+        {
+            var ids = delayIds.Where(id => id > 0).Distinct().ToArray();
+            if (ids.Length == 0)
+                return new Dictionary<int, bool>();
+
+            var selection = new XElement("delays", ids.Select(id => new XElement("id", id)));
+            var rows = new DBHelper().GetTableFromQuery(@"
+                SELECT selected.DelayID, latest.ID AS AnalysisID, latest.SAPBreakdownOrder
+                FROM (SELECT node.value('.', 'int') AS DelayID FROM @IDs.nodes('/delays/id') AS ids(node)) selected
+                OUTER APPLY (
+                    SELECT TOP (1) fa.ID, fa.SAPBreakdownOrder
+                    FROM dbo.FailureAnalysis fa
+                    WHERE fa.DelayID = selected.DelayID AND ISNULL(fa.StatusID, 1) = 1
+                    ORDER BY fa.ID DESC
+                ) latest;",
+                new SqlParameter("@IDs", SqlDbType.Xml) { Value = selection.ToString(SaveOptions.DisableFormatting) });
+
+            return rows.Rows.Cast<DataRow>().ToDictionary(
+                row => Convert.ToInt32(row["DelayID"]),
+                row => row["AnalysisID"] != DBNull.Value && Convert.ToInt32(row["AnalysisID"]) > 0 &&
+                    !string.IsNullOrWhiteSpace(Convert.ToString(row["SAPBreakdownOrder"])));
+        }
+
+
         public FailureAnalysisBLL GetMaintenanceAnalysisByDelayID(int delayID)
         {
             try

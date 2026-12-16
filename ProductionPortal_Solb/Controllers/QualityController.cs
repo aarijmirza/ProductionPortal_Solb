@@ -171,14 +171,6 @@ namespace ProductionPortal_Solb.Controllers
         {
             try
             {
-                var heat = repo.GetAllChemistry()
-                    .Where(x => x.Area == "Rolling Mill 1" || x.Area == "Rolling Mill 2")
-                    .Select(x => new { x.HeatNo, x.Area })
-                    .Distinct()
-                    .ToList();
-
-                ViewBag.HeatNo = new SelectList(heat);
-
                 var billetGradeList = repo.GetBilletGrade();
                 ViewBag.BilletGrade = new SelectList(billetGradeList, "ProductID", "SpecGrade");
                 ViewBag.GradeDataJson = JsonConvert.SerializeObject(billetGradeList);

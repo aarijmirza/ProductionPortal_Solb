@@ -1,4 +1,4 @@
-﻿@model DAL.Models.BilletBoardBLL
+@model DAL.Models.BilletBoardBLL
 @{
     ViewBag.Title =
         Model != null && Model.ID > 0
@@ -1154,8 +1154,9 @@
                 error:
                     function (xhr) {
 
-                        var message =
-                            'Unable to validate duplicate Heat No.';
+                        var message = xhr && xhr.status === 403
+                            ? 'You do not have permission to validate or save Billet Boarding.'
+                            : 'Unable to validate Heat No. Please try again.';
 
 
                         if (

@@ -34,9 +34,10 @@ namespace ProductionPortal_Solb.Controllers
             DateTime selectedDate = (reportDate ?? DateTime.Today).Date;
             var model = id.GetValueOrDefault() > 0
                 ? repo.GetSupplyChainDailyByID(id.Value)
-                : repo.GetSupplyChainDailyByDate(selectedDate);
+                : repo.GetSupplyChainDailyByDate(selectedDate, includePreviousDay: true);
 
-            if (model != null && model.ID > 0)
+            if (model != null && model.ID > 0 &&
+                (id.GetValueOrDefault() > 0 || model.ReportDate?.Date == selectedDate))
             {
                 model.ReceivedMaterials = repo.GetReceivedMaterials(model.ID);
                 return View(model);
@@ -48,7 +49,7 @@ namespace ProductionPortal_Solb.Controllers
                 return RedirectToAction("List");
             }
 
-            model = repo.GetSupplyChainDailyByDate(selectedDate.AddDays(-1)) ?? new SupplyChainDailyBLL();
+            model = model ?? new SupplyChainDailyBLL();
             if (model.ID > 0)
                 ViewBag.PrefillDate = model.ReportDate;
 

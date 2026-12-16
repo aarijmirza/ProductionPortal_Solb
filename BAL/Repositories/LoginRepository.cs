@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
@@ -28,11 +28,12 @@ namespace BAL.Repositories
                 SqlParameter[] p = new SqlParameter[2];
                 p[0] = new SqlParameter("@email", username);
                 p[1] = new SqlParameter("@password", password);
-                _ds = (new DBHelper().GetDatasetFromSP)("sp_authenticateUser_admin", p);
-                if (_ds != null)
+                var result = (new DBHelper().GetDatasetFromSP)("sp_authenticateUser_admin", p);
+                if (result != null)
                 {
-                    repo = JArray.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(_ds.Tables[0])).ToObject<List<UserBLL>>().FirstOrDefault();
-                    repo.UserRole = JArray.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(_ds.Tables[1])).ToObject<List<UserRoleBLL>>();
+                    repo = JArray.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(result.Tables[0])).ToObject<List<UserBLL>>().FirstOrDefault();
+                    if (repo == null) return null;
+                    repo.UserRole = JArray.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(result.Tables[1])).ToObject<List<UserRoleBLL>>();
                 }
             }
             catch (Exception ex)

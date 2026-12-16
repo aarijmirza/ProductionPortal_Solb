@@ -1,6 +1,6 @@
-﻿
+
 @{
-    ViewBag.Title = "list";
+    ViewBag.Title = "Users";
 }
 
 <!-- Start XP Breadcrumbbar -->
@@ -50,16 +50,26 @@
             <div class="card m-b-30">
 
                 <div class="card-header bg-white">
-                    <h5 class="card-title text-black"></h5>
                     <a href="@Url.Action("add","User")" class="btn btn-primary">Add User</a>
                 </div>
 
                 <div class="card-body">
 
+                    @using (Html.BeginForm("AssignRole", "User", FormMethod.Post, new { id = "bulkRoleForm", @class = "form-inline mb-3" }))
+                    {
+                        @Html.AntiForgeryToken()
+                        <label for="bulkRoleId" class="mr-2">Assign role</label>
+                        @Html.DropDownList("roleId", (SelectList)ViewBag.BulkRoles, "-- Select role --", new { id = "bulkRoleId", @class = "form-control mr-2", required = "required" })
+                        <button id="bulkRoleSubmit" type="submit" class="btn btn-primary mr-2" disabled>Assign to selected</button>
+                        <span id="selectedUserCount" class="text-muted" aria-live="polite">0 users selected</span>
+                    }
+
+
                     <div class="table-responsive">
-                        <table class="table">
+                        <table id="userTable" class="table table-bordered table-striped table-hover w-100">
                             <thead>
                                 <tr>
+                                    <th scope="col" class="text-center"><input type="checkbox" id="selectPageUsers" aria-label="Select eligible users on this page" /></th>
                                     <th scope="col">Name</th>
                                     <th scope="col">Email</th>
                                     <th scope="col">Role Name</th>
@@ -71,6 +81,12 @@
                                 @foreach (DAL.Models.UserBLL item in Model)
                                 {
                                     <tr>
+                                        <td class="text-center">
+                                            @if (item.StatusID == 1 && !string.Equals(item.RoleName, "Administrator", StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <input type="checkbox" class="select-user" value="@item.ID" aria-label="Select @item.Name" />
+                                            }
+                                        </td>
                                         <th scope="row" style=" vertical-align: middle;">@item.Name</th>
                                         <td>@item.Email</td>
                                         <td>@item.RoleName</td>
@@ -81,21 +97,24 @@
                                             }
                                             else
                                             {
-                                                <b class="badge badge-danger">De Active</b>
+                                                <b class="badge badge-danger">Inactive</b>
 
                                             }
                                         </td>
                                         <td>
-                                            <div class="btn-group btn-group-sm" style="float: none;">
-                                                <button type="button" class="tabledit-edit-button btn btn-sm btn-info" style="float: none; margin: 5px; background-color: #703ce6; ">
-                                                    <span class="ti-pencil">
-                                                    </span>
-                                                </button>
-                                                <button type="button" onclick="Delete(@item.ID);" class="tabledit-delete-button btn btn-sm btn-info active" style="float: none; margin: 5px;">
-                                                    <span class="ti-trash">
-                                                    </span>
-                                                </button>
-                                            </div>
+                                            @if (item.StatusID == 1)
+                                            {
+                                                <a href="@Url.Action("add", new { id = item.ID })" class="btn btn-sm btn-info">Edit</a>
+                                                if (!string.Equals(item.RoleName, "Administrator", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    using (Html.BeginForm("Delete", null, FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Deactivate this record?');" }))
+                                                    {
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="id" value="@item.ID" />
+                                                        <button type="submit" class="btn btn-sm btn-danger">Deactivate</button>
+                                                    }
+                                                }
+                                            }
                                         </td>
                                     </tr>
                                 }
@@ -110,3 +129,83 @@
     <!-- End XP Row -->
 </div>
 <!-- End XP Contentbar -->
+
+@section scripts {
+    <script>
+        $(function () {
+            var table = $('#userTable').DataTable({
+                pageLength: 10,
+                lengthMenu: [10, 25, 50, 100],
+                order: [[1, 'asc']],
+                columnDefs: [{ targets: [0, -1], orderable: false, searchable: false }],
+                language: {
+                    search: 'Search users:',
+                    emptyTable: 'No users available.'
+                }
+            });
+
+            var selected = new Set();
+            var pageToggle = document.getElementById('selectPageUsers');
+            var form = document.getElementById('bulkRoleForm');
+            var role = document.getElementById('bulkRoleId');
+            var submit = document.getElementById('bulkRoleSubmit');
+            var count = document.getElementById('selectedUserCount');
+
+            function pageCheckboxes() {
+                return $(table.rows({ page: 'current' }).nodes()).find('.select-user');
+            }
+
+            function refreshSelection() {
+                var boxes = pageCheckboxes();
+                var checkedOnPage = 0;
+                boxes.each(function () {
+                    this.checked = selected.has(this.value);
+                    if (this.checked) checkedOnPage++;
+                });
+
+                pageToggle.disabled = boxes.length === 0;
+                pageToggle.checked = boxes.length > 0 && checkedOnPage === boxes.length;
+                pageToggle.indeterminate = checkedOnPage > 0 && checkedOnPage < boxes.length;
+                submit.disabled = selected.size === 0 || !role.value;
+                count.textContent = selected.size + (selected.size === 1 ? ' user selected' : ' users selected');
+            }
+
+            function setSelected(id, checked) {
+                if (checked) selected.add(id);
+                else selected.delete(id);
+            }
+
+            $('#userTable').on('change', '.select-user', function () {
+                setSelected(this.value, this.checked);
+                refreshSelection();
+            });
+
+            pageToggle.addEventListener('change', function () {
+                var checked = pageToggle.checked;
+                pageCheckboxes().each(function () { setSelected(this.value, checked); });
+                refreshSelection();
+            });
+
+            role.addEventListener('change', refreshSelection);
+            table.on('draw', refreshSelection);
+            refreshSelection();
+
+            form.addEventListener('submit', function (event) {
+                if (!selected.size || !role.value ||
+                    !window.confirm('Assign ' + role.options[role.selectedIndex].text + ' to ' + selected.size + ' selected user(s)?')) {
+                    event.preventDefault();
+                    return;
+                }
+
+                form.querySelectorAll('input[name="userIds"]').forEach(function (input) { input.remove(); });
+                selected.forEach(function (id) {
+                    var input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'userIds';
+                    input.value = id;
+                    form.appendChild(input);
+                });
+            });
+        });
+    </script>
+}

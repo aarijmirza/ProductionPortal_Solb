@@ -1,4 +1,5 @@
-﻿@using System
+@using System
+@using ProductionPortal_Solb.Controllers
 
 @{
     string selectedDate = Convert.ToString(Session["RM_Date"]);
@@ -179,7 +180,26 @@
                 <div class="xp-navigationbar">
                     <ul class="xp-vertical-menu">
 
-                        @if (isWBOperator)
+                        @{
+                            var allowedForms = Context.Items["PortalFormControllers"] as string[];
+                        }
+                        @if (allowedForms != null)
+                        {
+                            if (!PortalFormAccess.HasPermission(allowedForms, "Home", "Detail"))
+                            {
+                                <li><a href="@Url.Action("Index", "Home")">Dashboard</a></li>
+                            }
+                            foreach (var form in PortalFormAccess.Forms.Keys.OrderBy(name => name))
+                            {
+                                string controller;
+                                string action;
+                                if (PortalFormAccess.TryGetMenuRoute(allowedForms, form, out controller, out action))
+                                {
+                                    <li><a href="@Url.Action(action, controller)">@PortalFormAccess.GetDisplayName(form)</a></li>
+                                }
+                            }
+                        }
+                        else if (isWBOperator)
                         {
                             <li>
                                 <a href="javascript:void(0);">
@@ -394,7 +414,7 @@
                                         else
                                         {
                                             <li style="color:#dc3545; padding:10px 20px; font-size:12px; font-weight:700;">
-                                                ⚠ Please select Rolling Mill shift first
+                                                &#9888; Please select Rolling Mill shift first
                                             </li>
                                         }
                                     </ul>
@@ -418,7 +438,7 @@
                             }
 
                             @* SUPPLY CHAIN - Only Admin and Supply Chain *@
-                            if (isAdmin || isSupplyChain)
+                            if (isAdmin || isSupplyChain || isUser || isSteelMaking)
                             {
                                 <li>
                                     <a href="javascript:void(0);">
@@ -429,13 +449,13 @@
                                         <li><a href="@Url.Action("list", "SupplyChain")">SUPPLY CHAIN REPORT</a></li>
                                     </ul>
 
-                                    <ul class="xp-vertical-submenu">
+                                    @*<ul class="xp-vertical-submenu">
                                         <li><a href="@Url.Action("add", "Stock")">MATERIAL STOCK</a></li>
                                     </ul>
 
                                     <ul class="xp-vertical-submenu">
                                         <li><a href="@Url.Action("Stocklist", "Stock")">SUPPLY CHAIN STOCK</a></li>
-                                    </ul>
+                                    </ul>*@
                                 </li>
                             }
 
@@ -518,7 +538,7 @@
             <!-- Start XP Footerbar -->
             <div class="xp-footerbar">
                 <footer class="footer">
-                    <p class="mb-0">© 2025 Solb Steel - All Rights Reserved.</p>
+                    <p class="mb-0">&copy; 2025 Solb Steel - All Rights Reserved.</p>
                 </footer>
             </div>
             <!-- End XP Footerbar -->

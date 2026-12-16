@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,6 +10,7 @@ namespace DAL.Models
     {
         public int ID { get; set; }
         public string RoleName { get; set; }
+        public string FormControllers { get; set; }
         public int StatusID { get; set; }
         public DateTime CreatedDate { get; set; }
         public string CreatedBy { get; set; }

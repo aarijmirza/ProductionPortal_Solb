@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using Newtonsoft.Json;
 using System;
@@ -171,6 +171,9 @@ namespace ProductionPortal_Solb.Controllers
             {
                 int affectedRows =
                     repo.Delete(id, GetCurrentUser());
+
+                if (affectedRows <= 0)
+                    return Json(new { success = false, message = "Billet Boarding was not found or is already inactive." });
 
                 return Json(
                     new
