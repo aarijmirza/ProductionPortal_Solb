@@ -200,12 +200,12 @@ namespace ProductionPortal_Solb.Controllers
             FinishedProductShiftSummaryReport FurnaceChargingDischargingSummary PrintMTC Charging Discharging KPIlist
             ShiftProduction RMConsumptionlist BundleSection Stocklist Inspectionlist InspectionRMlist
             SlagByProductList SlagByProductDetail SlagByProductPDF HBIDRIlist HBIDRIAnalysisDetail HBIDRIAnalysisPDF
-            BilletBoardPDF Boardingdetails Chemistrydetails QCInspectionRM HeatChemistry castmillCertificate");
+            BilletBoardPDF Boardingdetails Chemistrydetails QCInspectionRM HeatChemistry castmillCertificate EhssReport EhssInput");
 
         private static readonly HashSet<string> LookupActions = ActionSet(@"
             GetProductionByDate GetEquipmentByArea GetBoardingDetails GetChemistryByHeat GetMTCDetails
             GetMTCRowsJson CheckDuplicateHeatNos CheckDuplicateHeatNosForBilletSave GetBilletBoardingByHeat
-            GetChargingByHeat GetShiftMessage SetSelectedDateAjax SetSelectedShift");
+            GetChargingByHeat GetShiftMessage SetSelectedDateAjax SetSelectedShift GetDailyTargetByDate");
 
         private static readonly HashSet<string> CreateActions = ActionSet(@"
             SMPadd EAFadd LFadd AddSmpEquipment AddEntry AddDelayPopupDetail CreateNew
@@ -213,7 +213,7 @@ namespace ProductionPortal_Solb.Controllers
             AddShiftProduction stockadd");
 
         private static readonly HashSet<string> SharedSaveActions = ActionSet(@"
-            SaveDaily UploadExcel InsertMaintenanceAnalysis RMHourlyDischarge SaveHeader");
+            SaveDaily UploadExcel InsertMaintenanceAnalysis RMHourlyDischarge SaveHeader EhssSave");
 
         private static HashSet<string> ActionSet(string names) =>
             new HashSet<string>(names.Split((char[])null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
@@ -307,6 +307,19 @@ namespace ProductionPortal_Solb.Controllers
                 return;
             }
 
+            // Reports opened from the SMP Reports / Rolling Mill Reports pages run on other controllers.
+            // The report page's Detail permission covers them.
+            string reportPage;
+            if (ReportPageActions.TryGetValue(controller + "/" + action, out reportPage) &&
+                HasPermission(grants, reportPage, "Detail"))
+                return;
+
+            // The extra delay-detail popup is used by both the SMP and the Rolling Mill delay pages.
+            string[] sharedModules;
+            if (SharedAddActions.TryGetValue(controller + "/" + action, out sharedModules) &&
+                sharedModules.Any(shared => HasPermission(grants, shared, "Add")))
+                return;
+
             bool sharedMechanicalLookup = module == "QCInspection" && LookupActions.Contains(action) &&
                 new[] { "Detail", "Add", "Edit" }.Any(operation => HasPermission(grants, "RMMechanical", operation));
             bool stockSave = module == "MaterialStock" &&
@@ -316,6 +329,21 @@ namespace ProductionPortal_Solb.Controllers
             if (!sharedMechanicalLookup && (!Forms.ContainsKey(module) || !CanExecute(context, grants, module, action)))
                 context.Result = new HttpStatusCodeResult(403);
         }
+
+        private static readonly IReadOnlyDictionary<string, string> ReportPageActions =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "Reporting/ShiftProductionReport", "RMReports" },
+                { "Meltshop/DailyHeatSummary", "SMPReports" },
+                { "Meltshop/LFDailyHeatSummary", "SMPReports" },
+                { "CCM/CCMDailyHeatSummary", "SMPReports" }
+            };
+
+        private static readonly IReadOnlyDictionary<string, string[]> SharedAddActions =
+            new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "Delay/AddDelayPopupDetail", new[] { "Delay", "RollingMillDelay" } }
+            };
 
         private static readonly IReadOnlyDictionary<string, string> SidebarActions =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

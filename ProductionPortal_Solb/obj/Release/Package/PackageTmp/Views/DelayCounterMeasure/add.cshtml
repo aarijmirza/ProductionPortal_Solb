@@ -555,8 +555,12 @@
                                                 <option value="Open" selected="@(editCountermeasure?.CounterMeasureStatus == "Open" ? "selected" : null)">Open</option>
                                                 <option value="In Progress" selected="@(editCountermeasure?.CounterMeasureStatus == "In Progress" ? "selected" : null)">In Progress</option>
                                                 <option value="Closed" selected="@(editCountermeasure?.CounterMeasureStatus == "Closed" ? "selected" : null)">Closed</option>
-                                                <option value="Overdue" selected="@(editCountermeasure?.CounterMeasureStatus == "Overdue" ? "selected" : null)">Overdue</option>
+                                                @if (editCountermeasure?.CounterMeasureStatus == "Overdue")
+                                                {
+                                                    <option value="Overdue" selected="selected">Overdue</option>
+                                                }
                                             </select>
+                                            <small class="status-hint text-muted d-block mt-1" style="font-size:11px;"></small>
                                         </div>
                                     </div>
 
@@ -740,8 +744,8 @@
                                     <option value="Open" selected="@(editCountermeasure?.CounterMeasureStatus == "Open" ? "selected" : null)">Open</option>
                                     <option value="In Progress" selected="@(editCountermeasure?.CounterMeasureStatus == "In Progress" ? "selected" : null)">In Progress</option>
                                     <option value="Closed" selected="@(editCountermeasure?.CounterMeasureStatus == "Closed" ? "selected" : null)">Closed</option>
-                                    <option value="Overdue" selected="@(editCountermeasure?.CounterMeasureStatus == "Overdue" ? "selected" : null)">Overdue</option>
                                 </select>
+                                <small class="status-hint text-muted d-block mt-1" style="font-size:11px;"></small>
                             </div>
                         </div>
 
@@ -806,22 +810,35 @@
             updateRemoveButtons();
         });
 
+        // Status: only CMD Admin can change it, and only after every field and the evidence are filled.
+        var canChangeStatus = @(ViewBag.CanChangeStatus == true ? "true" : "false");
+        var statusFieldLabels = {
+            CounterMeasure: "Countermeasure", SAPOrderNo: "SAP Order No.", SubOrderNumber: "Sub Order Number",
+            Responsible: "Responsible", TargetDate: "Target Date", EvidenceForCompletion: "Evidence for Completion"
+        };
+
         function updateStatusDropdown(entry) {
             var status = entry.find(".counter-status");
+            var hint = entry.find(".status-hint");
             if (status.data("initial-status") === undefined) status.data("initial-status", status.val());
-            var fields = ["CounterMeasure", "SAPOrderNo", "SubOrderNumber", "Responsible",
-                "TargetDate", "EvidenceForCompletion"];
-            if (status.val() !== "Closed") {
-                fields.push("ReasonForNotClosing");
+
+            if (!canChangeStatus) {
+                status.prop("disabled", true);
+                hint.text("Only CMD Admin can change the status.");
+                return;
             }
 
-            var complete = fields.every(function (field) {
-                return (entry.find("[name$='." + field + "']").val() || "").trim().length > 0;
-            });
+            var missing = Object.keys(statusFieldLabels).filter(function (field) {
+                return (entry.find("[name$='." + field + "']").val() || "").trim().length === 0;
+            }).map(function (field) { return statusFieldLabels[field]; });
+
             var evidence = entry.find(".evidence-file")[0];
             var hasEvidence = evidence && (evidence.files.length > 0 ||
                 evidence.getAttribute("data-existing-evidence") === "true");
-            status.prop("disabled", !complete || !hasEvidence);
+            if (!hasEvidence) missing.push("Evidence Attachment");
+
+            status.prop("disabled", missing.length > 0);
+            hint.text(missing.length > 0 ? "Fill to unlock status: " + missing.join(", ") : "");
         }
 
         $("#counterMeasureForm").on("input change", ".countermeasure-entry :input", function () {
@@ -967,6 +984,18 @@
             if (incompleteStatusChange) {
                 event.preventDefault();
                 Swal.fire("Complete the countermeasure fields and attach evidence before saving a status change.");
+                return false;
+            }
+
+            var missingReason = form.find(".counter-status:enabled").toArray().some(function (select) {
+                var status = $(select);
+                var entry = status.closest(".countermeasure-entry");
+                return status.val() !== status.data("initial-status") && status.val() !== "Closed" &&
+                    (entry.find("[name$='.ReasonForNotClosing']").val() || "").trim().length === 0;
+            });
+            if (missingReason) {
+                event.preventDefault();
+                Swal.fire("Enter the Reason for Not Closing when the status is not Closed.");
                 return false;
             }
 

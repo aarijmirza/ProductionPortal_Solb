@@ -1882,7 +1882,8 @@
             color: rgba(255,255,255,.8);
         }
 
-        .rm-field input {
+        .rm-field input,
+        .rm-field select {
             height: 34px;
             border: none;
             border-radius: 9px;
@@ -2163,6 +2164,10 @@
         DateTime rmMonthStart = new DateTime(rmToday.Year, rmToday.Month, 1);
         string rmPlantFilter = Convert.ToString(ViewBag.SelectedPlant);
         string rmShiftFilter = Convert.ToString(ViewBag.SelectedShift);
+        string rmPlantCompact = new string((rmPlantFilter ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        string rmPlantKey = rmPlantCompact == "" || rmPlantCompact == "ALL" || rmPlantCompact == "ALLPLANTS" ? ""
+            : rmPlantCompact == "RM2" || rmPlantCompact == "RM02" || rmPlantCompact == "ROLLINGMILL2" || rmPlantCompact == "ROLLINGMILL02" ? "RM2"
+            : "RM1";
         string rmPlantText = Convert.ToString(ViewBag.ReportPlant ?? ViewBag.Plant);
         string rmShiftText = Convert.ToString(ViewBag.ReportShift);
         string rmTeamText = Convert.ToString(ViewBag.ReportTeam);
@@ -2205,10 +2210,6 @@
 
         <div class="rm-hero-right no-print">
             <form method="get" action="@Url.Action("ShiftProductionDashboard", "Reporting")" class="rm-filter">
-                @if (!string.IsNullOrWhiteSpace(rmPlantFilter))
-                {
-                    <input type="hidden" name="plant" value="@rmPlantFilter" />
-                }
                 @if (!string.IsNullOrWhiteSpace(rmShiftFilter))
                 {
                     <input type="hidden" name="shift" value="@rmShiftFilter" />
@@ -2223,6 +2224,17 @@
                     <label class="rm-field">
                         <span>To</span>
                         <input type="date" name="todate" value="@rmTo.ToString("yyyy-MM-dd")" />
+                    </label>
+                </div>
+
+                <div class="rm-filter-row">
+                    <label class="rm-field">
+                        <span>Plant</span>
+                        <select name="plant">
+                            <option value="" @(rmPlantKey == "" ? "selected" : "")>All Plants (RM1 + RM2)</option>
+                            <option value="Rolling Mill 1" @(rmPlantKey == "RM1" ? "selected" : "")>Rolling Mill 1</option>
+                            <option value="Rolling Mill 2" @(rmPlantKey == "RM2" ? "selected" : "")>Rolling Mill 2</option>
+                        </select>
                     </label>
                 </div>
 
@@ -2675,7 +2687,7 @@
                 <div class="card-header">
                     Delay Budget vs Actual (%)
                     <small class="text-muted">
-                        (@(ViewBag.TargetMonth ?? "-") @(ViewBag.TargetYear ?? "") &middot; @(rollingMillTarget.ID <= 0 ? "Target unavailable" : rollingMillTarget.Plant == "RM1" ? "Rolling Mill 1 target" : rollingMillTarget.Plant == "RM2" ? "Rolling Mill 2 target" : "Shared target"))
+                        (@(ViewBag.TargetMonth ?? "-") @(ViewBag.TargetYear ?? "") &middot; @(rollingMillTarget.ID <= 0 ? "Target unavailable" : rollingMillTarget.Plant == "RM1" ? "Rolling Mill 1 target" : rollingMillTarget.Plant == "RM2" ? "Rolling Mill 2 target" : rollingMillTarget.Plant == "ALL" ? "RM1 + RM2 combined target" : "Shared target"))
                     </small>
                 </div>
                 <div class="card-body">

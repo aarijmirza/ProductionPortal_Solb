@@ -682,6 +682,22 @@ namespace ProductionPortal_Solb.Controllers
                     if (!(delay.TotalDuration >= 60))
                         model.FailureReportStatus = null;
 
+                    // A Failure Report can be Closed / Completed only when every countermeasure of this delay is Closed.
+                    string reportStatus = (model.FailureReportStatus ?? "").Trim();
+                    if (reportStatus.Equals("Closed", StringComparison.OrdinalIgnoreCase) ||
+                        reportStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var counterMeasures = new DelayCounterMeasureRepository().GetByPlantDelayID(delayID, "SteelMaking");
+                        int notClosed = counterMeasures.Count(x => !string.Equals(
+                            (x.CounterMeasureStatus ?? "").Trim(), "Closed", StringComparison.OrdinalIgnoreCase));
+                        if (counterMeasures.Count == 0)
+                            throw new InvalidOperationException("Failure Report Status cannot be " + reportStatus +
+                                " because no countermeasure has been saved for this delay yet. Save the countermeasures and close them first.");
+                        if (notClosed > 0)
+                            throw new InvalidOperationException("Failure Report Status cannot be " + reportStatus + " because " +
+                                notClosed + " of " + counterMeasures.Count + " countermeasure(s) of this delay are not Closed yet.");
+                    }
+
                     string path = SaveFailureAnalysisFile(FailureAnalysisFile, delayID);
                     try
                     {
@@ -1683,6 +1699,36 @@ namespace ProductionPortal_Solb.Controllers
 
 
         // Maps tracker Plant / SourceType values to SMP, RM1 or RM2.
+        // Countermeasure status in three groups: Closed, In Progress, everything else (Open, Overdue, blank) = Open.
+        private static string CounterMeasureStatusGroup(string status)
+        {
+            string value = (status ?? "").Trim();
+            if (value.Equals("Closed", StringComparison.OrdinalIgnoreCase))
+                return "Closed";
+            if (value.Equals("In Progress", StringComparison.OrdinalIgnoreCase))
+                return "In Progress";
+            return "Open";
+        }
+
+        // Open = no countermeasure yet, or none started; In Progress = some started or partly closed;
+        // Closed = every countermeasure of the delay is Closed.
+        private static string DeriveSmpReportStatus(IEnumerable<CounterMeasureFollowupVM> delayRows)
+        {
+            var statuses = delayRows
+                .Where(x => x.CounterMeasureID > 0)
+                .Select(x => (x.Status ?? "").Trim())
+                .ToList();
+
+            if (statuses.Count == 0)
+                return "Open";
+            if (statuses.All(s => s.Equals("Closed", StringComparison.OrdinalIgnoreCase)))
+                return "Closed";
+            if (statuses.Any(s => s.Equals("In Progress", StringComparison.OrdinalIgnoreCase) ||
+                                  s.Equals("Closed", StringComparison.OrdinalIgnoreCase)))
+                return "In Progress";
+            return "Open";
+        }
+
         private static string NormalizeTrackerPlant(string plant, string sourceType = null)
         {
             string value = (plant ?? "").Trim().ToUpperInvariant().Replace(" ", "");
@@ -1743,6 +1789,17 @@ namespace ProductionPortal_Solb.Controllers
                 string plantFilter = NormalizeTrackerPlant(plant);
                 string statusFilter = (status ?? "").Trim();
 
+                // SMP: the report status of a delay comes only from its countermeasures
+                // (Closed = every countermeasure Closed). The stored Failure Report Status is not used here.
+                foreach (var delayRows in allRows
+                    .Where(x => NormalizeTrackerPlant(x.Plant, x.SourceType) == "SMP")
+                    .GroupBy(x => x.DelayID))
+                {
+                    string derived = DeriveSmpReportStatus(delayRows);
+                    foreach (var row in delayRows)
+                        row.FailureReportStatus = derived;
+                }
+
                 List<CounterMeasureFollowupVM> model =
                     allRows
                         .Where(x =>
@@ -1756,21 +1813,13 @@ namespace ProductionPortal_Solb.Controllers
                             NormalizeTrackerPlant(x.Plant, x.SourceType) == plantFilter)
                         .Where(x =>
                             statusFilter.Length == 0 ||
-                            (plantFilter == "SMP"
-                                ? string.Equals((x.FailureReportStatus ?? "").Trim(), statusFilter,
-                                    StringComparison.OrdinalIgnoreCase)
-                                : x.CounterMeasureID > 0 && string.Equals(
-                                    string.IsNullOrWhiteSpace(x.Status) ? "Open" : x.Status.Trim(),
-                                    statusFilter, StringComparison.OrdinalIgnoreCase)))
+                            (x.CounterMeasureID > 0 && string.Equals(
+                                CounterMeasureStatusGroup(x.Status), statusFilter,
+                                StringComparison.OrdinalIgnoreCase)))
                         .ToList();
 
                 // SMP summary = Failure Report Status by delay, counted directly
                 // from SMPDelayDaywise by sp_GetSMPAgencyReportSummary.
-                if (plantFilter == "SMP")
-                {
-                    ViewBag.SmpAgencySummary =
-                        repo.GetSmpAgencyReportSummary(fromDate, toDate, status);
-                }
 
                 ViewBag.FromDate =
                     fromDate.HasValue

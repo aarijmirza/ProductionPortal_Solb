@@ -392,6 +392,20 @@ namespace ProductionPortal_Solb.Controllers
             }
         }
 
+        // Saved RM1 / RM2 daily targets for one date (used to show existing values on the Daily Target form).
+        [HttpGet]
+        public JsonResult GetDailyTargetByDate(DateTime date)
+        {
+            var rm1 = dailyTargetRepo.GetByDate(date.Date, "RM1");
+            var rm2 = dailyTargetRepo.GetByDate(date.Date, "RM2");
+
+            return Json(new
+            {
+                RM1 = rm1 == null ? null : new { production = rm1.DailyProductionTarget, fuel = rm1.FuelConsumption },
+                RM2 = rm2 == null ? null : new { production = rm2.DailyProductionTarget, fuel = rm2.FuelConsumption }
+            }, JsonRequestBehavior.AllowGet);
+        }
+
         [HttpGet]
         public ActionResult EditDaily(int id)
         {

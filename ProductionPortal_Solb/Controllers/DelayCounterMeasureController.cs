@@ -80,6 +80,7 @@ namespace ProductionPortal_Solb.Controllers
                 }
 
                 ViewBag.Source = source;
+                ViewBag.CanChangeStatus = CanChangeStatus();
                 ViewBag.FailureReport = new DelayRespository().GetFailureAnalysisFileByDelayID(plantDelayID, source);
                 ViewBag.Analysis =
                     analysis;
@@ -191,6 +192,8 @@ namespace ProductionPortal_Solb.Controllers
 
                     var file = Request.Files["EvidenceFiles[" + index + "]"];
                     var previousStatus = current?.CounterMeasureStatus ?? "Open";
+                    if (!string.Equals(status, previousStatus, StringComparison.OrdinalIgnoreCase) && !CanChangeStatus())
+                        throw new ArgumentException("Only CMD Admin can change the countermeasure status.");
                     if (!string.Equals(status, previousStatus, StringComparison.OrdinalIgnoreCase) &&
                         (string.IsNullOrWhiteSpace(item.SAPOrderNo) ||
                          string.IsNullOrWhiteSpace(item.SubOrderNumber) ||
@@ -480,6 +483,12 @@ namespace ProductionPortal_Solb.Controllers
             return "RollingMill";
         }
 
+
+        // Only CMD Admin (and Administrator) may change a countermeasure status.
+        private bool CanChangeStatus()
+        {
+            return User != null && (User.IsInRole("CMD Admin") || User.IsInRole("Administrator"));
+        }
 
         private string GetCurrentUser()
         {

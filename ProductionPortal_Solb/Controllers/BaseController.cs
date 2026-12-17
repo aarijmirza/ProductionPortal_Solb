@@ -17,8 +17,10 @@ namespace ProductionPortal_Solb.Controllers
             var today = DateTime.Today;
             var tomorrow = today.AddDays(1);
 
-            ViewBag.HasRollingMillTodayData = repo.RollingMillDetails()
-                .Any(x => x.Date >= today && x.Date < tomorrow);
+            // Same result as RollingMillDetails().Any(today..tomorrow), but only
+            // asks the database for one row instead of loading the whole table
+            // on every request.
+            ViewBag.HasRollingMillTodayData = repo.HasRollingMillDetailsForDate(today);
         }
         protected override void OnActionExecuting(ActionExecutingContext filterContext)
         {

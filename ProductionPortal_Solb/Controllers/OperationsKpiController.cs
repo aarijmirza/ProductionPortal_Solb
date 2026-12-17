@@ -56,6 +56,9 @@ namespace ProductionPortal_Solb.Controllers
             return RedirectToAction("Index", new { year, month, department });
         }
 
+        // Excel in the company "Scorecard measuring by KPIs" layout:
+        // one row per KPI, Target / Actual for every month of the selected year.
+        // Values come from BuildReport, the same as the page shows.
         [HttpGet]
         public ActionResult Download(int year, int month, string department)
         {
@@ -63,51 +66,170 @@ namespace ProductionPortal_Solb.Controllers
             if (!period.HasValue)
                 return new HttpStatusCodeResult(400, "Invalid KPI month.");
 
-            var report = BuildReport(period.Value, department);
+            var months = Enumerable.Range(1, 12)
+                .Select(m => BuildReport(new DateTime(year, m, 1), department))
+                .ToList();
+            var baseReport = months[period.Value.Month - 1];
+
+            var headerFill = Color.FromArgb(204, 51, 0);     // CC3300
+            var departmentFill = Color.FromArgb(192, 0, 0);  // C00000
+            var groupFill = Color.FromArgb(242, 220, 219);
+            var selectedFill = Color.FromArgb(255, 242, 204);
+
+            const int firstMonthColumn = 5;                   // column E
+            int lastColumn = firstMonthColumn + 12 * 2 - 1;   // column AB
+
             using (var package = new ExcelPackage())
             {
-                var sheet = package.Workbook.Worksheets.Add("Operations KPI");
-                sheet.Cells[1, 1, 1, 8].Merge = true;
-                sheet.Cells[1, 1].Value = "Operations KPI | " + report.Period.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
-                sheet.Cells[1, 1].Style.Font.Size = 16;
-                var headers = new[] { "Department", "Category", "KPI", "Unit", "Annual Target", "Monthly Target", "Monthly Actual", "Source" };
-                for (int column = 0; column < headers.Length; column++)
-                    sheet.Cells[3, column + 1].Value = headers[column];
+                var sheet = package.Workbook.Worksheets.Add("Operation");
+                sheet.View.ShowGridLines = false;
 
-                int row = 4;
-                foreach (var metric in report.Metrics)
+                // ---- title block ----
+                sheet.Cells[2, 2, 2, 5].Merge = true;
+                sheet.Cells[2, 2].Value = "SOLB STEEL COMPANY";
+                sheet.Cells[3, 2, 3, 3].Merge = true;
+                sheet.Cells[3, 2].Value = "Scorecard measuring by KPIs";
+                sheet.Cells[3, 4].Value = "Year";
+                sheet.Cells[3, 5].Value = year;
+                sheet.Cells[4, 2, 4, 3].Merge = true;
+                sheet.Cells[4, 2].Value = "Department : " + (baseReport.Department ?? "Operation (Op)");
+                sheet.Cells[4, 4].Value = "Month";
+
+                for (int m = 0; m < 12; m++)
                 {
-                    sheet.Cells[row, 1].Value = metric.Department;
-                    sheet.Cells[row, 2].Value = metric.Group;
-                    sheet.Cells[row, 3].Value = metric.Label;
-                    sheet.Cells[row, 4].Value = metric.Unit;
-                    sheet.Cells[row, 5].Value = metric.AnnualTarget;
-                    sheet.Cells[row, 6].Value = metric.MonthlyTarget;
-                    sheet.Cells[row, 7].Value = metric.Actual;
-                    sheet.Cells[row, 8].Value = metric.Automatic
-                        ? (metric.Actual.HasValue ? "Portal" : "No portal data")
-                        : (metric.Actual.HasValue ? "Manual" : "Pending entry");
-                    row++;
+                    int col = firstMonthColumn + m * 2;
+                    sheet.Cells[4, col, 4, col + 1].Merge = true;
+                    sheet.Cells[4, col].Value = CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(m + 1);
+                    sheet.Cells[6, col].Value = "Target";
+                    sheet.Cells[6, col + 1].Value = "Actual";
                 }
 
-                var header = sheet.Cells[3, 1, 3, headers.Length];
-                header.Style.Font.Bold = true;
-                header.Style.Font.Color.SetColor(Color.White);
-                header.Style.Fill.PatternType = ExcelFillStyle.Solid;
-                header.Style.Fill.BackgroundColor.SetColor(Color.FromArgb(126, 18, 50));
-                sheet.Cells[3, 1, row - 1, headers.Length].AutoFilter = true;
-                sheet.Cells[4, 5, row - 1, 7].Style.Numberformat.Format = "#,##0.######";
-                sheet.Cells[4, 3, row - 1, 3].Style.WrapText = true;
-                sheet.Cells[4, 1, row - 1, headers.Length].Style.VerticalAlignment = ExcelVerticalAlignment.Top;
-                sheet.DefaultRowHeight = 30;
-                var widths = new[] { 23, 35, 72, 16, 17, 17, 17, 20 };
-                for (int column = 0; column < widths.Length; column++)
-                    sheet.Column(column + 1).Width = widths[column];
+                sheet.Cells[6, 2].Value = "KPI Nomenclature";
+                sheet.Cells[6, 3].Value = "Unit";
+                sheet.Cells[6, 4].Value = "Annual Target";
 
-                sheet.View.FreezePanes(4, 1);
+                var titleBlock = sheet.Cells[2, 2, 4, 4];
+                titleBlock.Style.Font.Bold = true;
+                titleBlock.Style.Font.Size = 12;
+                sheet.Cells[2, 2].Style.Font.Size = 14;
+                sheet.Cells[2, 2, 3, 2].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                sheet.Cells[2, 2, 4, 3].Style.Border.BorderAround(ExcelBorderStyle.Thin);
+
+                foreach (var range in new[] { sheet.Cells[3, 5], sheet.Cells[4, firstMonthColumn, 4, lastColumn], sheet.Cells[6, 2, 6, lastColumn] })
+                {
+                    range.Style.Font.Bold = true;
+                    range.Style.Font.Color.SetColor(Color.White);
+                    range.Style.Fill.PatternType = ExcelFillStyle.Solid;
+                    range.Style.Fill.BackgroundColor.SetColor(headerFill);
+                    range.Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                    range.Style.VerticalAlignment = ExcelVerticalAlignment.Center;
+                }
+                sheet.Cells[4, firstMonthColumn, 4, lastColumn].Style.Font.Size = 13;
+
+                // selected month is marked in the month header
+                int selectedCol = firstMonthColumn + (period.Value.Month - 1) * 2;
+                sheet.Cells[4, selectedCol, 4, selectedCol + 1].Style.Fill.BackgroundColor.SetColor(departmentFill);
+
+                // ---- KPI rows ----
+                int row = 8;
+                Func<OperationsKpiMetric, decimal?, decimal?> excelValue = (metric, value) =>
+                    value.HasValue && metric.Unit == "%" ? value / 100m : value;
+
+                foreach (var departmentSection in baseReport.Metrics.GroupBy(metric => metric.Department))
+                {
+                    var deptRange = sheet.Cells[row, 2, row, lastColumn];
+                    sheet.Cells[row, 2].Value = departmentSection.Key;
+                    deptRange.Style.Font.Bold = true;
+                    deptRange.Style.Font.Size = 16;
+                    deptRange.Style.Font.Color.SetColor(Color.White);
+                    deptRange.Style.Fill.PatternType = ExcelFillStyle.Solid;
+                    deptRange.Style.Fill.BackgroundColor.SetColor(departmentFill);
+                    sheet.Row(row).Height = 24;
+                    row++;
+
+                    foreach (var group in departmentSection.GroupBy(metric => metric.Group))
+                    {
+                        var groupRange = sheet.Cells[row, 2, row, lastColumn];
+                        sheet.Cells[row, 2].Value = group.Key;
+                        groupRange.Style.Font.Bold = true;
+                        groupRange.Style.Font.Size = 12;
+                        groupRange.Style.Fill.PatternType = ExcelFillStyle.Solid;
+                        groupRange.Style.Fill.BackgroundColor.SetColor(groupFill);
+                        row++;
+
+                        foreach (var metric in group)
+                        {
+                            string numberFormat = metric.Unit == "%" ? "0.0%" : "#,##0.###";
+
+                            sheet.Cells[row, 2].Value = metric.Label;
+                            sheet.Cells[row, 3].Value = metric.Unit;
+                            sheet.Cells[row, 4].Value = excelValue(metric, metric.AnnualTarget);
+                            sheet.Cells[row, 4].Style.Font.Bold = true;
+                            sheet.Cells[row, 4].Style.Font.Color.SetColor(Color.FromArgb(0, 0, 255));
+
+                            for (int m = 0; m < 12; m++)
+                            {
+                                var monthMetric = months[m].Metrics.FirstOrDefault(x => x.Id == metric.Id);
+                                int col = firstMonthColumn + m * 2;
+                                if (monthMetric != null)
+                                {
+                                    sheet.Cells[row, col].Value = excelValue(metric, monthMetric.MonthlyTarget);
+                                    sheet.Cells[row, col + 1].Value = excelValue(metric, monthMetric.Actual);
+                                }
+                                sheet.Cells[row, col + 1].Style.Font.Bold = true;
+                            }
+
+                            sheet.Cells[row, 4, row, lastColumn].Style.Numberformat.Format = numberFormat;
+                            row++;
+                        }
+                    }
+                }
+
+                int lastRow = Math.Max(row - 1, 6);
+
+                // light shading on the selected month and borders on the whole table
+                if (lastRow >= 8)
+                {
+                    var selectedRange = sheet.Cells[8, selectedCol, lastRow, selectedCol + 1];
+                    foreach (var cell in selectedRange)
+                    {
+                        if (cell.Style.Fill.PatternType != ExcelFillStyle.Solid)
+                        {
+                            cell.Style.Fill.PatternType = ExcelFillStyle.Solid;
+                            cell.Style.Fill.BackgroundColor.SetColor(selectedFill);
+                        }
+                    }
+                }
+
+                var table = sheet.Cells[6, 2, lastRow, lastColumn];
+                table.Style.Border.Top.Style = ExcelBorderStyle.Thin;
+                table.Style.Border.Bottom.Style = ExcelBorderStyle.Thin;
+                table.Style.Border.Left.Style = ExcelBorderStyle.Thin;
+                table.Style.Border.Right.Style = ExcelBorderStyle.Thin;
+                sheet.Cells[8, 3, lastRow, lastColumn].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                sheet.Cells[8, 2, lastRow, 2].Style.WrapText = true;
+
+                sheet.Column(1).Width = 3;
+                sheet.Column(2).Width = 58;
+                sheet.Column(3).Width = 11;
+                sheet.Column(4).Width = 15;
+                for (int col = firstMonthColumn; col <= lastColumn; col++)
+                    sheet.Column(col).Width = 12;
+                sheet.Row(6).Height = 22;
+
+                sheet.View.FreezePanes(7, 3);
+                sheet.PrinterSettings.Orientation = eOrientation.Landscape;
+                sheet.PrinterSettings.FitToPage = true;
+                sheet.PrinterSettings.FitToWidth = 1;
+                sheet.PrinterSettings.FitToHeight = 0;
+
+                string fileName = string.Format(CultureInfo.InvariantCulture, "Operations_KPI_{0}{1}.xlsx",
+                    year,
+                    baseReport.Department == null ? "" : "_" + baseReport.Department.Replace(" ", "_"));
+
                 return File(package.GetAsByteArray(),
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    string.Format(CultureInfo.InvariantCulture, "Operations_KPI_{0:yyyy-MM}.xlsx", report.Period));
+                    fileName);
             }
         }
 

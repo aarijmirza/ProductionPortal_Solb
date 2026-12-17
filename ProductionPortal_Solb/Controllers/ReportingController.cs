@@ -673,7 +673,8 @@ namespace ProductionPortal_Solb.Controllers
                 /*
                  * Get latest applicable shift details
                  */
-                var shiftDetails = rm.RollingMillDetails()
+                var shiftDetails = rm.GetRollingMillDetailsByRange(selectedFromDate, selectedToDate)
+                    .OrderBy(x => x.ID) // same row order as the old full-table read
                     .Where(x =>
                         x.Date >= selectedFromDate &&
                         x.Date < selectedToDate.AddDays(1) &&
@@ -879,6 +880,52 @@ namespace ProductionPortal_Solb.Controllers
                     ? row.StartTime.Value + TimeSpan.FromDays(1) : row.StartTime)
                 .ThenBy(row => row.ID)
                 .ToList();
+        }
+
+        // Weighted average of the RM1 and RM2 monthly targets (used for "All plants").
+        private static RollingMillTargetsBLL CombineMillTargets(
+            RollingMillTargetsBLL rm1, RollingMillTargetsBLL rm2, decimal rm1Weight, decimal rm2Weight)
+        {
+            if (rm1 == null || rm2 == null)
+                return rm1 ?? rm2;
+
+            if (rm1Weight + rm2Weight <= 0)
+            {
+                rm1Weight = 1;
+                rm2Weight = 1;
+            }
+
+            var combined = new RollingMillTargetsBLL
+            {
+                ID = Math.Max(rm1.ID, rm2.ID),
+                Plant = "ALL",
+                Month = rm1.Month,
+                Year = rm1.Year
+            };
+
+            foreach (var property in typeof(RollingMillTargetsBLL).GetProperties())
+            {
+                if (!property.CanWrite || !property.Name.EndsWith("Target", StringComparison.Ordinal))
+                    continue;
+
+                if (property.PropertyType == typeof(decimal))
+                {
+                    decimal a = (decimal)property.GetValue(rm1);
+                    decimal b = (decimal)property.GetValue(rm2);
+                    property.SetValue(combined, Math.Round((a * rm1Weight + b * rm2Weight) / (rm1Weight + rm2Weight), 4));
+                }
+                else if (property.PropertyType == typeof(decimal?))
+                {
+                    var a = (decimal?)property.GetValue(rm1);
+                    var b = (decimal?)property.GetValue(rm2);
+                    if (a.HasValue && b.HasValue)
+                        property.SetValue(combined, (decimal?)Math.Round((a.Value * rm1Weight + b.Value * rm2Weight) / (rm1Weight + rm2Weight), 4));
+                    else
+                        property.SetValue(combined, a ?? b);
+                }
+            }
+
+            return combined;
         }
 
         public ActionResult ShiftProductionDashboard(
@@ -1293,14 +1340,33 @@ namespace ProductionPortal_Solb.Controllers
                     targetMonth,
                     targetYear,
                     monthlyTargetPlant
-                ) ?? new RollingMillTargetsBLL();
+                );
+
+            // All plants: when the month has no shared target, use the
+            // RM1 and RM2 targets, weighted by each mill's finished
+            // production in the selected range.
+            if (monthlyTarget == null && monthlyTargetPlant == null)
+            {
+                var rm1MonthTarget = targetRepo.GetByMonthYear(targetMonth, targetYear, "RM1");
+                var rm2MonthTarget = targetRepo.GetByMonthYear(targetMonth, targetYear, "RM2");
+                decimal rm1Weight = dischargedData
+                    .Where(row => normalizeRollingMillPlant(row.Plant) == "RM1")
+                    .Sum(row => Convert.ToDecimal(row.TheoriticalWeight));
+                decimal rm2Weight = dischargedData
+                    .Where(row => normalizeRollingMillPlant(row.Plant) == "RM2")
+                    .Sum(row => Convert.ToDecimal(row.TheoriticalWeight));
+                monthlyTarget = CombineMillTargets(rm1MonthTarget, rm2MonthTarget, rm1Weight, rm2Weight);
+            }
+
+            monthlyTarget = monthlyTarget ?? new RollingMillTargetsBLL();
 
             // =====================================================
             // REPORT HEADER + RANGE SHIFT MINUTES
             // =====================================================
 
             var shiftDetails =
-                rm.RollingMillDetails()
+                rm.GetRollingMillDetailsByRange(fromDate, toDate)
+                    .OrderBy(x => x.ID) // same row order as the old full-table read
                     .Where(x =>
                         x.Date >= fromDate &&
                         x.Date < toDate.AddDays(1) &&

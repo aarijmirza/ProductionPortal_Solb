@@ -579,12 +579,11 @@
                         <table class="fgr-table">
                             <thead>
                                 <tr>
-                                    <th colspan="8" class="fgr-report-title">
+                                    <th colspan="7" class="fgr-report-title">
                                         Executive Report - Production, Dispatch and Stock - @fg.ReportDate.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant() - 7:00am
                                     </th>
                                 </tr>
                                 <tr>
-                                    <th rowspan="2">Date</th>
                                     <th colspan="2">Particular</th>
                                     <th colspan="2">Production (Tons)</th>
                                     <th colspan="2">Dispatch (Tons)</th>
@@ -601,9 +600,6 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @{
-                                    bool firstReportRow = true;
-                                }
                                 @foreach (var product in fg.Rows.GroupBy(row => row.Product))
                                 {
                                     int rowSpan = product.Count();
@@ -611,11 +607,6 @@
                                     foreach (var row in product)
                                     {
                                         <tr>
-                                            @if (firstReportRow)
-                                            {
-                                                <th scope="rowgroup" class="fgr-plant" rowspan="@(fg.Rows.Count + 1)">@fg.ReportDate.ToString("dd.MM.yyyy")</th>
-                                                firstReportRow = false;
-                                            }
                                             @if (firstProductRow)
                                             {
                                                 <th scope="row" class="fgr-plant" rowspan="@rowSpan">@row.Product</th>
@@ -634,7 +625,7 @@
                                     }
                                 }
                                 <tr class="fgr-total">
-                                    <td colspan="@(fg.Rows.Count == 0 ? 3 : 2)">Total</td>
+                                    <td colspan="2">Total</td>
                                     <td>@fgNum(fg.TotalProductionDay)</td>
                                     <td>@fgNum(fg.TotalProductionMonth)</td>
                                     <td>@fgNum(fg.TotalDispatchDay)</td>

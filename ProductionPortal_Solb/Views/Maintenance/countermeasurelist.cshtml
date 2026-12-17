@@ -16,6 +16,15 @@
     var gregorian =
         new CultureInfo("en-US");
 
+    // Delays whose saved countermeasures are all Closed (a Failure Report may only be Closed for these).
+    var delaysWithAllCountermeasuresClosed = new HashSet<int>(
+        latestRows
+            .GroupBy(x => x.DelayID)
+            .Where(g => g.Any(x => x.CounterMeasureID > 0) &&
+                g.Where(x => x.CounterMeasureID > 0)
+                    .All(x => string.Equals((x.Status ?? "").Trim(), "Closed", StringComparison.OrdinalIgnoreCase)))
+            .Select(g => g.Key));
+
     string selectedFromDate =
         Convert.ToString(
             ViewBag.FromDate ?? ""
@@ -37,14 +46,15 @@
         );
 
     bool smpOnly = string.Equals(selectedPlant, "SMP", StringComparison.OrdinalIgnoreCase) || string.Equals(selectedPlant, "Steel Making", StringComparison.OrdinalIgnoreCase);
-    var agencySummary = smpOnly
-        ? (ViewBag.SmpAgencySummary as List<DAL.Models.AgencyReportSummary> ?? new List<DAL.Models.AgencyReportSummary>())
-        : latestRows.GroupBy(x => string.IsNullOrWhiteSpace(x.Agency) ? "Unassigned" : x.Agency.Trim(), StringComparer.OrdinalIgnoreCase)
+    // Every plant: counted per countermeasure; Closed = countermeasure status Closed, Overdue counts as Open.
+    var agencySummary = latestRows.GroupBy(x => string.IsNullOrWhiteSpace(x.Agency) ? "Unassigned" : x.Agency.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(g => new DAL.Models.AgencyReportSummary {
                 Agency = g.Key,
-                OpenCount = g.Count(x => x.CounterMeasureID > 0 && (string.IsNullOrWhiteSpace(x.Status) || string.Equals(x.Status.Trim(), "Open", StringComparison.OrdinalIgnoreCase))),
-                InProgressCount = g.Count(x => x.CounterMeasureID > 0 && string.Equals(x.Status, "In Progress", StringComparison.OrdinalIgnoreCase)),
-                ClosedCount = g.Count(x => x.CounterMeasureID > 0 && string.Equals(x.Status, "Closed", StringComparison.OrdinalIgnoreCase)),
+                OpenCount = g.Count(x => x.CounterMeasureID > 0 &&
+                    !string.Equals((x.Status ?? "").Trim(), "In Progress", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals((x.Status ?? "").Trim(), "Closed", StringComparison.OrdinalIgnoreCase)),
+                InProgressCount = g.Count(x => x.CounterMeasureID > 0 && string.Equals((x.Status ?? "").Trim(), "In Progress", StringComparison.OrdinalIgnoreCase)),
+                ClosedCount = g.Count(x => x.CounterMeasureID > 0 && string.Equals((x.Status ?? "").Trim(), "Closed", StringComparison.OrdinalIgnoreCase)),
                 TotalCount = g.Count(x => x.CounterMeasureID > 0)
             }).OrderBy(x => x.Agency).ToList();
     bool hasOtherStatus = agencySummary.Any(x => x.OtherCount > 0);
@@ -396,7 +406,7 @@
 
                     <div class="col-md-2">
                         <div class="form-group">
-                            <label>@(smpOnly ? "Failure Report Status" : "Countermeasure Status")</label>
+                            <label>Countermeasure Status</label>
 
                             <select name="status"
                                     class="form-control">
@@ -420,10 +430,6 @@
                                     Closed
                                 </option>
 
-                                <option value="Overdue"
-                                        @(selectedStatus == "Overdue" ? "selected" : "")>
-                                    Overdue
-                                </option>
 
                             </select>
                         </div>
@@ -458,7 +464,7 @@
     <div class="card agency-summary-card">
 
         <div class="card-header">
-            @(smpOnly ? "Agency-wise SMP Failure Report Status (by delay)" : "Agency-wise Counter Measure Status Summary")
+            Agency-wise Counter Measure Status Summary
         </div>
 
         <div class="card-body">
@@ -514,7 +520,6 @@
                             <th>Open</th>
                             <th>In Progress</th>
                             <th>Closed</th>
-                            @if (smpOnly) { <th>Status not recorded</th> }
                             @if (hasOtherStatus) { <th>Other status</th> }
                             <th>Total</th>
                         </tr>
@@ -543,7 +548,6 @@
                                         @agency.ClosedCount
                                     </td>
 
-                                    @if (smpOnly) { <td>@agency.UnrecordedCount</td> }
                                     @if (hasOtherStatus) { <td>@agency.OtherCount</td> }
                                     <td>
                                         <strong>
@@ -570,7 +574,6 @@
                                     @totalClosed
                                 </td>
 
-                                @if (smpOnly) { <td>@agencySummary.Sum(x => x.UnrecordedCount)</td> }
                                 @if (hasOtherStatus) { <td>@agencySummary.Sum(x => x.OtherCount)</td> }
                                 <td>
                                     <strong>
@@ -582,7 +585,7 @@
                         else
                         {
                             <tr>
-                                <td colspan="@(5 + (smpOnly ? 1 : 0) + (hasOtherStatus ? 1 : 0))"
+                                <td colspan="@(5 + (hasOtherStatus ? 1 : 0))"
                                     class="text-center text-muted">
                                     No agency-wise countermeasure data found.
                                 </td>
@@ -738,7 +741,15 @@
                                             : item.Countermeasure)
                                     </td>
 
-                                    <td>@(string.IsNullOrWhiteSpace(item.FailureReportStatus) ? "-" : item.FailureReportStatus)</td>
+                                    <td>
+                                        @(string.IsNullOrWhiteSpace(item.FailureReportStatus) ? "-" : item.FailureReportStatus)
+                                        @if ((string.Equals((item.FailureReportStatus ?? "").Trim(), "Closed", StringComparison.OrdinalIgnoreCase) ||
+                                              string.Equals((item.FailureReportStatus ?? "").Trim(), "Completed", StringComparison.OrdinalIgnoreCase)) &&
+                                             !delaysWithAllCountermeasuresClosed.Contains(item.DelayID))
+                                        {
+                                            <div style="color:#b91c1c; font-size:11px; font-weight:700; white-space:normal;">Countermeasures not closed</div>
+                                        }
+                                    </td>
                                     <td class="text-center nowrap">@(string.IsNullOrWhiteSpace(item.SAPOrderNo) ? "-" : item.SAPOrderNo)</td>
                                     <td class="text-center nowrap">
                                         @(string.IsNullOrWhiteSpace(item.SubOrderNumber)

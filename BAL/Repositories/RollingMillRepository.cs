@@ -462,6 +462,27 @@ namespace BAL.Repositories
             );
         }
 
+        // Fast check used on every page (BaseController): same rule as
+        // RollingMillDetails().Any(x => x.Date >= day && x.Date < day + 1),
+        // but without loading the whole RMShiftDetails table.
+        public bool HasRollingMillDetailsForDate(DateTime date)
+        {
+            DateTime start = date.Date;
+            DateTime end = start.AddDays(1);
+
+            DataTable dt = new DBHelper().GetTableFromQuery(
+                @"SELECT TOP 1 1
+                  FROM RMShiftDetails
+                  WHERE StatusID = 1
+                    AND [Date] >= @StartDate
+                    AND [Date] < @EndDate",
+                new SqlParameter("@StartDate", SqlDbType.DateTime) { Value = start },
+                new SqlParameter("@EndDate", SqlDbType.DateTime) { Value = end }
+            );
+
+            return dt != null && dt.Rows.Count > 0;
+        }
+
         public RMShiftDetailsBLL GetRollingMillDetailByID(int id)
         {
             if (id <= 0)

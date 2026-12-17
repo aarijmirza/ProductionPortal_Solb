@@ -94,6 +94,63 @@ namespace ProductionPortal_Solb
 #else
             BundleTable.EnableOptimizations = true;
 #endif
+
+            // Compile the Razor views in the background right after start-up,
+            // so the first user who opens a page does not wait for it to be
+            // compiled. Nothing is executed or changed; errors are ignored.
+            System.Web.Hosting.HostingEnvironment.QueueBackgroundWorkItem(
+                cancellationToken => WarmUpViews(cancellationToken));
+        }
+
+        private static void WarmUpViews(CancellationToken cancellationToken)
+        {
+            try
+            {
+                string viewsRoot = System.Web.Hosting.HostingEnvironment.MapPath("~/Views");
+                if (string.IsNullOrEmpty(viewsRoot) || !System.IO.Directory.Exists(viewsRoot))
+                    return;
+
+                // Most-used pages first.
+                string[] priority = { "Shared", "Home", "Executive", "CMDDashboard", "SMPReports", "Reporting", "Maintenance" };
+
+                var files = new List<string>(
+                    System.IO.Directory.GetFiles(viewsRoot, "*.cshtml", System.IO.SearchOption.AllDirectories));
+
+                files.Sort((a, b) =>
+                {
+                    int ia = Array.FindIndex(priority, x => a.IndexOf("\\" + x + "\\", StringComparison.OrdinalIgnoreCase) >= 0);
+                    int ib = Array.FindIndex(priority, x => b.IndexOf("\\" + x + "\\", StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (ia < 0) ia = int.MaxValue;
+                    if (ib < 0) ib = int.MaxValue;
+                    return ia.CompareTo(ib);
+                });
+
+                foreach (string file in files)
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                        return;
+
+                    // Skip backup copies such as "dashboard - Copy.cshtml".
+                    if (System.IO.Path.GetFileName(file).IndexOf(" - Copy", StringComparison.OrdinalIgnoreCase) >= 0)
+                        continue;
+
+                    string virtualPath = "~/Views/" +
+                        file.Substring(viewsRoot.Length).TrimStart('\\', '/').Replace('\\', '/');
+
+                    try
+                    {
+                        System.Web.Compilation.BuildManager.GetCompiledType(virtualPath);
+                    }
+                    catch
+                    {
+                        // A view that does not compile here will show its normal error when opened.
+                    }
+                }
+            }
+            catch
+            {
+                // Warm-up is optional.
+            }
         }
 
         protected void Application_BeginRequest(

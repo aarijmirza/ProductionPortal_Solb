@@ -1017,3 +1017,58 @@
         $(document).ready(function () { $("#btnMonthlyTarget").on("click", showMonthlyTarget); $("#btnDailyTarget").on("click", showDailyTarget); if (sessionStorage.getItem("rollingMillTargetMode") === "daily") showDailyTarget(); else showMonthlyTarget(); });
     })();
 </script>
+<script>
+    (function () {
+        var dailyTargetUrl = '@Url.Action("GetDailyTargetByDate", "Target")';
+        var dailyTargetCache = {};
+
+        function loadDailyTarget(date, done) {
+            if (!date) { done(null); return; }
+            if (dailyTargetCache[date] !== undefined) { done(dailyTargetCache[date]); return; }
+            $.getJSON(dailyTargetUrl, { date: date })
+                .done(function (data) { dailyTargetCache[date] = data || {}; done(dailyTargetCache[date]); })
+                .fail(function () { done(null); });
+        }
+
+        function fillDailyTarget(plant) {
+            var $date = $("#" + plant + "DailyTargetDate");
+            var $production = $("#" + plant + "DailyProductionTarget");
+            var $fuel = $("#" + plant + "FuelConsumption");
+            var $note = $("#" + plant + "DailyTargetNote");
+            if (!$note.length) {
+                $note = $('<small id="' + plant + 'DailyTargetNote" class="d-block mt-1" style="font-weight:600;"></small>');
+                $date.after($note);
+            }
+
+            var date = $date.val() || "";
+            loadDailyTarget(date, function (data) {
+            if (($date.val() || "") !== date) return; // date changed while loading
+            var saved = data ? data[plant] : null;
+            if (data === null) { $note.css("color", "#6b7280").text(""); return; }
+            if (saved) {
+                $production.val(saved.production != null ? saved.production : "");
+                $fuel.val(saved.fuel != null ? saved.fuel : "");
+                $production.add($fuel).attr("data-autofilled", "1");
+                $note.css("color", "#15803d").text("Saved target found for this date. Saving again will update it.");
+            } else {
+                // clear only values that were filled from a saved record, not what the user typed
+                $production.add($fuel).each(function () {
+                    if ($(this).attr("data-autofilled") === "1") { $(this).val("").removeAttr("data-autofilled"); }
+                });
+                $note.css("color", "#6b7280").text("No target saved for this date.");
+            }
+            });
+        }
+
+        $(document).ready(function () {
+            ["RM1", "RM2"].forEach(function (plant) {
+                $("#" + plant + "DailyTargetDate").on("change input", function () { fillDailyTarget(plant); });
+                $("#" + plant + "DailyProductionTarget, #" + plant + "FuelConsumption").on("input", function () { $(this).removeAttr("data-autofilled"); });
+                fillDailyTarget(plant);
+            });
+            $("#dailyTargetForm").on("reset", function () {
+                setTimeout(function () { fillDailyTarget("RM1"); fillDailyTarget("RM2"); }, 0);
+            });
+        });
+    })();
+</script>

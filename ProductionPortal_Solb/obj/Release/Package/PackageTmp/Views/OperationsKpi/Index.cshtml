@@ -22,40 +22,61 @@
 <div class="xp-breadcrumbbar">
 </div>
 <div class="xp-contentbar operations-kpi">
-    <header class="operations-kpi-hero">
-        <div>
-            <h1>Operations KPI</h1>
-            <p>@(Model.Department ?? "All departments") &middot; @Model.Period.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</p>
-        </div>
-        <a class="btn operations-kpi-download" href="@Url.Action("Download", new { year, month, department = Model.Department })">
-            <i class="fa fa-download" aria-hidden="true"></i> Download Excel
-        </a>
-    </header>
+    @{
+        var thisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var lastMonth = thisMonth.AddMonths(-1);
+        var kpiTotal = Model.Metrics.Count;
+        var actualTotal = portalCount + manualCount;
+        var coveragePct = kpiTotal > 0 ? Math.Round(actualTotal * 100m / kpiTotal, 0) : 0m;
+    }
 
-    <div class="card operations-kpi-card">
-        <div class="card-body">
-            @using (Html.BeginForm("Index", "OperationsKpi", FormMethod.Get))
+    <!-- HEADER (same style as the executive dashboards) -->
+    <header class="okpi-hero">
+        <div class="okpi-hero-left">
+            <div class="okpi-logo">
+                <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" />
+            </div>
+            <div>
+                <div class="okpi-kicker">Executive Report &middot; Operations</div>
+                <h1>Operations KPI Scorecard</h1>
+                <div class="okpi-chips">
+                    <span class="okpi-chip"><i class="fa fa-calendar"></i> @Model.Period.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</span>
+                    <span class="okpi-chip"><i class="fa fa-building"></i> @(Model.Department ?? "All departments")</span>
+                    <span class="okpi-chip"><i class="fa fa-list"></i> @kpiTotal KPIs</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="okpi-hero-right">
+            @using (Html.BeginForm("Index", "OperationsKpi", FormMethod.Get, new { @class = "okpi-filter" }))
             {
-                <div class="form-row align-items-end operations-kpi-period">
-                    <div class="form-group col-md-2">
-                        <label for="year">Year</label>
-                        <input class="form-control" type="number" name="year" id="year" value="@year" min="2000" max="2099" required />
-                    </div>
-                    <div class="form-group col-md-3">
-                        <label for="month">Month</label>
-                        @Html.DropDownList("month", months, new { @class = "form-control" })
-                    </div>
-                    <div class="form-group col-md-4">
-                        <label for="department">Department</label>
-                        @Html.DropDownList("department", new SelectList(Model.Departments, Model.Department), "All departments", new { @class = "form-control" })
-                    </div>
-                    <div class="form-group col-md-3">
-                        <button class="btn btn-primary" type="submit">Apply Filters</button>
-                    </div>
+                <div class="okpi-filter-row">
+                    <label class="okpi-field okpi-field-year">
+                        <span>Year</span>
+                        <input type="number" name="year" id="year" value="@year" min="2000" max="2099" required />
+                    </label>
+                    <label class="okpi-field">
+                        <span>Month</span>
+                        @Html.DropDownList("month", months, new { id = "month" })
+                    </label>
+                    <label class="okpi-field">
+                        <span>Department</span>
+                        @Html.DropDownList("department", new SelectList(Model.Departments, Model.Department), "All departments", new { id = "department" })
+                    </label>
+                </div>
+                <div class="okpi-filter-row">
+                    <button class="okpi-btn okpi-btn-primary" type="submit"><i class="fa fa-filter"></i> Apply Filters</button>
+                    <a class="okpi-btn okpi-btn-ghost" href="@Url.Action("Download", new { year, month, department = Model.Department })">
+                        <i class="fa fa-download" aria-hidden="true"></i> Download Excel
+                    </a>
+                </div>
+                <div class="okpi-quick">
+                    <a href="@Url.Action("Index", new { year = thisMonth.Year, month = thisMonth.Month, department = Model.Department })">This Month</a>
+                    <a href="@Url.Action("Index", new { year = lastMonth.Year, month = lastMonth.Month, department = Model.Department })">Last Month</a>
                 </div>
             }
         </div>
-    </div>
+    </header>
 
     @if (TempData["KpiSuccess"] != null)
     {
@@ -67,10 +88,32 @@
     }
 
     <dl class="operations-kpi-coverage">
-        <div><dt>Portal actuals</dt><dd>@portalCount</dd></div>
-        <div><dt>Manual actuals</dt><dd>@manualCount</dd></div>
-        <div><dt>Manual entries pending</dt><dd>@pendingCount</dd></div>
-        <div><dt>Missing portal data</dt><dd>@missingPortalCount</dd></div>
+        <div class="okpi-stat" style="--okpi-accent:#7d102f;">
+            <dt>Data coverage</dt>
+            <dd>@coveragePct<small>%</small></dd>
+            <span class="okpi-stat-sub">@actualTotal of @kpiTotal KPIs have an actual</span>
+            <span class="okpi-stat-bar"><span style="width:@(coveragePct.ToString(CultureInfo.InvariantCulture))%;"></span></span>
+        </div>
+        <div class="okpi-stat" style="--okpi-accent:#198754;">
+            <dt>Portal actuals</dt>
+            <dd>@portalCount</dd>
+            <span class="okpi-stat-sub">Filled automatically from the portal</span>
+        </div>
+        <div class="okpi-stat" style="--okpi-accent:#245f96;">
+            <dt>Manual actuals</dt>
+            <dd>@manualCount</dd>
+            <span class="okpi-stat-sub">Entered on this page</span>
+        </div>
+        <div class="okpi-stat" style="--okpi-accent:#efa500;">
+            <dt>Manual entries pending</dt>
+            <dd>@pendingCount</dd>
+            <span class="okpi-stat-sub">Waiting for a monthly actual</span>
+        </div>
+        <div class="okpi-stat" style="--okpi-accent:#c1121f;">
+            <dt>Missing portal data</dt>
+            <dd>@missingPortalCount</dd>
+            <span class="okpi-stat-sub">Portal source has no data this month</span>
+        </div>
     </dl>
 
     <div class="card operations-kpi-card">
@@ -116,9 +159,16 @@
             {
                 var anchor = departmentSection.Key.Replace(" ", "-").ToLowerInvariant();
                 <section class="operations-kpi-department" id="kpi-@anchor" data-kpi-department aria-labelledby="kpi-@anchor-heading">
+                    @{
+                        var deptTotal = departmentSection.Count();
+                        var deptFilled = departmentSection.Count(metric => metric.Actual.HasValue);
+                    }
                     <header class="operations-kpi-department-header">
                         <h3 id="kpi-@anchor-heading">@departmentSection.Key</h3>
-                        <span>@departmentSection.Count() KPIs</span>
+                        <span class="okpi-dept-meta">
+                            <span class="okpi-dept-count">@deptFilled / @deptTotal with actuals</span>
+                            <span class="okpi-dept-bar"><span style="width:@((deptTotal > 0 ? deptFilled * 100 / deptTotal : 0).ToString(CultureInfo.InvariantCulture))%;"></span></span>
+                        </span>
                     </header>
                     <div class="table-responsive">
                         <table class="table operations-kpi-table">
@@ -398,6 +448,441 @@
                 background: #fff3dd;
                 color: #754a0a;
             }
+
+        /* ===== Executive look ===== */
+        .okpi-hero {
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            flex-wrap: wrap;
+            padding: 22px 26px;
+            margin-bottom: 18px;
+            border-radius: 18px;
+            color: #fff;
+            background: linear-gradient(120deg, #5e0b22 0%, #7d102f 35%, #a6173f 70%, #c1121f 100%);
+            box-shadow: 0 12px 28px rgba(127, 18, 48, .22);
+        }
+
+            .okpi-hero::after {
+                content: "";
+                position: absolute;
+                right: -80px;
+                top: -120px;
+                width: 340px;
+                height: 340px;
+                border-radius: 50%;
+                background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);
+                pointer-events: none;
+            }
+
+        .okpi-hero-left, .okpi-hero-right {
+            position: relative;
+            z-index: 1;
+        }
+
+        .okpi-hero-left {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            min-width: 0;
+        }
+
+        .okpi-logo {
+            background: #fff;
+            border-radius: 14px;
+            padding: 10px 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,.18);
+            flex: 0 0 auto;
+        }
+
+            .okpi-logo img {
+                display: block;
+                width: 104px;
+                height: auto;
+            }
+
+        .okpi-kicker {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.75);
+            margin-bottom: 3px;
+        }
+
+        .okpi-hero h1 {
+            margin: 0 0 10px;
+            color: #fff;
+            font-size: 26px;
+            font-weight: 900;
+            line-height: 1.15;
+        }
+
+        .okpi-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .okpi-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.14);
+            border: 1px solid rgba(255,255,255,.22);
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .okpi-filter {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 12px 14px;
+            margin: 0;
+            border-radius: 14px;
+            background: rgba(255,255,255,.12);
+            border: 1px solid rgba(255,255,255,.22);
+        }
+
+        .okpi-filter-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .okpi-field {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            margin: 0;
+            flex: 1 1 0;
+        }
+
+            .okpi-field span {
+                font-size: 10px;
+                font-weight: 800;
+                letter-spacing: .8px;
+                text-transform: uppercase;
+                color: rgba(255,255,255,.8);
+            }
+
+            .okpi-field input, .okpi-field select {
+                height: 34px;
+                border: none;
+                border-radius: 9px;
+                padding: 0 10px;
+                font-size: 13px;
+                font-weight: 700;
+                color: #1f2937;
+                background: #fff;
+                min-width: 130px;
+            }
+
+        .okpi-field-year input {
+            min-width: 86px;
+            width: 86px;
+        }
+
+        .okpi-btn {
+            flex: 1 1 0;
+            height: 34px;
+            padding: 0 14px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform .12s ease, box-shadow .12s ease;
+        }
+
+            .okpi-btn:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 6px 14px rgba(0,0,0,.18);
+                text-decoration: none;
+            }
+
+        .okpi-btn-primary {
+            border: none;
+            background: #fff;
+            color: #7d102f;
+        }
+
+        .okpi-btn-ghost {
+            border: 1px solid rgba(255,255,255,.6);
+            background: transparent;
+            color: #fff;
+        }
+
+            .okpi-btn-ghost:hover {
+                color: #fff;
+            }
+
+        .okpi-quick {
+            display: flex;
+            gap: 6px;
+            justify-content: flex-end;
+        }
+
+            .okpi-quick a {
+                font-size: 11px;
+                font-weight: 700;
+                color: #fff;
+                padding: 3px 10px;
+                border-radius: 999px;
+                background: rgba(0,0,0,.15);
+                text-decoration: none;
+            }
+
+                .okpi-quick a:hover {
+                    background: rgba(255,255,255,.25);
+                    color: #fff;
+                }
+
+        /* stat tiles */
+        .operations-kpi-coverage {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+            .operations-kpi-coverage > div.okpi-stat {
+                position: relative;
+                overflow: hidden;
+                padding: 14px 16px 14px 20px;
+                border: 1px solid #e6eaf0;
+                border-radius: 16px;
+                background: linear-gradient(160deg, #ffffff 0%, #ffffff 60%, #fbf3f5 100%);
+                box-shadow: 0 6px 18px rgba(15, 23, 42, .06);
+            }
+
+                .operations-kpi-coverage > div.okpi-stat::before {
+                    content: "";
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    bottom: 0;
+                    width: 4px;
+                    background: var(--okpi-accent, #a6173f);
+                }
+
+            .operations-kpi-coverage dt {
+                font-size: 10.5px;
+                font-weight: 800;
+                letter-spacing: .7px;
+                text-transform: uppercase;
+                color: #6b7280;
+            }
+
+            .operations-kpi-coverage dd {
+                margin: 6px 0 0;
+                font-size: 26px;
+                font-weight: 900;
+                color: var(--okpi-accent, #1f2937);
+                line-height: 1.1;
+            }
+
+                .operations-kpi-coverage dd small {
+                    font-size: 14px;
+                    margin-left: 2px;
+                }
+
+        .okpi-stat-sub {
+            display: block;
+            margin-top: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #6b7280;
+        }
+
+        .okpi-stat-bar, .okpi-dept-bar {
+            display: block;
+            height: 6px;
+            margin-top: 8px;
+            border-radius: 999px;
+            background: #eef0f4;
+            overflow: hidden;
+        }
+
+            .okpi-stat-bar > span, .okpi-dept-bar > span {
+                display: block;
+                height: 100%;
+                border-radius: 999px;
+                background: linear-gradient(90deg, #7d102f, #c1121f);
+            }
+
+        /* scorecard card */
+        .operations-kpi-card {
+            border: 1px solid #e6eaf0;
+            border-radius: 18px;
+            box-shadow: 0 8px 22px rgba(15, 23, 42, .06);
+        }
+
+        .operations-kpi-toolbar h2 {
+            font-size: 18px;
+            font-weight: 900;
+            color: #1f2937;
+        }
+
+        .operations-kpi-search .form-control {
+            border-radius: 9px;
+            height: 36px;
+        }
+
+        .operations-kpi-departments a {
+            font-weight: 700;
+            text-decoration: none;
+            transition: background .15s ease;
+        }
+
+            .operations-kpi-departments a:hover {
+                background: #7d102f;
+                color: #fff;
+                border-color: #7d102f;
+            }
+
+        .operations-kpi-department {
+            border-radius: 16px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, .05);
+        }
+
+        .operations-kpi-department-header {
+            padding: 14px 18px;
+            border-left: 0;
+            color: #fff;
+            background: linear-gradient(120deg, #7d102f 0%, #a6173f 100%);
+        }
+
+            .operations-kpi-department-header h3 {
+                color: #fff;
+                font-size: 17px;
+                font-weight: 900;
+            }
+
+        .okpi-dept-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            min-width: 170px;
+        }
+
+        .okpi-dept-count {
+            font-size: 12px;
+            font-weight: 700;
+            color: rgba(255,255,255,.9);
+        }
+
+        .okpi-dept-bar {
+            width: 160px;
+            margin-top: 5px;
+            background: rgba(255,255,255,.25);
+        }
+
+            .okpi-dept-bar > span {
+                background: #fff;
+            }
+
+        .operations-kpi-table thead {
+            background: #3b0816;
+        }
+
+            .operations-kpi-table thead th {
+                font-size: 11.5px;
+                font-weight: 800;
+                letter-spacing: .4px;
+                text-transform: uppercase;
+                padding: 11px 12px;
+            }
+
+        .operations-kpi-table .operations-kpi-group th {
+            background: #fbf3f5;
+            color: #7d102f;
+            font-size: 12.5px;
+            font-weight: 900;
+            border-top: 2px solid #f0dbe1;
+            padding: 9px 12px;
+        }
+
+        .operations-kpi-table tbody tr[data-kpi-source]:hover {
+            background: #fdf7f9;
+        }
+
+        .operations-kpi-table tbody tr[data-kpi-source] > * {
+            border-top: 1px solid #f0f2f5;
+            padding: 10px 12px;
+        }
+
+        .operations-kpi-table td:nth-child(2) {
+            color: #6b7280;
+            font-weight: 600;
+        }
+
+        .operations-kpi-table td.text-right {
+            font-weight: 700;
+        }
+
+        .operations-kpi-table td:last-child > span {
+            font-size: 15px;
+            font-weight: 900;
+            color: #1f2937;
+        }
+
+        .operations-kpi-source {
+            border-radius: 999px;
+            padding: .12rem .55rem;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+            .operations-kpi-source[data-source="missing"] {
+                background: #fde8eb;
+                color: #a1121f;
+            }
+
+            .operations-kpi-source[data-source="manual"] {
+                background: #e8f0fb;
+                color: #1c4a7a;
+            }
+
+        .operations-kpi-entry .form-control {
+            border-radius: 8px 0 0 8px;
+        }
+
+        .operations-kpi-entry .btn {
+            border-radius: 0 8px 8px 0;
+            font-weight: 700;
+        }
+
+        @@media (max-width: 1199px) {
+            .operations-kpi-coverage {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @@media (max-width: 991px) {
+            .okpi-hero {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .okpi-hero-left {
+                flex-wrap: wrap;
+            }
+
+            .okpi-filter-row {
+                flex-wrap: wrap;
+            }
+        }
 
         @@media (max-width: 767px) {
             .operations-kpi-coverage {

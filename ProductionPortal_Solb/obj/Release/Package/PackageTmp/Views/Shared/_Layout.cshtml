@@ -185,18 +185,119 @@
                         }
                         @if (allowedForms != null)
                         {
-                            if (!PortalFormAccess.HasPermission(allowedForms, "Home", "Detail"))
+                            @* Roles with form permissions see the same sidebar sections as before;
+                               only the forms granted to the role are listed. *@
+                            Func<string, string, string, bool, string> menuUrl = (module, ctrl, act, needsAdd) =>
                             {
-                                <li><a href="@Url.Action("Index", "Home")">Dashboard</a></li>
-                            }
-                            foreach (var form in PortalFormAccess.Forms.Keys.OrderBy(name => name))
+                                string routeController;
+                                string routeAction;
+                                if (!PortalFormAccess.TryGetMenuRoute(allowedForms, module, out routeController, out routeAction))
+                                    return null;
+                                if (!needsAdd || PortalFormAccess.HasPermission(allowedForms, module, "Add"))
+                                    return Url.Action(act, ctrl);
+                                return Url.Action(routeAction, routeController);
+                            };
+                            bool hasOperationDashboard = PortalFormAccess.HasPermission(allowedForms, "Reporting", "Detail");
+                            var menuSections = new[]
                             {
-                                string controller;
-                                string action;
-                                if (PortalFormAccess.TryGetMenuRoute(allowedForms, form, out controller, out action))
+                                new { Title = "DASHBOARD'S", Items = new[] {
+                                    new { M = "Reporting", C = "Reporting", A = "ReportingSection", L = "OPERATION DASHBOARD", Add = false, Shift = false },
+                                    new { M = "Executive", C = "Executive", A = "Dashboard", L = "EXECUTIVE DASHBOARD", Add = false, Shift = false },
+                                    new { M = "FGReport", C = "Executive", A = "FGReport", L = "PRODUCTION, DISPATCH & STOCK", Add = false, Shift = false },
+                                    new { M = hasOperationDashboard ? "" : "CMDDashboard", C = "CMDDashboard", A = "dashboard", L = "CMD DASHBOARD", Add = false, Shift = false },
+                                    new { M = hasOperationDashboard ? "" : "SMPDailyDashboard", C = "SMPReports", A = "SMPDailyDashboard", L = "SMP DAILY DASHBOARD", Add = false, Shift = false },
+                                    new { M = hasOperationDashboard ? "" : "ShiftProductionDashboard", C = "Reporting", A = "ShiftProductionDashboard", L = "SHIFT PRODUCTION DASHBOARD", Add = false, Shift = false },
+                                    new { M = hasOperationDashboard ? "" : "SupplyChainReport", C = "Reporting", A = "SupplyChainReport", L = "SUPPLY CHAIN DASHBOARD", Add = false, Shift = false },
+                                    new { M = hasOperationDashboard ? "" : "RMMonthlyPerformanceReport", C = "Reporting", A = "RMMonthlyPerformanceReport", L = "RM MONTHLY PERFORMANCE REPORT", Add = false, Shift = false }
+                                } },
+                                new { Title = "STEEL MAKING PLANT", Items = new[] {
+                                    new { M = "Scrapyard", C = "Scrapyard", A = "list", L = "SCRAPYARD", Add = false, Shift = false },
+                                    new { M = "Meltshop", C = "Meltshop", A = "EAFlist", L = "ELECTRIC ARC FURNACE", Add = false, Shift = false },
+                                    new { M = "LadleFurnace", C = "Meltshop", A = "LFlist", L = "LADDLE FURNACE", Add = false, Shift = false },
+                                    new { M = "CCM", C = "CCM", A = "list", L = "CCM", Add = false, Shift = false },
+                                    new { M = "CCMProduction", C = "CCMProduction", A = "List", L = "BILLET YARD REPORT", Add = false, Shift = false },
+                                    new { M = "SMPDayWiseProduction", C = "SMPDayWiseProduction", A = "Index", L = "DAY WISE PRODUCTION", Add = false, Shift = false },
+                                    new { M = "SMPProductionDelay", C = "SMPProductionDelay", A = "Index", L = "DAY WISE DELAYS", Add = false, Shift = false },
+                                    new { M = "CCMYield", C = "CCM", A = "CCMYieldlist", L = "CCM YIELD BREAK DOWN", Add = false, Shift = false },
+                                    new { M = "Delay", C = "Delay", A = "SMPlist", L = "DELAY RECORD", Add = false, Shift = false }
+                                } },
+                                new { Title = "QUALITY CONTROL", Items = new[] {
+                                    new { M = "HeatChemistry", C = "Quality", A = "HeatChemistry", L = "HEAT CHEMISTRY", Add = false, Shift = false },
+                                    new { M = "QCInspection", C = "Quality", A = "AddInspectionRM", L = "QC INSPECTION DATA - RM", Add = false, Shift = false },
+                                    new { M = "Quality", C = "Quality", A = "BilletBoard", L = "BILLET BOARDING", Add = false, Shift = false },
+                                    new { M = "RMMechanical", C = "RMMechanical", A = "QCInspectionRMadd", L = "RM MECHANICAL TEST RESULT", Add = false, Shift = false },
+                                    new { M = "RMMTC", C = "RMMTC", A = "Index", L = "MTC FORM", Add = false, Shift = false }
+                                } },
+                                new { Title = "RAW MATERIAL", Items = new[] {
+                                    new { M = "SlagByProduct", C = "Quality", A = "SlagByProductList", L = "SLAG & BY PRODUCTS", Add = false, Shift = false },
+                                    new { M = "HBIDRI", C = "Quality", A = "HBIDRIlist", L = "DRI / HBI ANALYSIS", Add = false, Shift = false },
+                                    new { M = "LimeReactivity", C = "LimeReactivity", A = "List", L = "LIME REACTIVITY ANALYSIS", Add = false, Shift = false },
+                                    new { M = "FerroAlloy", C = "FerroAlloy", A = "List", L = "FERRO ALLOY ANALYSIS", Add = false, Shift = false },
+                                    new { M = "Fluorspar", C = "Fluorspar", A = "List", L = "FLUROSPAR ANALYSIS", Add = false, Shift = false },
+                                    new { M = "CokeCoal", C = "CokeCoal", A = "Index", L = "COKE & COAL ANALYSIS", Add = false, Shift = false }
+                                } },
+                                new { Title = "ROLLING MILL", Items = new[] {
+                                    new { M = "RollingMill", C = "RollingMill", A = "AddDetails", L = "ROLLING MILL DETAILS", Add = false, Shift = false },
+                                    new { M = "Target", C = "Target", A = "add", L = "ROLLING MILL TARGETS", Add = true, Shift = false },
+                                    new { M = "BilletCharging", C = "RollingMill", A = "AddCharge", L = "BILLET CHARGING", Add = true, Shift = true },
+                                    new { M = "FurnaceDischarge", C = "RollingMill", A = "AddDischarge", L = "FURNACE DISCHARGE", Add = true, Shift = true },
+                                    new { M = "HourlyData", C = "RollingMill", A = "RMHourlyDischarge", L = "HOURLY DATA BREAKDOWN", Add = false, Shift = true },
+                                    new { M = "BundleSection", C = "RollingMill", A = "AddBundleSection", L = "BUNDLE SECTION", Add = true, Shift = true },
+                                    new { M = "RollingMillDelay", C = "Delay", A = "list", L = "DELAY RECORD", Add = false, Shift = true }
+                                } },
+                                new { Title = "CMD MAINTENANCE", Items = new[] {
+                                    new { M = "Maintenance", C = "Maintenance", A = "list", L = "DELAY ANALYSIS REPORT", Add = false, Shift = false },
+                                    new { M = "CountermeasureReport", C = "Maintenance", A = "countermeasurelist", L = "COUNTER MEASURE REPORT", Add = false, Shift = false }
+                                } },
+                                new { Title = "SUPPLY CHAIN", Items = new[] {
+                                    new { M = "SupplyChain", C = "SupplyChain", A = "list", L = "SUPPLY CHAIN REPORT", Add = false, Shift = false },
+                                    new { M = "MaterialStock", C = "Stock", A = "add", L = "MATERIAL STOCK", Add = false, Shift = false },
+                                    new { M = "Stock", C = "Stock", A = "Stocklist", L = "SUPPLY CHAIN STOCK", Add = false, Shift = false }
+                                } },
+                                new { Title = "UTILITY CONSUMPTION", Items = new[] {
+                                    new { M = "Consumption", C = "Consumption", A = "list", L = "CONSUMPTIONS", Add = false, Shift = false },
+                                    new { M = hasOperationDashboard ? "" : "UtilityDailyReport", C = "Consumption", A = "UtilityDailyReport", L = "UTILITY DASHBOARD", Add = false, Shift = false }
+                                } },
+                                new { Title = "EHSS", Items = new[] {
+                                    new { M = "Security", C = "Security", A = "KPIAdd", L = "EHSS DETAIL", Add = false, Shift = false },
+                                    new { M = "Security", C = "Security", A = "EhssReport", L = "EHSS MONTHLY REPORT", Add = false, Shift = false },
+                                    new { M = "Security", C = "Security", A = "EhssInput", L = "EHSS MONTHLY INPUT", Add = false, Shift = false }
+                                } },
+                                new { Title = "REPORTS", Items = new[] {
+                                    new { M = "SMPReports", C = "SMPReports", A = "list", L = "SMP REPORTS", Add = false, Shift = false },
+                                    new { M = "RMReports", C = "RMReports", A = "list", L = "ROLLING MILL REPORTS", Add = false, Shift = false },
+                                    new { M = "OperationsKpi", C = "OperationsKpi", A = "Index", L = "OPERATIONS KPI", Add = false, Shift = false }
+                                } }
+                            };
+
+                            foreach (var menuSection in menuSections)
+                            {
+                                var links = menuSection.Items
+                                    .Where(item => item.M != "")
+                                    .Select(item => new { item.L, item.Shift, Url = menuUrl(item.M, item.C, item.A, item.Add) })
+                                    .Where(link => link.Url != null)
+                                    .ToList();
+                                if (links.Count == 0)
                                 {
-                                    <li><a href="@Url.Action(action, controller)">@PortalFormAccess.GetDisplayName(form)</a></li>
+                                    continue;
                                 }
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>@menuSection.Title</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+                                    <ul class="xp-vertical-submenu">
+                                        @foreach (var link in links.Where(l => !l.Shift || hasRollingMillShift))
+                                        {
+                                            <li><a href="@link.Url">@link.L</a></li>
+                                        }
+                                        @if (!hasRollingMillShift && links.Any(l => l.Shift))
+                                        {
+                                            <li style="color:#dc3545; padding:10px 20px; font-size:12px; font-weight:700;">
+                                                &#9888; Please select Rolling Mill shift first
+                                            </li>
+                                        }
+                                    </ul>
+                                </li>
                             }
                         }
                         else if (isWBOperator)
@@ -481,6 +582,8 @@
                                     </a>
                                     <ul class="xp-vertical-submenu">
                                         <li><a href="@Url.Action("KPIAdd", "Security")">EHSS DETAIL</a></li>
+                                        <li><a href="@Url.Action("EhssReport", "Security")">EHSS MONTHLY REPORT</a></li>
+                                        <li><a href="@Url.Action("EhssInput", "Security")">EHSS MONTHLY INPUT</a></li>
                                     </ul>
                                 </li>
                             }
@@ -556,6 +659,88 @@
     @RenderSection("vendorScripts", required: false)
 
     @RenderSection("scripts", required: false)
+
+    <!-- Page-loading bar: shown while the next page or a submitted form is loading.
+         Visual only; it does not change links, forms or any data. -->
+    <style>
+        #portalLoadBar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            width: 0;
+            z-index: 99999;
+            background: linear-gradient(90deg, #7d102f, #c1121f, #efa500);
+            box-shadow: 0 0 8px rgba(193, 18, 31, .6);
+            opacity: 0;
+            transition: width 8s cubic-bezier(.1, .7, .2, 1), opacity .25s ease;
+            pointer-events: none;
+        }
+
+            #portalLoadBar.active {
+                width: 90%;
+                opacity: 1;
+            }
+
+        @@media print {
+            #portalLoadBar { display: none !important; }
+        }
+    </style>
+    <div id="portalLoadBar" aria-hidden="true"></div>
+    <script>
+        (function () {
+            var bar = document.getElementById("portalLoadBar");
+            if (!bar) return;
+
+            var showTimer = null, hideTimer = null;
+
+            function hide() {
+                clearTimeout(showTimer);
+                clearTimeout(hideTimer);
+                bar.classList.remove("active");
+                bar.style.transition = "none";
+                bar.style.width = "0";
+                void bar.offsetWidth;
+                bar.style.transition = "";
+            }
+
+            function show() {
+                clearTimeout(showTimer);
+                clearTimeout(hideTimer);
+                // small delay so very fast pages do not flash the bar
+                showTimer = setTimeout(function () { bar.classList.add("active"); }, 150);
+                // never stay stuck (for example when a file download starts)
+                hideTimer = setTimeout(hide, 20000);
+            }
+
+            var skip = /(export|excel|download|pdf|print|\.xlsx?$|\.csv$)/i;
+
+            document.addEventListener("click", function (e) {
+                if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+                if (!a) return;
+                var href = a.getAttribute("href") || "";
+                if (!href || href.charAt(0) === "#" || /^(javascript|mailto|tel):/i.test(href)) return;
+                if (a.target && a.target !== "_self") return;
+                if (a.hasAttribute("download") || a.hasAttribute("data-toggle") || a.hasAttribute("data-bs-toggle")) return;
+                if (a.host && a.host !== location.host) return;
+                if (skip.test(href)) return;
+                if (a.pathname === location.pathname && a.search === location.search && a.hash) return;
+                setTimeout(function () { if (!e.defaultPrevented) show(); }, 0);
+            }, false);
+
+            document.addEventListener("submit", function (e) {
+                var f = e.target;
+                if (!f || (f.target && f.target !== "_self")) return;
+                var action = f.getAttribute("action") || "";
+                if (skip.test(action)) return;
+                setTimeout(function () { if (!e.defaultPrevented) show(); }, 0);
+            }, false);
+
+            // coming back with the browser Back button
+            window.addEventListener("pageshow", hide);
+        })();
+    </script>
 
 </body>
 </html>

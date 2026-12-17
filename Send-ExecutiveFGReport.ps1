@@ -71,14 +71,13 @@ try {
         $hero.AddCell($heroText) | Out-Null
         $document.Add($hero) | Out-Null
 
-        $table = [iTextSharp.text.pdf.PdfPTable]::new(8)
+        $table = [iTextSharp.text.pdf.PdfPTable]::new(7)
         $table.WidthPercentage = 100
         $heading = $date.ToString('dd-MMM-yyyy', [Globalization.CultureInfo]::InvariantCulture).ToUpperInvariant()
-        Add-Cell $table "Executive Report - Production, Dispatch and Stock - $heading - 7:00am" $bold 8
-        foreach ($label in @('Date','Finished Product','Plant','Production (Day-Ton)','Production (Acc.-Month-Ton)','Dispatch (Day-Ton)','Dispatch (Acc.-Month-Ton)','Present Stock (Ton)')) {
+        Add-Cell $table "Executive Report - Production, Dispatch and Stock - $heading - 7:00am" $bold 7
+        foreach ($label in @('Finished Product','Plant','Production (Day-Ton)','Production (Acc.-Month-Ton)','Dispatch (Day-Ton)','Dispatch (Acc.-Month-Ton)','Present Stock (Ton)')) {
             Add-Cell $table $label $white 1 1 $maroon
         }
-        Add-Cell $table ($report.ReportDate.ToString('dd.MM.yyyy')) $bold 1 ($report.Rows.Count + 1)
         foreach ($productName in ($report.Rows | Select-Object -ExpandProperty Product -Unique)) {
             $productRows = @($report.Rows | Where-Object Product -eq $productName)
             $first = $true

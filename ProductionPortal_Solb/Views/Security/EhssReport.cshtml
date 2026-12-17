@@ -1,0 +1,234 @@
+﻿@model BAL.Repositories.EhssMonthlyReport
+@using System.Globalization
+@using BAL.Repositories
+@{
+    ViewBag.Title = "EHSS Monthly Performance";
+    var monthName = Model.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    var safety = Model.Lines.Where(l => l.Indicator.Section == "SH" && l.Indicator.Kind != "note").ToList();
+    var medical = Model.Lines.FirstOrDefault(l => l.Indicator.Key == "MED");
+    var security = Model.Lines.Where(l => l.Indicator.Section == "SF").ToList();
+    var radiation = Model.Lines.Where(l => l.Indicator.Section == "RT").ToList();
+    Func<string, IHtmlString> dot = s =>
+        new HtmlString(s == "G" ? "<span class=\"eh-dot eh-g\" title=\"Green\"></span>"
+            : s == "A" ? "<span class=\"eh-dot eh-a\" title=\"Amber\"></span>"
+            : s == "R" ? "<span class=\"eh-dot eh-r\" title=\"Red\"></span>"
+            : "");
+    Func<string, string> show = v => string.IsNullOrWhiteSpace(v) ? "-" : v;
+    var today = DateTime.UtcNow.AddHours(3).Date;
+}
+
+<style>
+    .eh-wrap { padding-top: 85px !important; padding-bottom: 60px; }
+    .eh-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; }
+    .eh-toolbar form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+    .eh-toolbar label { font-size: 11px; font-weight: 700; color: #475569; margin: 0; display: flex; flex-direction: column; gap: 3px; text-transform: uppercase; }
+    .eh-toolbar select { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600; }
+    .eh-btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #c00000; background: #c00000; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; text-decoration: none !important; }
+    .eh-btn:hover { color: #fff; opacity: .92; }
+    .eh-btn-light { background: #fff; color: #c00000; }
+    .eh-btn-light:hover { color: #c00000; }
+    .eh-sheet { overflow-x: auto; background: #fff; border: 1px solid #d9d9d9; box-shadow: 0 2px 10px rgba(0,0,0,.06); padding: 10px 12px 14px; margin-bottom: 22px; }
+    .eh-class { font-size: 9px; color: #555; letter-spacing: .3px; }
+    .eh-title { min-width: 1100px; display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; }
+    .eh-title h2 { font-size: 30px; font-weight: 800; color: #1f2d3d; margin: 0; }
+    .eh-title img { height: 44px; }
+    .eh-table { width: 100%; min-width: 1100px; border-collapse: collapse; table-layout: fixed; font-family: Calibri, Arial, sans-serif; }
+    .eh-table th, .eh-table td { border: 1.5px solid #222; text-align: center; vertical-align: middle; padding: 8px 6px; }
+    .eh-table th { color: #fff; font-size: 12px; font-weight: 800; text-transform: uppercase; line-height: 1.35; }
+    .eh-table td { font-size: 16px; font-weight: 700; color: #111; height: 40px; }
+    .eh-red th { background: #c00000; border-color: #fff #fff #222 #fff; }
+    .eh-navy th { background: #24577d; border-color: #fff #fff #222 #fff; }
+    .eh-navy th.eh-first { background: #1d2d44; }
+    .eh-table td.eh-label { background: #245b80; color: #fff; text-align: left; font-size: 13px; font-weight: 600; }
+    .eh-table td.eh-target { background: #e8edf7; }
+    .eh-table td.eh-grey { background: #808080; }
+    .eh-table td.eh-remark { text-align: left; font-size: 12.5px; font-weight: 500; white-space: pre-line; }
+    .eh-table td.eh-note { background: #e8edf7; text-align: left; font-size: 17px; font-weight: 500; padding: 18px 14px; white-space: pre-line; }
+    .eh-table tr.eh-sub td { background: #d9d9d9; font-size: 13px; font-weight: 800; }
+    .eh-table tr.eh-sub td.eh-sublabel { background: #1d2d44; color: #fff; }
+    .eh-dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; vertical-align: middle; }
+    .eh-g { background: #00b050; }
+    .eh-a { background: #ffc000; }
+    .eh-r { background: #ff0000; }
+    .eh-empty { background: #fff7e6; border: 1px solid #f5c26b; color: #8a5a00; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-weight: 600; }
+    .eh-error { background: #fdecec; border-color: #f2a3a3; color: #9b1c1c; }
+    .eh-meta { font-size: 11px; color: #64748b; margin-top: 6px; }
+    @@media print {
+        .no-print, .xp-leftbar, .xp-topbar, .xp-footerbar, #portalLoadBar { display: none !important; }
+        .xp-rightbar { margin: 0 !important; padding: 0 !important; }
+        .eh-wrap { padding: 0 !important; margin: 0 !important; }
+        .eh-table, .eh-title { min-width: 0 !important; }
+        .eh-sheet { overflow: visible !important; box-shadow: none; border: none; page-break-after: always; }
+        .eh-table th, .eh-table td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .eh-dot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        @@page { size: A4 landscape; margin: 8mm; }
+    }
+</style>
+
+<div class="xp-contentbar eh-wrap">
+    <div class="eh-toolbar no-print">
+        <form method="get" action="@Url.Action("EhssReport", "Security")">
+            <label>
+                Month
+                <select name="month">
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        <option value="@m" @(m == Model.Month.Month ? "selected" : "")>@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Year
+                <select name="year">
+                    @for (int y = today.Year; y >= 2024; y--)
+                    {
+                        <option value="@y" @(y == Model.Month.Year ? "selected" : "")>@y</option>
+                    }
+                </select>
+            </label>
+            <button type="submit" class="eh-btn"><i class="fa fa-refresh"></i> Load</button>
+        </form>
+        <div style="display:flex; gap:8px;">
+            <a class="eh-btn eh-btn-light" href="@Url.Action("EhssInput", "Security", new { year = Model.Month.Year, month = Model.Month.Month })"><i class="fa fa-pencil"></i> Enter / Edit Data</a>
+            <button type="button" class="eh-btn" onclick="window.print()"><i class="fa fa-print"></i> Print / PDF</button>
+        </div>
+    </div>
+
+    @if (Model.TableMissing)
+    {
+        <div class="eh-empty eh-error no-print">The EHSS data table has not been created yet. Run EhssMonthlyInput.sql on Production_Solb once.</div>
+    }
+    else if (!Model.HasData)
+    {
+        <div class="eh-empty no-print">No EHSS data has been entered for @monthName yet. Use "Enter / Edit Data" to add it.</div>
+    }
+
+    <!-- Safety & Health -->
+    <div class="eh-sheet">
+        <div class="eh-class">CLASSIFICATION C1 - INTERNAL</div>
+        <div class="eh-title">
+            <h2>Monthly Performance @monthName</h2>
+            <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" />
+        </div>
+        <table class="eh-table eh-red">
+            <colgroup>
+                <col style="width:17%" /><col style="width:10%" /><col style="width:9%" /><col style="width:9%" />
+                <col style="width:8%" /><col style="width:7%" /><col style="width:13%" /><col style="width:27%" />
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>Safety &amp; Health Indicators</th>
+                    <th>Target/ Planned</th>
+                    <th>Previous Month</th>
+                    <th>Current Month</th>
+                    <th>Variance (Previous vs This Month)</th>
+                    <th>Monthly Trend</th>
+                    <th>Annual Rolling Year (YTD)</th>
+                    <th>Annual Performance Variance<br />(Act. vs Target)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in safety)
+                {
+                    <tr>
+                        <td class="eh-label">@line.Indicator.Label</td>
+                        @if (line.Indicator.ShowTarget)
+                        {
+                            <td class="eh-target">@show(line.Target)</td>
+                        }
+                        else
+                        {
+                            <td class="eh-grey"></td>
+                        }
+                        <td>@show(line.Previous)</td>
+                        <td>@show(line.Current)</td>
+                        @if (line.Indicator.ShowVariance)
+                        {
+                            <td>@show(line.Variance)</td>
+                        }
+                        else if (line.Indicator.Kind == "text")
+                        {
+                            <td>-</td>
+                        }
+                        else
+                        {
+                            <td class="eh-grey"></td>
+                        }
+                        <td>@(line.Indicator.ShowTrend && !string.IsNullOrEmpty(line.TrendStatus) ? dot(line.TrendStatus) : new HtmlString("-"))</td>
+                        <td>@show(line.Ytd)</td>
+                        <td>@(string.IsNullOrEmpty(line.AnnualStatus) ? new HtmlString("<span style=\"font-weight:400\">-</span>") : dot(line.AnnualStatus))</td>
+                    </tr>
+                }
+                @if (medical != null)
+                {
+                    <tr>
+                        <td class="eh-label">@medical.Indicator.Label</td>
+                        <td class="eh-note" colspan="7">@show(medical.Remarks)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (Model.LastUpdatedUtc.HasValue)
+        {
+            <div class="eh-meta no-print">Last updated by @Model.LastUpdatedBy on @Model.LastUpdatedUtc.Value.AddHours(3).ToString("dd MMM yyyy HH:mm")</div>
+        }
+    </div>
+
+    <!-- Security, Fire & Emergency Response -->
+    <div class="eh-sheet">
+        <table class="eh-table eh-navy">
+            <colgroup>
+                <col style="width:17%" /><col style="width:10%" /><col style="width:7.5%" /><col style="width:7.5%" />
+                <col style="width:7.5%" /><col style="width:7.5%" /><col style="width:9%" /><col style="width:9%" /><col style="width:25%" />
+            </colgroup>
+            <thead>
+                <tr>
+                    <th class="eh-first">Security, Fire &amp; Emergency Response Indicators</th>
+                    <th>Target/ Planned</th>
+                    <th>Previous Month</th>
+                    <th>Current Month</th>
+                    <th>Variance (Previous vs This Month)</th>
+                    <th>Monthly Trend</th>
+                    <th>Annual Performance (YTD)</th>
+                    <th>Annual Performance Variance (Act. vs Target)</th>
+                    <th style="background:#fff; border-color:#fff #fff #222 #fff;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in security)
+                {
+                    <tr>
+                        <td class="eh-label">@line.Indicator.Label</td>
+                        <td class="eh-target">@show(line.Target)</td>
+                        <td>@show(line.Previous)</td>
+                        <td>@show(line.Current)</td>
+                        <td>@show(line.Variance)</td>
+                        <td>@dot(line.TrendStatus)</td>
+                        <td>@show(line.Ytd)</td>
+                        <td>@dot(line.AnnualStatus)</td>
+                        <td class="eh-remark">@line.Remarks</td>
+                    </tr>
+                }
+                <tr class="eh-sub">
+                    <td class="eh-sublabel">Radiation Task Management</td>
+                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                    <td>Remarks</td>
+                </tr>
+                @foreach (var line in radiation)
+                {
+                    <tr>
+                        <td class="eh-label">@line.Indicator.Label</td>
+                        <td class="eh-target">@show(line.Target)</td>
+                        <td>@show(line.Previous)</td>
+                        <td>@show(line.Current)</td>
+                        <td>@show(line.Variance)</td>
+                        <td>@dot(line.TrendStatus)</td>
+                        <td>@show(line.Ytd)</td>
+                        <td>@dot(line.AnnualStatus)</td>
+                        <td class="eh-remark">@line.Remarks</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
