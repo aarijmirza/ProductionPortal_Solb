@@ -110,6 +110,13 @@
                                             <a href="@Url.Action("EAFdetails", "Meltshop", new { heatNo = item.HeatNo })" class="btn btn-sm btn-info" onclick="event.stopPropagation();">
                                                 <i class="mdi mdi-book-open-page-variant"></i>
                                             </a>
+                                            @if (!(Context.Items["PortalFormControllers"] is string[]) ||
+                                                ProductionPortal_Solb.Controllers.PortalFormAccess.HasPermission((string[])Context.Items["PortalFormControllers"], "Meltshop", "Edit"))
+                                            {
+                                                <a href="@Url.Action("EAFedit", "Meltshop", new { heatNo = item.HeatNo })" class="btn btn-sm btn-warning" title="Edit">
+                                                    <i class="mdi mdi-pencil"></i>
+                                                </a>
+                                            }
                                             <a href="javascript:void(0);"
                                                onclick="confirmDelete('@item.HeatNo')"
                                                class="btn btn-sm btn-danger">

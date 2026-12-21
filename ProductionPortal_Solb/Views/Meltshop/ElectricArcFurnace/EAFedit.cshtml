@@ -1,0 +1,447 @@
+﻿@model DAL.Models.ElectricArcFurnaceBLL
+@{
+    ViewBag.Title = "EAFedit";
+}
+@functions {
+    private static string N(decimal? value) => value.HasValue ? value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+    private static string T(TimeSpan? value) => value.HasValue ? value.Value.ToString(@"hh\:mm") : "";
+}
+
+
+<!-- Start XP Breadcrumbbar -->
+<div class="xp-breadcrumbbar">
+    <div class="row">
+        <div class="col-md-6 col-lg-6">
+            <h4 class="xp-page-title">Electric Arc Furnace</h4>
+        </div>
+        <div class="col-md-6 col-lg-6">
+            <div class="xp-breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="@Url.Action("Index" ,"Home")"><i class="icon-home"></i></a></li>
+                    <li class="breadcrumb-item"><a href="#">Electric Arc Furnace</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Edit Heat Record</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- End XP Breadcrumbbar -->
+<!-- Start XP Contentbar -->
+<div class="xp-contentbar">
+    <!-- Start XP Row -->
+    <form action="@Url.Action("EAFedit", "Meltshop")" id="addprofileform" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+
+        <div class="row">
+            <!-- Start XP Col -->
+            <div class="col-lg-12">
+                <div class="card m-b-30">
+                    <div class="card-header bg-white" style=" ALIGN-SELF: end;">
+                        <a href="@Url.Action("EAFlist", "Meltshop")" class="btn btn-secondary mr-2">Cancel</a>
+                        <button type="submit" class="btn btn-primary">Update</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Date</label>
+                                <input type="date" class="form-control" id="date" name="Date"
+                                       value="@(Model.Date.HasValue ? Model.Date.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : "")" required>
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="heatno">Heat #</label>
+                                <input type="text" class="form-control" id="heatno" name="HeatNo" value="@Model.HeatNo" readonly>
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Group</label>
+                                <select class="form-control" name="Group">
+                                    <option selected disabled>-- please select --</option>
+                                    <option value="A">A</option>
+                                    <option value="B">B</option>
+                                    <option value="C">C</option>
+                                </select>
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="heatno">Shift</label>
+                                <select class="form-control" name="Shift">
+                                    <option selected disabled>-- please select --</option>
+                                    <option value="Morning">Morning</option>
+                                    <option value="Evening">Evening</option>
+                                    <option value="Night">Night</option>
+                                </select>
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Grade</label>
+                                <input type="text" class="form-control" id="date" name="Grade" value="@Model.Grade" placeholder="Grade">
+                            </div>
+                            @*<div class="form-group col-md-2">
+                                <label for="heatno">Heat #</label>
+                                <input type="text" class="form-control" id="heatno" name="HeatNo" value="@Model.HeatNo" readonly>
+                            </div>*@
+                        </div>
+                    </div>
+                    <div class="card-header bg-white">
+                        <h5 class="card-title text-black">METTALIC CHARGE</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">No. of Baskets</label>
+                                <input type="number" class="form-control" id="date" name="NoofBaskets" value="@N(Model.NoofBaskets)" placeholder="No. of Baskets">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="heatno">Scrap (Ton)</label>
+                                <input type="number" step="0.001" class="form-control" id="scrap" name="scrap" value="@N(Model.Scrap)" placeholder="Scrap (Ton)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="heatno">DRI (Ton)</label>
+                                <input type="number" step="0.001" class="form-control" id="DRI" name="DRI" value="@N(Model.DRI)" placeholder="DRI (Ton)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">OLD HBI / DRI (Ton)</label>
+                                <input type="number" step="0.001" class="form-control" id="oldHBI" name="OldHBIDRI" value="@N(Model.OldHBIDRI)" placeholder="OLD HBI / DRI">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">HBI (Ton)</label>
+                                <input type="number" step="0.001" class="form-control" id="HBI" name="HBI" value="@N(Model.HBI)" placeholder="HBI (Ton)">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">P/B (Ton)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="PB" value="@N(Model.PB)" placeholder="P/B (Ton)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Dumped</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="Dumped" value="@N(Model.Dumped)" placeholder="Dumped">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Lime (kg)</label>
+                                <input type="number" step="0.001" class="form-control" name="Lime" value="@N(Model.Lime)" placeholder="Lime (kg)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Dolo Lime (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="Dololime" value="@N(Model.Dololime)" placeholder="Dolo Lime (kg)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Charge Coal</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="ChargeCoal" value="@N(Model.ChargeCoal)" placeholder="Charge Coal">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Total Charge Weight (Ton)</label>
+                                <input type="number" step="0.001" class="form-control" id="totalcharge" name="TotalChargeWeight" value="@N(Model.TotalChargeWeight)" placeholder="Total Charge Weight" readonly>
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Total Tapping Weight (Ton)</label>
+                                <input type="number" step="0.001" class="form-control" id="liquidsteel" name="TotalTappingWeight" value="@N(Model.TotalTappingWeight)" placeholder="Total Tapping Weight">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-header bg-white">
+                        <h5 class="card-title text-black">ALLOYS</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">FeMn (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="FeMn" name="FeMn" value="@N(Model.FeMn)" placeholder="FeMn (kg)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">FeSi (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="FeSi" name="FeSi" value="@N(Model.FeSi)" placeholder="FeSi (kg)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">SiMn (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="SiMn" name="SiMn" value="@N(Model.SiMn)" placeholder="SiMn (kg)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Total Alloys</label>
+                                <input type="number" step="0.001" class="form-control" id="TotalAlloys" name="TotalAlloys" value="@N(Model.TotalAlloys)" placeholder="Total Alloys" readonly>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-header bg-white">
+                        <h5 class="card-title text-black">CONSUMPTIONS</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">LPG (NM3)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="LPG" value="@N(Model.LPG)" placeholder="LPG (NM3)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Oxygen (NM3)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="Oxygen" value="@N(Model.Oxygen)" placeholder="Oxygen (NM3)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Inj Carbon (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="InjCarbon" value="@N(Model.InjCarbon)" placeholder="Inj Carbon (kg)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Energy (KWH)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="EnergyKWH" value="@N(Model.EnergyKWH)" placeholder="KWH">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">TTT (Tap to Tap)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="TaptoTap" value="@N(Model.TaptoTap)" placeholder="Tap to Tap">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">TAT (Turn Around Time)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="TAT" value="@N(Model.TAT)" placeholder="TAT">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-header bg-white">
+                        <h5 class="card-title text-black">ADDITIVES</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Carbon (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="Carbon" value="@N(Model.Carbon)" placeholder="Carbon (kg)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Flour Spar</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="FlourSpar" value="@N(Model.FlourSpar)" placeholder="Flour Spar">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Aluminum Lamps</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="AluminumLamps" value="@N(Model.AluminumLamps)" placeholder="Aluminum Lamps">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Lime (3~12mm) (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="Lime312mm" name="Lime312mm" value="@N(Model.Lime312mm)" placeholder="Lime (3~12mm) (kg)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Lime (5~50mm) (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="Lime550mm" name="Lime550mm" value="@N(Model.Lime550mm)" placeholder="Lime (5~50mm) (kg)">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Coke (kg)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="Coke" value="@N(Model.Coke)" placeholder="Coke">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Magnisia</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="Magnisia" value="@N(Model.Magnisia)" placeholder="Magnisia">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Electrode (Pcs)</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="Electrode" value="@N(Model.Electrode)" placeholder="Electrode (Pcs)">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Total TLS</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="TotalTls" value="@N(Model.TotalTls)" placeholder="Total TLS">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Net TLS</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="NetTls" value="@N(Model.NetTls)" placeholder="Net TLS">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Heat Start</label>
+                                <input type="time" class="form-control" id="date" name="HeatStart" value="@T(Model.HeatStart)" placeholder="heat start">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Heat Stop</label>
+                                <input type="time" class="form-control" id="date" name="HeatStop" value="@T(Model.HeatStop)" placeholder="heat stop">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Yeild</label>
+                                <input type="number" step="00.000" class="form-control" id="yeild" name="Yeild" value="@N(Model.Yeild)" placeholder="Yeild">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Power On</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="PowerOn" value="@N(Model.PowerOn)" placeholder="PowerOn">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Tapping C%</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="TappingC" value="@N(Model.TappingC)" placeholder="Tapping C%">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Tap Temperature C</label>
+                                <input type="number" step="0.001" class="form-control" id="date" name="TapTemp" value="@N(Model.TapTemp)" placeholder="Tap Temp">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Unscheduled Delay</label>
+                                <input type="number" step="0.001" class="form-control" id="UnscheduleDelay" name="UnscheduleDelay" value="@N(Model.UnscheduleDelay)" placeholder="Unscheduled Delay">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Effective Delay</label>
+                                <input type="number" step="0.001" class="form-control" id="EffectiveDelay" name="EffectiveDelay" value="@N(Model.EffectiveDelay)" placeholder="Effective Delay">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Total Delay</label>
+                                <input type="number" step="0.001" class="form-control" id="TotalDelay" name="TotalDelay" value="@N(Model.TotalDelay)" placeholder="Total Delay">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-header bg-white">
+                        <h5 class="card-title text-black">REFRACTORY LIFE</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Hearth</label>
+                                <input type="text" class="form-control" id="date" name="Hearth" value="@N(Model.Hearth)" placeholder="Hearth">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Wall</label>
+                                <input type="text" class="form-control" id="date" name="Wall" value="@N(Model.Wall)" placeholder="Wall">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Roof</label>
+                                <input type="text" class="form-control" id="date" name="Roof" value="@N(Model.Roof)" placeholder="Roof">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">EBT</label>
+                                <input type="text" class="form-control" id="date" name="EBT" value="@N(Model.EBT)" placeholder="EBT">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Gunning</label>
+                                <input type="text" class="form-control" id="date" name="Gunning" value="@N(Model.Gunning)" placeholder="Gunning">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Fettling</label>
+                                <input type="text" class="form-control" id="date" name="Fettling" value="@N(Model.Fettling)" placeholder="Fettling">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-header bg-white">
+                        <h5 class="card-title text-black">ELECTRODE</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <select class="form-control" name="Electrode">
+                                    <option disabled selected>-- please select--</option>
+                                    <option>Phase 1</option>
+                                    <option>Phase 2</option>
+                                    <option>Phase 3</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-header bg-white">
+                        <h5 class="card-title text-black">LADDLE</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-md-2">
+                                <label for="date">Ladle No.</label>
+                                <input type="text" class="form-control" id="date" name="LadleNo" value="@N(Model.LadleNo)" placeholder="Ladle No.">
+                            </div>
+                            <div class="form-group col-md-2">
+                                <label for="date">Ladle Life</label>
+                                <input type="text" class="form-control" id="date" name="LadleLife" value="@N(Model.LadleLife)" placeholder="Ladle Life">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- End XP Col -->
+        </div>
+    </form>
+    <!-- End XP Row -->
+</div>
+<!-- End XP Contentbar -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script>
+    $("input[type='number']").attr("step", "any");
+
+</script>
+<script>
+    function toNum(val) {
+        return parseFloat(val) || 0;
+    }
+
+    function calcAll() {
+
+        // --- Total Alloys ---
+        let FeMn = toNum($("#FeMn").val());
+        let FeSi = toNum($("#FeSi").val());
+        let SiMn = toNum($("#SiMn").val());
+        $("#TotalAlloys").val((FeMn + FeSi + SiMn).toFixed(2));
+
+        // --- Total Dry Charge ---
+        let scrap = toNum($("#scrap").val());
+        let DRI = toNum($("#DRI").val());
+        let oldHBI = toNum($("#oldHBI").val());
+        let HBI = toNum($("#HBI").val());
+        $("#totalcharge").val((scrap + DRI + oldHBI + HBI).toFixed(2));
+
+        // --- Total Dry Charge ---
+        let totalcharge = toNum($("#totalcharge").val());
+        let liquidsteel = toNum($("#liquidsteel").val());
+        $("#yeild").val((liquidsteel / totalcharge * 100).toFixed(2));
+
+        // --- Lime ---
+        let Lime3 = toNum($("#Lime312mm").val());
+        let Lime5 = toNum($("#Lime550mm").val());
+        $("#Lime").val((Lime3 + Lime5).toFixed(2));
+
+        // --- Total Delay ---
+        let eff = toNum($("#EffectiveDelay").val());
+        let un = toNum($("#UnscheduleDelay").val());
+        $("#TotalDelay").val((eff + un).toFixed(2));
+    }
+
+    // Trigger auto calculation on keyup
+    $("input").on("keyup change", function () {
+        calcAll();
+    });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+    $(document).ready(function () {
+
+        // Prefill dropdowns with the saved values
+        $("select[name='Group']").val(@Html.Raw(System.Web.Helpers.Json.Encode(Model.Group ?? "")));
+        $("select[name='Shift']").val(@Html.Raw(System.Web.Helpers.Json.Encode(Model.Shift ?? "")));
+
+        let isSubmitting = false;   // 🔐 double-submit lock
+
+        $("#addprofileform").on("submit", function (e) {
+            e.preventDefault(); // ❗ pehle submit roko
+
+            if (isSubmitting) return; // already submitting
+
+            Swal.fire({
+                title: 'Confirm Submission',
+                text: 'Are you sure you want to update this Heat Record?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Update',
+                cancelButtonText: 'Cancel',
+                allowOutsideClick: false,
+                allowEscapeKey: false
+            }).then((result) => {
+
+                if (result.isConfirmed) {
+
+                    isSubmitting = true; // 🔒 lock
+
+                    // Disable submit button
+                    $("#addprofileform")
+                        .find("button[type='submit']")
+                        .prop("disabled", true)
+                        .text("Updating...");
+
+                    // Finally submit form
+                    $("#addprofileform")[0].submit();
+                }
+            });
+        });
+
+    });
+</script>

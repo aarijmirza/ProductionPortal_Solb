@@ -23,9 +23,24 @@ namespace ProductionPortal_Solb.Controllers
 
         }
         // GET: User
-        public ActionResult list()
+        public ActionResult list(DateTime? fromDate, DateTime? toDate)
         {
-            var scrap = repo.GetAll();
+            var today = DateTime.UtcNow.AddHours(3).Date;
+            var from = (fromDate ?? new DateTime(today.Year, today.Month, 1)).Date;
+            var to = (toDate ?? today).Date;
+            if (from > to)
+            {
+                var originalFrom = from;
+                from = to;
+                to = originalFrom;
+            }
+
+            ViewBag.FromDate = from.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            ViewBag.ToDate = to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+            var scrap = (repo.GetAll() ?? new List<ScrapyardBLL>())
+                .Where(x => x.Date.HasValue && x.Date.Value.Date >= from && x.Date.Value.Date <= to)
+                .ToList();
             return View(scrap);
         }
         public ActionResult add()

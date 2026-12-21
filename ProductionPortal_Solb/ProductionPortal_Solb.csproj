@@ -2582,7 +2582,9 @@
     <Content Include="Views\Meltshop\ElectricArcFurnace\EAFlist.cshtml" />
     <Content Include="Views\Meltshop\LaddleFurnace\LFlist.cshtml" />
     <Content Include="Views\Meltshop\ElectricArcFurnace\EAFadd.cshtml" />
+    <Content Include="Views\Meltshop\ElectricArcFurnace\EAFedit.cshtml" />
     <Content Include="Views\Meltshop\LaddleFurnace\LFadd.cshtml" />
+    <Content Include="Views\Meltshop\LaddleFurnace\LFedit.cshtml" />
     <Content Include="Views\Meltshop\LaddleFurnace\LFdetails.cshtml" />
     <Content Include="Views\Meltshop\ElectricArcFurnace\EAFdetails.cshtml" />
     <Content Include="Views\Quality\HeatChemistry\Chemistrydetails.cshtml" />

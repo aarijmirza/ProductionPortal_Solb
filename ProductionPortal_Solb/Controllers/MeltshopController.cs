@@ -207,6 +207,84 @@ namespace ProductionPortal_Solb.Controllers
             );
         }
 
+        // ---------------- EAF EDIT ----------------
+        public ActionResult EAFedit(string heatNo)
+        {
+            var data = string.IsNullOrWhiteSpace(heatNo) ? null : repo.GetEAFRecordByID(heatNo.Trim());
+            if (data == null || string.IsNullOrWhiteSpace(data.HeatNo))
+            {
+                TempData["ErrorMessage"] = "Record not found for Heat # " + heatNo + ".";
+                return RedirectToAction("EAFlist");
+            }
+
+            return View("~/Views/Meltshop/ElectricArcFurnace/EAFedit.cshtml", data);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult EAFedit(ElectricArcFurnaceBLL model)
+        {
+            if (model == null || string.IsNullOrWhiteSpace(model.HeatNo))
+            {
+                TempData["ErrorMessage"] = "Invalid data submitted.";
+                return RedirectToAction("EAFlist");
+            }
+
+            model.HeatNo = model.HeatNo.Trim();
+            model.UpdatedBy = User.Identity.Name;
+            model.UpdatedDate = DateTime.Now;
+
+            int result = repo.UpdateEAF(model);
+            if (result > 0)
+                TempData["SuccessMessage"] = "Heat # " + model.HeatNo + " updated successfully.";
+            else
+                TempData["ErrorMessage"] = "Heat # " + model.HeatNo + " could not be updated. Please make sure the database script for EAF edit has been run.";
+
+            return RedirectToAction("EAFlist");
+        }
+
+        // ---------------- LF EDIT ----------------
+        public ActionResult LFedit(string heatNo)
+        {
+            var data = string.IsNullOrWhiteSpace(heatNo) ? null : repo.GetLFRecordByID(heatNo.Trim());
+            if (data == null || string.IsNullOrWhiteSpace(data.HeatNo))
+            {
+                TempData["ErrorMessage"] = "Record not found for Heat # " + heatNo + ".";
+                return RedirectToAction("LFlist");
+            }
+
+            return View("~/Views/Meltshop/LaddleFurnace/LFedit.cshtml", data);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult LFedit(LaddleFurnaceBLL model)
+        {
+            if (model == null || string.IsNullOrWhiteSpace(model.HeatNo))
+            {
+                TempData["ErrorMessage"] = "Invalid data submitted.";
+                return RedirectToAction("LFlist");
+            }
+
+            if (!model.Date.HasValue || model.Date.Value < new DateTime(1753, 1, 1))
+            {
+                TempData["ErrorMessage"] = "Enter a valid production date.";
+                return RedirectToAction("LFedit", new { heatNo = model.HeatNo });
+            }
+
+            model.HeatNo = model.HeatNo.Trim();
+            model.UpdatedBy = User.Identity.Name;
+            model.UpdatedDate = DateTime.Now;
+
+            int result = repo.UpdateLF(model);
+            if (result > 0)
+                TempData["SuccessMessage"] = "Heat # " + model.HeatNo + " updated successfully.";
+            else
+                TempData["ErrorMessage"] = "Heat # " + model.HeatNo + " could not be updated. Please make sure the database script for LF edit has been run.";
+
+            return RedirectToAction("LFlist");
+        }
+
         public ActionResult EAFdelete(
             string heatNo)
         {

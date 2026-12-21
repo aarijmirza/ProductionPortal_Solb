@@ -323,6 +323,125 @@ namespace BAL.Repositories
                 return 0;
             }
         }
+        // Edit: updates the active EAF record of a heat (dbo.sp_UpdateElectricArcFurnace).
+        public int UpdateEAF(ElectricArcFurnaceBLL model)
+        {
+            try
+            {
+                decimal? tapping = model.TotalTappingWeight;
+                var p = new List<SqlParameter>
+                {
+                    new SqlParameter("@HeatNo", model.HeatNo),
+                    new SqlParameter("@Date", (object)model.Date ?? DBNull.Value),
+                    new SqlParameter("@Group", (object)model.Group ?? DBNull.Value),
+                    new SqlParameter("@Shift", (object)model.Shift ?? DBNull.Value),
+                    new SqlParameter("@Grade", (object)model.Grade ?? DBNull.Value),
+                    new SqlParameter("@NoofBaskets", (object)model.NoofBaskets ?? DBNull.Value),
+                    new SqlParameter("@Scrap", (object)model.Scrap ?? DBNull.Value),
+                    new SqlParameter("@DRI", (object)model.DRI ?? DBNull.Value),
+                    new SqlParameter("@OldHBIDRI", (object)model.OldHBIDRI ?? DBNull.Value),
+                    new SqlParameter("@HBI", (object)model.HBI ?? DBNull.Value),
+                    new SqlParameter("@PB", (object)model.PB ?? DBNull.Value),
+                    new SqlParameter("@Dumped", (object)model.Dumped ?? DBNull.Value),
+                    new SqlParameter("@Lime", (object)model.Lime ?? DBNull.Value),
+                    new SqlParameter("@Dololime", (object)model.Dololime ?? DBNull.Value),
+                    new SqlParameter("@ChargeCoal", (object)model.ChargeCoal ?? DBNull.Value),
+                    new SqlParameter("@TotalChargeWeight", (object)model.TotalChargeWeight ?? DBNull.Value),
+                    new SqlParameter("@TotalTappingWeight", (object)model.TotalTappingWeight ?? DBNull.Value),
+                    new SqlParameter("@FeMn", (object)model.FeMn ?? DBNull.Value),
+                    new SqlParameter("@FeSi", (object)model.FeSi ?? DBNull.Value),
+                    new SqlParameter("@SiMn", (object)model.SiMn ?? DBNull.Value),
+                    new SqlParameter("@TotalAlloys", (object)model.TotalAlloys ?? DBNull.Value),
+                    new SqlParameter("@LPG", (object)model.LPG ?? DBNull.Value),
+                    new SqlParameter("@Oxygen", (object)model.Oxygen ?? DBNull.Value),
+                    new SqlParameter("@InjCarbon", (object)model.InjCarbon ?? DBNull.Value),
+                    new SqlParameter("@EnergyKWH", (object)model.EnergyKWH ?? DBNull.Value),
+                    new SqlParameter("@TaptoTap", (object)model.TaptoTap ?? DBNull.Value),
+                    new SqlParameter("@TAT", (object)model.TAT ?? DBNull.Value),
+                    new SqlParameter("@Carbon", (object)model.Carbon ?? DBNull.Value),
+                    new SqlParameter("@FlourSpar", (object)model.FlourSpar ?? DBNull.Value),
+                    new SqlParameter("@AluminumLamps", (object)model.AluminumLamps ?? DBNull.Value),
+                    new SqlParameter("@Lime312mm", (object)model.Lime312mm ?? DBNull.Value),
+                    new SqlParameter("@Lime550mm", (object)model.Lime550mm ?? DBNull.Value),
+                    new SqlParameter("@Coke", (object)model.Coke ?? DBNull.Value),
+                    new SqlParameter("@Magnisia", (object)model.Magnisia ?? DBNull.Value),
+                    new SqlParameter("@Electrode", (object)model.Electrode ?? DBNull.Value),
+                    new SqlParameter("@TotalTls", (object)model.TotalTls ?? DBNull.Value),
+                    new SqlParameter("@NetTls", (object)model.NetTls ?? DBNull.Value),
+                    new SqlParameter("@HeatStart", (object)model.HeatStart ?? DBNull.Value),
+                    new SqlParameter("@HeatStop", (object)model.HeatStop ?? DBNull.Value),
+                    new SqlParameter("@Yeild", (object)model.Yeild ?? DBNull.Value),
+                    new SqlParameter("@PowerOn", (object)model.PowerOn ?? DBNull.Value),
+                    new SqlParameter("@TappingC", (object)model.TappingC ?? DBNull.Value),
+                    new SqlParameter("@TapTemp", (object)model.TapTemp ?? DBNull.Value),
+                    new SqlParameter("@UnscheduleDelay", (object)model.UnscheduleDelay ?? DBNull.Value),
+                    new SqlParameter("@EffectiveDelay", (object)model.EffectiveDelay ?? DBNull.Value),
+                    new SqlParameter("@TotalDelay", (object)model.TotalDelay ?? DBNull.Value),
+                    new SqlParameter("@Hearth", (object)model.Hearth ?? DBNull.Value),
+                    new SqlParameter("@Wall", (object)model.Wall ?? DBNull.Value),
+                    new SqlParameter("@Roof", (object)model.Roof ?? DBNull.Value),
+                    new SqlParameter("@EBT", (object)model.EBT ?? DBNull.Value),
+                    new SqlParameter("@Gunning", (object)model.Gunning ?? DBNull.Value),
+                    new SqlParameter("@Fettling", (object)model.Fettling ?? DBNull.Value),
+                    new SqlParameter("@LadleNo", (object)model.LadleNo ?? DBNull.Value),
+                    new SqlParameter("@LadleLife", (object)model.LadleLife ?? DBNull.Value),
+                    new SqlParameter("@SpecEnergy", tapping.HasValue && tapping.Value != 0 && model.EnergyKWH.HasValue ? (object)(model.EnergyKWH / tapping) : DBNull.Value),
+                    new SqlParameter("@SpecCarbon", (object)(model.InjCarbon + model.ChargeCoal) ?? DBNull.Value),
+                    new SqlParameter("@SpecOxygen", tapping.HasValue && tapping.Value != 0 && model.Oxygen.HasValue ? (object)(model.Oxygen / tapping) : DBNull.Value),
+                    new SqlParameter("@UpdatedBy", (object)model.UpdatedBy ?? DBNull.Value),
+                    new SqlParameter("@UpdatedDate", (object)model.UpdatedDate ?? DateTime.Now)
+                };
+
+                return (new DBHelper().ExecuteNonQueryReturn)("sp_UpdateElectricArcFurnace", p.ToArray());
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
+        // Edit: updates the active LF record of a heat (dbo.sp_UpdateLaddleFurnace).
+        public int UpdateLF(LaddleFurnaceBLL model)
+        {
+            try
+            {
+                var p = new List<SqlParameter>
+                {
+                    new SqlParameter("@HeatNo", model.HeatNo),
+                    new SqlParameter("@Date", (object)model.Date ?? DBNull.Value),
+                    new SqlParameter("@Grade", (object)model.Grade ?? DBNull.Value),
+                    new SqlParameter("@RecarburizerSilo", (object)model.RecarburizerSilo ?? DBNull.Value),
+                    new SqlParameter("@RecarburizerBags", (object)model.RecarburizerBags ?? DBNull.Value),
+                    new SqlParameter("@FeSi", (object)model.FeSi ?? DBNull.Value),
+                    new SqlParameter("@FeMn", (object)model.FeMn ?? DBNull.Value),
+                    new SqlParameter("@SiMn", (object)model.SiMn ?? DBNull.Value),
+                    new SqlParameter("@TotalAlloys", (object)model.TotalAlloys ?? DBNull.Value),
+                    new SqlParameter("@Lime312mm", (object)model.Lime312mm ?? DBNull.Value),
+                    new SqlParameter("@Dololime", (object)model.Dololime ?? DBNull.Value),
+                    new SqlParameter("@MgO", (object)model.MgO ?? DBNull.Value),
+                    new SqlParameter("@FlourSpar", (object)model.FlourSpar ?? DBNull.Value),
+                    new SqlParameter("@RiceHusk", (object)model.RiceHusk ?? DBNull.Value),
+                    new SqlParameter("@SynSlag", (object)model.SynSlag ?? DBNull.Value),
+                    new SqlParameter("@CaSi", (object)model.CaSi ?? DBNull.Value),
+                    new SqlParameter("@CafeWire", (object)model.CafeWire ?? DBNull.Value),
+                    new SqlParameter("@Cac2", (object)model.Cac2 ?? DBNull.Value),
+                    new SqlParameter("@Electrode", (object)model.Electrode ?? DBNull.Value),
+                    new SqlParameter("@KWH", (object)model.KWH ?? DBNull.Value),
+                    new SqlParameter("@Nitrogen", (object)model.Nitrogen ?? DBNull.Value),
+                    new SqlParameter("@Argon", (object)model.Argon ?? DBNull.Value),
+                    new SqlParameter("@LMForCasting", (object)model.LMForCasting ?? DBNull.Value),
+                    new SqlParameter("@UpdatedBy", (object)model.UpdatedBy ?? DBNull.Value),
+                    new SqlParameter("@UpdatedDate", (object)model.UpdatedDate ?? DateTime.Now)
+                };
+
+                return (new DBHelper().ExecuteNonQueryReturn)("sp_UpdateLaddleFurnace", p.ToArray());
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
         public int DeleteEAFHeat(string heatno, string UpdatedBy)
         {
             try
