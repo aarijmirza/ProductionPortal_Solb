@@ -1204,7 +1204,7 @@ BEGIN
 
     DECLARE @Affected int = @@ROWCOUNT;
     COMMIT TRANSACTION;
-    SELECT CASE WHEN @Affected = 1 THEN COALESCE(DelayCode, N'') ELSE N'' END AS DelayCode
+    SELECT CASE WHEN @Affected = 1 THEN COALESCE(NULLIF(DelayCode, N''), CONVERT(nvarchar(50), @EditID)) ELSE N'' END AS DelayCode
     FROM (SELECT 1 AS ResultRow) R
     LEFT JOIN dbo.SMPDelayDaywise D ON D.ID = @EditID;
     RETURN;

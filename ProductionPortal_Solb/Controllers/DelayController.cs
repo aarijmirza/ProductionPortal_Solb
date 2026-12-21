@@ -1114,37 +1114,32 @@ namespace ProductionPortal_Solb.Controllers
         [HttpGet]
         public ActionResult SMPadd()
         {
-            var agencyList =
-                repo.GetAllAgency()
-                ?? new List<PlantDelayBLL>();
-
-            ViewBag.Agencies =
-                agencyList;
-
-            // Equipment area select hone ke baad AJAX se load hoga.
-            ViewBag.Equipment =
-                new SelectList(
-                    Enumerable.Empty<SelectListItem>(),
-                    "Value",
-                    "Text"
-                );
-
-            var component =
-                repo.GetAllComponent()
-                ?? new List<DelayComponentBLL>();
-
-            ViewBag.Component =
-                new SelectList(
-                    component,
-                    "Code",
-                    "Description"
-                );
-
-            return View(
-                "~/Views/Meltshop/Delay/add.cshtml",
-                new DelaysVM()
-            );
+            return SmpDelayForm(new PlantDelayBLL());
         }
+
+        [HttpGet]
+        public ActionResult SMPedit(int id, DateTime? fromDate, DateTime? toDate)
+        {
+            var delay = repo.GetSmpDaywiseDelays(null, null, id).FirstOrDefault();
+            if (delay == null)
+                return HttpNotFound();
+
+            ViewBag.ListFromDate = fromDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            ViewBag.ListToDate = toDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            delay.Plant = delay.Area;
+            return SmpDelayForm(delay);
+        }
+
+        private ViewResult SmpDelayForm(PlantDelayBLL delay)
+        {
+            ViewBag.Agencies = repo.GetAllAgency() ?? new List<PlantDelayBLL>();
+            ViewBag.SmpEquipment = string.IsNullOrWhiteSpace(delay.Area)
+                ? new List<string>()
+                : repo.GetMaintenanceSteelMakingEquipmentList(delay.Area, delay.Equipments);
+
+            return View("~/Views/Meltshop/Delay/add.cshtml", delay);
+        }
+
 
         [HttpGet]
         public JsonResult GetEquipmentByArea(string areaId)
@@ -1172,29 +1167,53 @@ namespace ProductionPortal_Solb.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult SMPadd(PlantDelayBLL data)
         {
+            if (data != null)
+                data.ID = 0;
+            return SaveSmpDelay(data, null, null, null);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult SMPedit(int id, PlantDelayBLL data, DateTime? fromDate, DateTime? toDate)
+        {
+            var existing = repo.GetSmpDaywiseDelays(null, null, id).FirstOrDefault();
+            if (existing == null)
+                return HttpNotFound();
+
+            if (data != null)
+            {
+                data.ID = existing.ID;
+                data.Delaycode = existing.Delaycode;
+            }
+            ViewBag.ListFromDate = fromDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            ViewBag.ListToDate = toDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            return SaveSmpDelay(data, existing, fromDate, toDate);
+        }
+
+        private ActionResult SaveSmpDelay(PlantDelayBLL data, PlantDelayBLL existing, DateTime? fromDate, DateTime? toDate)
+        {
             if (data == null || !data.StartTime.HasValue || !data.EndTime.HasValue ||
                 data.StartTime < TimeSpan.Zero || data.StartTime >= TimeSpan.FromDays(1) ||
                 data.EndTime < TimeSpan.Zero || data.EndTime >= TimeSpan.FromDays(1))
             {
                 TempData["ErrorMessage"] = "Enter a valid Start Time and End Time.";
-                return RedirectToAction("SMPadd");
+                return SmpDelayForm(data ?? new PlantDelayBLL());
             }
 
             if (!data.Date.HasValue || !ModelState.IsValid)
             {
                 TempData["ErrorMessage"] = "Enter a valid production date and check the form values.";
-                return RedirectToAction("SMPadd");
+                return SmpDelayForm(data ?? new PlantDelayBLL());
             }
 
             var selectedAgency = repo.GetAllAgency()?.FirstOrDefault(a => a.AgencyCode == data.AgencyCode);
-            data.AgencyName = selectedAgency?.AgencyName;
-            data.AgencyCode = selectedAgency?.AgencyCode;
-            data.DelayType = selectedAgency?.DelayType;
+            data.AgencyName = selectedAgency?.AgencyName ?? (existing?.AgencyCode == data.AgencyCode ? existing?.AgencyName : null);
+            data.DelayType = selectedAgency?.DelayType ?? (existing?.AgencyCode == data.AgencyCode ? existing?.DelayType : null);
 
             if (RequiresEquipmentSelection(data))
             {
                 TempData["ErrorMessage"] = "Select the actual equipment before saving this delay.";
-                return RedirectToAction("SMPadd");
+                return SmpDelayForm(data ?? new PlantDelayBLL());
             }
 
             var area = (data.Area ?? "").Trim().ToUpperInvariant();
@@ -1206,22 +1225,24 @@ namespace ProductionPortal_Solb.Controllers
 
             try
             {
-                string delayCode = repo.InsertSmpDaywiseDelay(data);
+                string delayCode = repo.InsertSmpDaywiseDelay(data, existing?.ID);
                 if (delayCode == null)
                 {
                     TempData["ErrorMessage"] = "A delay with the same area, equipment and description already exists for this production date.";
-                    return RedirectToAction("SMPadd");
+                    return SmpDelayForm(data ?? new PlantDelayBLL());
                 }
 
 
 
-                TempData["SuccessMessage"] = "Delay " + delayCode + " saved successfully.";
-                return RedirectToAction("SMPlist", new { fromDate = data.Date, toDate = data.Date });
+                if (delayCode.Length == 0)
+                    return HttpNotFound();
+                TempData["SuccessMessage"] = existing == null ? "Delay " + delayCode + " saved successfully." : "Delay updated successfully.";
+                return RedirectToAction("SMPlist", new { fromDate = fromDate ?? data.Date, toDate = toDate ?? data.Date });
             }
             catch (System.Data.SqlClient.SqlException)
             {
                 TempData["ErrorMessage"] = "The SMP delay could not be saved. Check the entered values and try again.";
-                return RedirectToAction("SMPadd");
+                return SmpDelayForm(data ?? new PlantDelayBLL());
             }
         }
 

@@ -404,7 +404,7 @@ namespace ProductionPortal_Solb.Controllers
                 return true;
             if (DetailActions.Contains(action))
                 return has("Detail");
-            if (action.StartsWith("Edit", StringComparison.OrdinalIgnoreCase) ||
+            if (action.Equals("SMPedit", StringComparison.OrdinalIgnoreCase) || action.StartsWith("Edit", StringComparison.OrdinalIgnoreCase) ||
                 action.StartsWith("Update", StringComparison.OrdinalIgnoreCase) ||
                 action == "FinalizeMTC" || action == "GenerateMTC" || action == "AddHeat" || action == "AddHeats")
                 return has("Edit");

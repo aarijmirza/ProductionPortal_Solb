@@ -1,7 +1,19 @@
-﻿@model DAL.Models.DelaysVM
+﻿@model DAL.Models.PlantDelayBLL
 @using System.Linq
 @{
-    ViewBag.Title = "add";
+    bool editing = Model.ID > 0;
+    ViewBag.Title = editing ? "Edit Delay" : "Add Delay";
+    var equipment = (IEnumerable<string>)ViewBag.SmpEquipment;
+    var agencyList = ((IEnumerable<DAL.Models.PlantDelayBLL>)ViewBag.Agencies).ToList();
+    if (!string.IsNullOrWhiteSpace(Model.AgencyCode) && !agencyList.Any(agency => agency.AgencyCode == Model.AgencyCode))
+        agencyList.Add(new DAL.Models.PlantDelayBLL { AgencyCode = Model.AgencyCode, AgencyName = Model.AgencyName ?? Model.AgencyCode });
+    var currentArea = (Model.Area ?? "").Trim().ToUpperInvariant();
+    Func<List<SelectListItem>, string, IEnumerable<SelectListItem>> includeCurrent = (options, current) =>
+    {
+        if (!string.IsNullOrWhiteSpace(current) && !options.Any(option => option.Value == current))
+            options.Add(new SelectListItem { Text = current, Value = current });
+        return options;
+    };
 }
 
 <style>
@@ -42,7 +54,7 @@
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="@Url.Action("Index", "Home")"><i class="icon-home"></i></a></li>
                     <li class="breadcrumb-item"><a href="#">Delay</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Add Record</li>
+                    <li class="breadcrumb-item active" aria-current="page">@ViewBag.Title</li>
                 </ol>
             </div>
         </div>
@@ -56,34 +68,39 @@
         <div class="alert alert-danger" role="alert">@TempData["ErrorMessage"]</div>
     }
 
-    <form action="@Url.Action("SMPadd", "Delay")" id="addprofileform" method="post">
+    <form action="@Url.Action(editing ? "SMPedit" : "SMPadd", "Delay", new { id = editing ? (int?)Model.ID : null })" id="addprofileform" method="post">
         @Html.AntiForgeryToken()
+        @if (editing)
+        {
+            <input type="hidden" name="fromDate" value="@ViewBag.ListFromDate" />
+            <input type="hidden" name="toDate" value="@ViewBag.ListToDate" />
+        }
 
         <div class="row">
             <div class="col-lg-12">
                 <div class="card m-b-30">
                     <div class="card-header bg-white text-right">
-                        <button type="submit" class="btn btn-primary">Submit</button>
+                        <button type="submit" class="btn btn-primary">@(editing ? "Update" : "Submit")</button>
                     </div>
                     <div class="card-body">
                         <div class="form-row">
                             <div class="form-group col-md-3">
                                 <label>Date</label>
-                                <input type="date" class="form-control" id="date" name="Date" required>
+                                <input type="date" class="form-control" id="date" name="Date" value="@(Model.Date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" required>
                             </div>
                             <div class="form-group col-md-3">
                                 <label for="date">Plant</label>
-                                @Html.DropDownListFor(m => m.Plant, new List<SelectListItem>
+                                @Html.DropDownListFor(m => m.Plant, includeCurrent(new List<SelectListItem>
                                                                         {
                                     new SelectListItem { Text = "-- please select --", Value = "" },
                                     new SelectListItem { Text = "Electric Arc Furnace (EAF)", Value = "EAF" },
                                     new SelectListItem { Text = "Laddle Furnace (LF)", Value = "LF" },
                                     new SelectListItem { Text = "Continous Casting Machine (CCM)", Value = "CCM" }
-                                }, new { @class = "form-control" })
+                                }, Model.Plant), new { @class = "form-control" })
                             </div>
                             <div class="form-group col-md-3">
                                 <label for="date">Shift</label>
-                                @Html.DropDownListFor(m => m.Shift, new List<SelectListItem>
+                                @Html.DropDownListFor(m => m.Shift, includeCurrent(new List<SelectListItem>
                                                                         {
                                     new SelectListItem { Text = "-- please select --", Value = "" },
                                     new SelectListItem { Text = "Morning", Value = "Morning" },
@@ -91,23 +108,23 @@
                                     new SelectListItem { Text = "Night", Value = "Night" },
                                     new SelectListItem { Text = "Long Morning", Value = "Long Morning" },
                                     new SelectListItem { Text = "Long Night", Value = "Long Night" }
-                                }, new { @class = "form-control" })
+                                }, Model.Shift), new { @class = "form-control" })
                             </div>
                             <div class="form-group col-md-3">
                                 <label for="date">Team</label>
-                                @Html.DropDownListFor(m => m.Team, new List<SelectListItem>
+                                @Html.DropDownListFor(m => m.Team, includeCurrent(new List<SelectListItem>
                                                                         {
                                     new SelectListItem { Text = "-- please select --", Value = "" },
                                     new SelectListItem { Text = "Team A", Value = "Team A" },
                                     new SelectListItem { Text = "Team B", Value = "Team B" },
                                     new SelectListItem { Text = "Team C", Value = "Team C" }
-                                }, new { @class = "form-control" })
+                                }, Model.Team), new { @class = "form-control" })
                             </div>
                             <div class="form-group col-md-3">
                                 <label for="date">Shift Incharge</label>
                                 @Html.DropDownListFor(
                                               m => m.ShiftIncharge,
-                                              new List<SelectListItem>
+                                              includeCurrent(new List<SelectListItem>
                                               {
                                         new SelectListItem { Text = "-- please select --", Value = "" },
                                         new SelectListItem { Text = "Syed Ali", Value = "Syed Ali" },
@@ -117,7 +134,7 @@
                                         new SelectListItem { Text = "Ekrami Al Baraka", Value = "Ekrami Al Baraka" },
                                         new SelectListItem { Text = "Emad Abdul Maqsood", Value = "Emad Abdul Maqsood" },
                                         new SelectListItem { Text = "Heny Munir", Value = "Heny Munir" }
-      },
+      }, Model.ShiftIncharge),
                                               new
                                               {
                                                   @class = "form-control"
@@ -126,7 +143,7 @@
                             </div>
                             <div class="form-group col-md-3">
                                 <label>Break Out</label>
-                                <input type="text" class="form-control" name="HotOut" value="0" />
+                                <input type="text" class="form-control" name="HotOut" value="@(Model.HotOut ?? 0)" />
                             </div>
                         </div>
                         <div class="form-row">
@@ -134,9 +151,9 @@
                                 <label>Agency</label>
                                 <select id="AgencyDropdown" name="AgencyName" class="form-control">
                                     <option value="">-- Select Agency --</option>
-                                    @foreach (var a in (IEnumerable<DAL.Models.PlantDelayBLL>)ViewBag.Agencies)
+                                    @foreach (var a in agencyList)
                                     {
-                                        <option value="@a.AgencyCode"
+                                        <option value="@a.AgencyCode" selected="@(a.AgencyCode == Model.AgencyCode ? "selected" : null)"
                                                 data-department="@a.Area"
                                                 data-delaytype="@a.DelayType">
                                             @a.AgencyName
@@ -146,15 +163,15 @@
                             </div>
                             <div class="form-group col-md-1">
                                 <label>Code</label>
-                                <input type="text" id="AgencyCodeInput" class="form-control" name="AgencyCode" readonly />
+                                <input type="text" id="AgencyCodeInput" class="form-control" name="AgencyCode" value="@Model.AgencyCode" readonly />
                             </div>
                             <div class="form-group col-md-3">
                                 <label for="smpStartTime">Start Time *</label>
-                                <input type="time" class="form-control" id="smpStartTime" name="StartTime" required/>
+                                <input type="time" class="form-control" id="smpStartTime" name="StartTime" step="1" value="@(Model.StartTime?.ToString(@"hh\:mm\:ss"))" required/>
                             </div>
                             <div class="form-group col-md-3">
                                 <label for="smpEndTime">End Time *</label>
-                                <input type="time" class="form-control" id="smpEndTime" name="EndTime" required/>
+                                <input type="time" class="form-control" id="smpEndTime" name="EndTime" step="1" value="@(Model.EndTime?.ToString(@"hh\:mm\:ss"))" required/>
                             </div>
                         </div>
                         <div class="form-row">
@@ -168,9 +185,13 @@
                                         -- please select --
                                     </option>
 
-                                    <option value="2">EAF</option>
-                                    <option value="3">LF</option>
-                                    <option value="4">CCM</option>
+                                    <option value="2" selected="@(currentArea == "EAF" || currentArea == "2" ? "selected" : null)">EAF</option>
+                                    <option value="3" selected="@(currentArea == "LF" || currentArea == "3" ? "selected" : null)">LF</option>
+                                    <option value="4" selected="@(currentArea == "CCM" || currentArea == "4" ? "selected" : null)">CCM</option>
+                                    @if (currentArea != "" && !new[] { "EAF", "LF", "CCM", "2", "3", "4" }.Contains(currentArea))
+                                    {
+                                        <option value="@Model.Area" selected>@Model.Area</option>
+                                    }
                                 </select>
                             </div>
                             <div class="form-group col-md-4">
@@ -178,16 +199,20 @@
                                 <select id="ddlEquipments"
                                         name="Equipments"
                                         class="form-control select2"
-                                        disabled>
+                                        disabled="@(currentArea == "" ? "disabled" : null)">
 
                                     <option value="">
                                         -- Select Equipment --
                                     </option>
+                                    @foreach (var item in equipment)
+                                    {
+                                        <option value="@item" selected="@(string.Equals(item, Model.Equipments, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@item</option>
+                                    }
                                 </select>
                             </div>
                             <div class="form-group col-md-6">
                                 <label>Component Failed</label>
-                                <input type="text" class="form-control" name="Component" />
+                                <input type="text" class="form-control" name="Component" value="@Model.Component" />
 
                                 @*@Html.DropDownListFor(model => model.Components,
                                     ViewBag.Component as SelectList,
@@ -198,21 +223,21 @@
                         <div class="form-row">
                             <div class="form-group col-md-6">
                                 <label>Reason</label>
-                                <textarea class="form-control" rows="1" name="Reason"></textarea>
+                                <textarea class="form-control" rows="1" name="Reason">@Model.Reason</textarea>
                             </div>
                             <div class="form-group col-md-6">
                                 <label>Delay Description</label>
-                                <textarea class="form-control" rows="1" name="DelayDescription"></textarea>
+                                <textarea class="form-control" rows="1" name="DelayDescription">@Model.DelayDescription</textarea>
                             </div>
                         </div>
                         <div class="form-row">
                             <div class="form-group col-md-6">
                                 <label>Reason For Occurence</label>
-                                <textarea class="form-control" rows="3" name="ReasonForOccurence"></textarea>
+                                <textarea class="form-control" rows="3" name="ReasonForOccurence">@Model.ReasonForOccurence</textarea>
                             </div>
                             <div class="form-group col-md-6">
                                 <label>Action Taken</label>
-                                <textarea class="form-control" rows="3" name="ActionTaken"></textarea>
+                                <textarea class="form-control" rows="3" name="ActionTaken">@Model.ActionTaken</textarea>
                             </div>
                         </div>
                     </div>
