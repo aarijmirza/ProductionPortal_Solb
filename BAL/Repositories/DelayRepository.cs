@@ -1144,7 +1144,7 @@ SELECT ID, ProductionDate AS [Date], DelayCode AS Delaycode, Plant, Area, ShiftG
 FROM dbo.SMPDelayDaywise D
 WHERE ISNULL(StatusID, 1) = 1
   AND ((@ID IS NOT NULL AND ID = @ID)
-       OR (@ID IS NULL AND ProductionDate BETWEEN @FromDate AND @ToDate))
+       OR (@ID IS NULL AND ProductionDate >= @FromDate AND ProductionDate < DATEADD(day, 1, @ToDate)))
 ORDER BY ProductionDate DESC, ID DESC;";
 
             var rows = new DBHelper().GetTableFromQuery(query,
@@ -1155,7 +1155,7 @@ ORDER BY ProductionDate DESC, ID DESC;";
             return JsonConvert.DeserializeObject<List<PlantDelayBLL>>(JsonConvert.SerializeObject(rows));
         }
 
-        public string InsertSmpDaywiseDelay(PlantDelayBLL data)
+        public string InsertSmpDaywiseDelay(PlantDelayBLL data, int? existingId = null)
         {
             if (data == null || !data.Date.HasValue || !IsSmpClockTime(data.StartTime) || !IsSmpClockTime(data.EndTime))
                 throw new ArgumentException("Production date, start time and end time are required.");
@@ -1174,6 +1174,43 @@ SELECT @NextNumber = ISNULL(MAX(CASE
       AND SUBSTRING(DelayCode, 8, 50) NOT LIKE N'%[^0-9]%'
     THEN CONVERT(int, SUBSTRING(DelayCode, 8, 50)) END), 0) + 1
 FROM dbo.SMPDelayDaywise WITH (UPDLOCK, HOLDLOCK);
+IF EXISTS (
+    SELECT 1
+    FROM dbo.SMPDelayDaywise WITH (UPDLOCK, HOLDLOCK)
+    WHERE ProductionDate >= @Date AND ProductionDate < DATEADD(day, 1, @Date)
+      AND (@EditID IS NULL OR ID <> @EditID)
+      AND ISNULL(StatusID, 1) = 1
+      AND UPPER(LTRIM(RTRIM(ISNULL(Area, N'')))) = UPPER(ISNULL(@Area, N''))
+      AND UPPER(LTRIM(RTRIM(ISNULL(Equipment, N'')))) = UPPER(ISNULL(@Equipment, N''))
+      AND UPPER(LTRIM(RTRIM(ISNULL(DelayDescription, N'')))) = UPPER(ISNULL(@Description, N''))
+)
+BEGIN
+    COMMIT TRANSACTION;
+    SELECT CAST(NULL AS nvarchar(50)) AS DelayCode;
+    RETURN;
+END;
+
+IF @EditID IS NOT NULL
+BEGIN
+    UPDATE dbo.SMPDelayDaywise
+    SET ProductionDate = @Date, Area = @Area, ShiftGroup = @Shift,
+        DelayStart = @Start, DelayFinish = @Finish, TotalMinutes = @Minutes,
+        Agency = @Agency, AgencyCode = @AgencyCode, Equipment = @Equipment,
+        Team = @Team, ShiftIncharge = @ShiftIncharge, HotOut = @HotOut,
+        DelayType = @DelayType, Component = @Component, Reason = @Reason,
+        DelayDescription = @Description, ReasonForOccurrence = @Occurrence,
+        ActionTaken = @ActionTaken, UpdatedBy = @CreatedBy, UpdatedDate = GETDATE()
+    WHERE ID = @EditID AND ISNULL(StatusID, 1) = 1;
+
+    DECLARE @Affected int = @@ROWCOUNT;
+    COMMIT TRANSACTION;
+    SELECT CASE WHEN @Affected = 1 THEN COALESCE(DelayCode, N'') ELSE N'' END AS DelayCode
+    FROM (SELECT 1 AS ResultRow) R
+    LEFT JOIN dbo.SMPDelayDaywise D ON D.ID = @EditID;
+    RETURN;
+END;
+
+
 DECLARE @DelayCode nvarchar(50);
 SET @DelayCode = N'SS-SMP-' + CASE WHEN @NextNumber < 1000
     THEN RIGHT(N'000' + CONVERT(nvarchar(20), @NextNumber), 3)
@@ -1192,6 +1229,7 @@ COMMIT TRANSACTION;
 SELECT @DelayCode AS DelayCode;";
 
             var rows = new DBHelper().GetTableFromQuery(query,
+                new SqlParameter("@EditID", SqlDbType.Int) { Value = (object)existingId ?? DBNull.Value },
                 new SqlParameter("@Date", SqlDbType.Date) { Value = data.Date.Value.Date },
                 SmpDelayText("@Area", data.Area), SmpDelayText("@Shift", data.Shift),
                 new SqlParameter("@Start", SqlDbType.Time) { Value = data.StartTime.Value },
@@ -1206,7 +1244,7 @@ SELECT @DelayCode AS DelayCode;";
                 SmpDelayText("@Occurrence", data.ReasonForOccurence),
                 SmpDelayText("@ActionTaken", data.ActionTaken), SmpDelayText("@CreatedBy", data.CreatedBy));
 
-            return Convert.ToString(rows.Rows[0]["DelayCode"]);
+            return rows.Rows[0].Field<string>("DelayCode");
         }
 
         public bool DeleteSmpDaywiseDelay(int id, string updatedBy)

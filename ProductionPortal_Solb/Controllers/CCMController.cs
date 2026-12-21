@@ -744,6 +744,19 @@ namespace ProductionPortal_Solb.Controllers
             return RedirectToAction("CCMYieldlist");
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult DeleteYieldRecord(int id)
+        {
+            if (id > 0 && repo.DeleteYieldRecord(id))
+                TempData["SuccessMessage"] = "Yield breakdown record deleted.";
+            else
+                TempData["ErrorMessage"] = "Yield breakdown record was not found or is already inactive.";
+
+            return RedirectToAction("CCMYieldlist");
+        }
+
+
         public ActionResult CCMYeildPDF()
         {
             var data = repo.GetAllCCMBreakdown();    // DB data source

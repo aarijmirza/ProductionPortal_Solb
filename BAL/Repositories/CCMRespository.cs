@@ -1,4 +1,4 @@
-﻿using DAL.Models;
+using DAL.Models;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
@@ -242,6 +242,16 @@ namespace BAL.Repositories
                 return 0;
             }
         }
+
+        public bool DeleteYieldRecord(int id)
+        {
+            return Convert.ToInt32(DBHelper.ExecuteScalar(@"
+                UPDATE dbo.CCMYeildBreakDown SET StatusID = 3
+                WHERE ID = @ID AND StatusID = 1;
+                SELECT @@ROWCOUNT;",
+                CommandType.Text, new SqlParameter("@ID", SqlDbType.Int) { Value = id })) == 1;
+        }
+
 
         public int InsertCCMYeild(CCMYeildBLL data)
         {

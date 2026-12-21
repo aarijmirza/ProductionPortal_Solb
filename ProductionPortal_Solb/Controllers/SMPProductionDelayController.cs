@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using ExcelDataReader;
 using System;
@@ -149,8 +149,8 @@ namespace ProductionPortal_Solb.Controllers
                     " new row(s) inserted, " +
                     result.UpdatedSMPProductionDelays +
                     " existing row(s) updated, " +
-                    result.DeactivatedSMPProductionDelays +
-                    " old row(s) closed." +
+                    (result.ProcessedRows - result.InsertedSMPProductionDelays - result.UpdatedSMPProductionDelays) +
+                    " row(s) skipped." +
                     codeMessage;
 
                 return RedirectToAction(

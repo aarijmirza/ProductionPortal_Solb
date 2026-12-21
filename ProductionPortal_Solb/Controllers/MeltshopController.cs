@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using System;
 using System.Collections.Generic;
@@ -26,11 +26,22 @@ namespace ProductionPortal_Solb.Controllers
         // ELECTRIC ARC FURNACE
         // =========================================================
 
-        public ActionResult EAFlist()
+        public ActionResult EAFlist(DateTime? fromDate, DateTime? toDate)
         {
-            var requests =
-                repo.GetAllEAFRecord() ??
-                new List<ElectricArcFurnaceBLL>();
+            var today = DateTime.UtcNow.AddHours(3).Date;
+            var from = (fromDate ?? new DateTime(today.Year, today.Month, 1)).Date;
+            var to = (toDate ?? today).Date;
+            if (from > to)
+            {
+                var originalFrom = from;
+                from = to;
+                to = originalFrom;
+            }
+
+            ViewBag.FromDate = from.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            ViewBag.ToDate = to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var requests = repo.GetEAFListByDate(from, to.AddDays(1)) ?? new List<ElectricArcFurnaceBLL>();
+
 
             return View(
                 "~/Views/Meltshop/ElectricArcFurnace/EAFlist.cshtml",

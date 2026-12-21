@@ -144,7 +144,7 @@
                                     var gregorian = new CultureInfo("en-US");
                                     gregorian.DateTimeFormat.Calendar = new GregorianCalendar();
                                     <tr>
-                                        <td>@(item.Date?.ToString("dd-MM-yyyy", gregorian))</td>
+                                        <td data-order="@(item.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))">@(item.Date?.ToString("dd-MM-yyyy", gregorian))</td>
                                         <td>@item.Area</td>
                                         <td>@(item.StartTime?.ToString(@"hh\:mm") ?? "-")</td>
                                         <td>@(item.EndTime?.ToString(@"hh\:mm") ?? "-")</td>
@@ -179,8 +179,6 @@
     </div>
 </div>
 <!-- End XP Contentbar -->
-
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 
 <script>
     $(document).ready(function () {
@@ -486,3 +484,20 @@
         </div>
     </div>
 </div>
+
+@section scripts {
+    <script>
+        $(function () {
+            $("#delayListTable").DataTable({
+                pageLength: 10,
+                lengthMenu: [10, 25, 50, 100],
+                order: [[0, "desc"]],
+                columnDefs: [{ targets: -1, orderable: false, searchable: false }],
+                language: {
+                    search: "Search delays:",
+                    emptyTable: "No delays found for the selected dates."
+                }
+            });
+        });
+    </script>
+}

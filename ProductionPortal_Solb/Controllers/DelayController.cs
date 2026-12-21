@@ -1,4 +1,4 @@
-﻿using BAL.Repositories;
+using BAL.Repositories;
 using DAL.Models;
 using iTextSharp.text;
 using iTextSharp.text.pdf;
@@ -1207,6 +1207,14 @@ namespace ProductionPortal_Solb.Controllers
             try
             {
                 string delayCode = repo.InsertSmpDaywiseDelay(data);
+                if (delayCode == null)
+                {
+                    TempData["ErrorMessage"] = "A delay with the same area, equipment and description already exists for this production date.";
+                    return RedirectToAction("SMPadd");
+                }
+
+
+
                 TempData["SuccessMessage"] = "Delay " + delayCode + " saved successfully.";
                 return RedirectToAction("SMPlist", new { fromDate = data.Date, toDate = data.Date });
             }

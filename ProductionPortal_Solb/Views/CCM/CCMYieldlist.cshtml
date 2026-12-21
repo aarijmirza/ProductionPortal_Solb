@@ -1,4 +1,4 @@
-﻿@using System.Globalization
+@using System.Globalization
 @{
     ViewBag.Title = "CCMYieldlist";
     var data = Model as List<DAL.Models.CCMYeildBLL>;
@@ -107,11 +107,14 @@
                                             @*<a href="@Url.Action("details", "CCM", new { ID = item.ID })" class="btn btn-sm btn-info" onclick="event.stopPropagation();">
                                                     <i class="mdi mdi-book-open-page-variant"></i>
                                                 </a>*@
-                                            <a href="javascript:void(0);"
-                                               onclick="confirmDelete('@item.HeatNo')"
-                                               class="btn btn-sm btn-danger">
-                                                <i class="mdi mdi-trash-can"></i>
-                                            </a>
+                                            @using (Html.BeginForm("DeleteYieldRecord", "CCM", FormMethod.Post, new { @class = "d-inline", onsubmit = "return confirm('Delete this yield breakdown record?');" }))
+                                            {
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@item.ID" />
+                                                <button class="btn btn-sm btn-danger" type="submit" aria-label="Delete yield breakdown">
+                                                    <i class="mdi mdi-trash-can"></i>
+                                                </button>
+                                            }
                                         </td>
                                     </tr>
                                 }
@@ -237,22 +240,4 @@
         }
     });
 
-    function confirmDelete(heatNo) {
-
-        Swal.fire({
-            title: "Are you sure?",
-            text: "This record will be permanently deleted.",
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: "#d33",
-            cancelButtonColor: "#3085d6",
-            confirmButtonText: "Yes, delete it!"
-        }).then((result) => {
-
-            if (result.isConfirmed) {
-                // Redirect to delete action
-                window.location.href = '/CCM/delete?heatNo=' + heatNo;
-            }
-        });
-    }
 </script>

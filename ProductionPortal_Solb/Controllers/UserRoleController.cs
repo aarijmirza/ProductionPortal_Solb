@@ -359,7 +359,7 @@ namespace ProductionPortal_Solb.Controllers
                 { "Meltshop/LFlist", "LadleFurnace" }, { "Meltshop/LFadd", "LadleFurnace" },
                 { "Meltshop/LFdetails", "LadleFurnace" }, { "Meltshop/LFdelete", "LadleFurnace" },
                 { "Meltshop/LFDailyHeatSummary", "LadleFurnace" },
-                { "CCM/CCMYieldlist", "CCMYield" }, { "CCM/AddYieldRecord", "CCMYield" }, { "CCM/CCMYeildPDF", "CCMYield" },
+                { "CCM/CCMYieldlist", "CCMYield" }, { "CCM/DeleteYieldRecord", "CCMYield" }, { "CCM/AddYieldRecord", "CCMYield" }, { "CCM/CCMYeildPDF", "CCMYield" },
                 { "RollingMill/Charging", "BilletCharging" }, { "RollingMill/AddCharge", "BilletCharging" },
                 { "RollingMill/deleteCharging", "BilletCharging" }, { "RollingMill/GetBilletBoardingByHeat", "BilletCharging" },
                 { "RollingMill/Discharging", "FurnaceDischarge" }, { "RollingMill/AddDischarge", "FurnaceDischarge" },
