@@ -358,6 +358,7 @@ namespace ProductionPortal_Solb.Controllers
                 { "Quality/GetMTCRowsJson", "QCInspection" },
                 { "Meltshop/LFlist", "LadleFurnace" }, { "Meltshop/LFadd", "LadleFurnace" },
                 { "Meltshop/LFdetails", "LadleFurnace" }, { "Meltshop/LFdelete", "LadleFurnace" },
+                { "Meltshop/LFedit", "LadleFurnace" },
                 { "Meltshop/LFDailyHeatSummary", "LadleFurnace" },
                 { "CCM/CCMYieldlist", "CCMYield" }, { "CCM/DeleteYieldRecord", "CCMYield" }, { "CCM/AddYieldRecord", "CCMYield" }, { "CCM/CCMYeildPDF", "CCMYield" },
                 { "RollingMill/Charging", "BilletCharging" }, { "RollingMill/AddCharge", "BilletCharging" },
@@ -404,7 +405,8 @@ namespace ProductionPortal_Solb.Controllers
                 return true;
             if (DetailActions.Contains(action))
                 return has("Detail");
-            if (action.Equals("SMPedit", StringComparison.OrdinalIgnoreCase) || action.StartsWith("Edit", StringComparison.OrdinalIgnoreCase) ||
+            if (action.Equals("SMPedit", StringComparison.OrdinalIgnoreCase) || action.Equals("EAFedit", StringComparison.OrdinalIgnoreCase) ||
+                action.Equals("LFedit", StringComparison.OrdinalIgnoreCase) || action.StartsWith("Edit", StringComparison.OrdinalIgnoreCase) ||
                 action.StartsWith("Update", StringComparison.OrdinalIgnoreCase) ||
                 action == "FinalizeMTC" || action == "GenerateMTC" || action == "AddHeat" || action == "AddHeats")
                 return has("Edit");
