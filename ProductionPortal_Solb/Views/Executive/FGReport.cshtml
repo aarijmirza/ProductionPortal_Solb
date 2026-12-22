@@ -6,13 +6,15 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
     ViewBag.Title = "Production, Dispatch and Stock";
 
-    var fg = Model ?? new DAL.Models.ExecutiveFGReportVM { ReportDate = DateTime.UtcNow.AddHours(3).Date, ProductionDate = DateTime.UtcNow.AddHours(3).Date };
+    var fg = Model ?? new DAL.Models.ExecutiveFGReportVM { ReportDate = DateTime.UtcNow.AddHours(3).Date.AddDays(-1), ProductionDate = DateTime.UtcNow.AddHours(3).Date.AddDays(-1) };
     Func<decimal?, string> fgNum = v => v.HasValue ? v.Value.ToString("N2") : "-";
 
     DateTime fgToday = DateTime.UtcNow.AddHours(3).Date;
     DateTime fgYesterday = fgToday.AddDays(-1);
-    // Figures are for the day before the report date; dates on screen show the report date.
-    DateTime fgDataDate = ViewBag.FGDataDate is DateTime ? (DateTime)ViewBag.FGDataDate : fg.ReportDate.AddDays(-1);
+    // Dates on screen and in the date box show the production/stock day;
+    // fgSelectedDate is the dispatch day (the following day).
+    DateTime fgDataDate = ViewBag.FGDataDate is DateTime ? (DateTime)ViewBag.FGDataDate : fg.ReportDate;
+    DateTime fgSelectedDate = ViewBag.FGSelectedDate is DateTime ? (DateTime)ViewBag.FGSelectedDate : fgDataDate.AddDays(1);
     DateTime fgMonthStart = new DateTime(fgDataDate.Year, fgDataDate.Month, 1);
     string pdfFileName = "Production_Dispatch_Stock_" + fg.ReportDate.ToString("yyyyMMdd") + ".pdf";
 }
@@ -518,7 +520,7 @@
                         <div class="fgr-filter-row">
                             <label class="fgr-field">
                                 <span>Report date</span>
-                                <input type="date" name="date" required max="@fgToday.ToString("yyyy-MM-dd")" value="@fg.ReportDate.ToString("yyyy-MM-dd")" />
+                                <input type="date" name="date" required max="@fgYesterday.ToString("yyyy-MM-dd")" value="@fgDataDate.ToString("yyyy-MM-dd")" />
                             </label>
                         </div>
 
@@ -532,8 +534,8 @@
                         </div>
 
                         <div class="fgr-quick">
-                            <a href="@Url.Action("FGReport", "Executive", new { date = fgToday.ToString("yyyy-MM-dd") })">Today</a>
-                            <a href="@Url.Action("FGReport", "Executive", new { date = fgYesterday.ToString("yyyy-MM-dd") })">Yesterday</a>
+                            <a href="@Url.Action("FGReport", "Executive", new { date = fgYesterday.ToString("yyyy-MM-dd") })">Today</a>
+                            <a href="@Url.Action("FGReport", "Executive", new { date = fgYesterday.AddDays(-1).ToString("yyyy-MM-dd") })">Yesterday</a>
                         </div>
                     </form>
                 </div>
@@ -582,7 +584,7 @@
                             <thead>
                                 <tr>
                                     <th colspan="7" class="fgr-report-title">
-                                        Executive Report - Production, Dispatch and Stock - @fg.ReportDate.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant() - 7:00am
+                                        Executive Report - Production, Dispatch and Stock - @fg.ReportDate.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant()
                                     </th>
                                 </tr>
                                 <tr>
@@ -650,7 +652,7 @@
                         }
                         @if (!fg.HasDispatchRecord)
                         {
-                            <span class="fgr-warn">No Supply Chain dispatch record for @fgDataDate.ToString("dd-MMM-yyyy").</span>
+                            <span class="fgr-warn">No Supply Chain dispatch record for @fgSelectedDate.ToString("dd-MMM-yyyy").</span>
                         }
                     </div>
                 </section>

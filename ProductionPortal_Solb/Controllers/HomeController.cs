@@ -28,7 +28,8 @@ namespace ProductionPortal_Solb.Controllers
                 !new[] { "Administrator", "User", "Rolling Mill User", "Rolling Mill 1", "Rolling Mill 2", "QC User", "Sher", "Supply Chain", "Utility", "Steel Making", "WBOperator" }.Any(User.IsInRole))
                 return new HttpUnauthorizedResult();
 
-            DateTime selectedDate = (date ?? DateTime.Today).Date;
+            // Opens on the previous day's data; Today / any date can still be picked.
+            DateTime selectedDate = (date ?? DateTime.Today.AddDays(-1)).Date;
 
             PlantDailySummaryVM model;
 

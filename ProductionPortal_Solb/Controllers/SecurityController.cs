@@ -18,6 +18,7 @@ namespace ProductionPortal_Solb.Controllers
         private readonly SecurityGateRepository gate = new SecurityGateRepository();
         private readonly ClinicMonthlyRepository clinic = new ClinicMonthlyRepository();
         private readonly FireDailyRepository fire = new FireDailyRepository();
+        private readonly HsePerformanceRepository hse = new HsePerformanceRepository();
 
         // GET: Security
         public ActionResult KPIlist()
@@ -706,6 +707,114 @@ namespace ProductionPortal_Solb.Controllers
             TempData["FireMessage"] = "Fire & Emergency daily log saved for " +
                 new DateTime(y, m, 1).ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) + ".";
             return RedirectToAction("FireInput", new { year = y, month = m });
+        }
+
+        // =================================================================
+        // HSE Performance Dashboard (EHSS)
+        // =================================================================
+
+        [HttpGet]
+        public ActionResult HseDashboard(int? year, int? month, string mode)
+        {
+            int y, m;
+            GatePeriod(year, month, out y, out m);
+            var report = hse.GetReport(y, m, mode, SherCalc.Today);
+            if (report.TablesMissing)
+                return View("~/Views/Security/Hse/HseSetupMissing.cshtml");
+            return View("~/Views/Security/Hse/HseDashboard.cshtml", report);
+        }
+
+        [HttpGet]
+        public ActionResult HseInput(int? year, int? month)
+        {
+            int y, m;
+            GatePeriod(year, month, out y, out m);
+            try
+            {
+                ViewBag.YearMonths = hse.GetYear(y);
+                ViewBag.HseTarget = hse.GetTarget(y);
+                return View("~/Views/Security/Hse/HseInput.cshtml", hse.GetMonth(y, m));
+            }
+            catch (System.Data.SqlClient.SqlException ex) when (HsePerformanceRepository.IsMissingTable(ex))
+            {
+                return View("~/Views/Security/Hse/HseSetupMissing.cshtml");
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult HseSave(int year, int month)
+        {
+            int y, m;
+            GatePeriod(year, month, out y, out m);
+            var form = Request.Unvalidated.Form;
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            var invalid = new List<string>();
+
+            Func<string, string, decimal?> number = (name, label) =>
+            {
+                var text = (form[name] ?? "").Trim().Replace(",", "");
+                decimal value;
+                if (text.Length == 0)
+                    return null;
+                if (decimal.TryParse(text, System.Globalization.NumberStyles.Number, culture, out value) && value >= 0 && value < 10000000000000000m)
+                    return Math.Round(value, 2);
+                invalid.Add(label);
+                return null;
+            };
+
+            var data = new HseMonth
+            {
+                Year = y,
+                Month = m,
+                ScoreInspection = form["ScoreInspection"],
+                Remarks = form["Remarks"]
+            };
+            foreach (var field in HsePerformanceRepository.Fields)
+            {
+                var value = number(field.Key, field.Label);
+                if (value.HasValue && field.Percent && value.Value > 100)
+                {
+                    invalid.Add(field.Label + " (0-100)");
+                    value = null;
+                }
+                data.Set(field.Key, value);
+            }
+
+            var dateText = (form["LastLtiDate"] ?? "").Trim();
+            if (dateText.Length > 0)
+            {
+                DateTime lti;
+                if (DateTime.TryParseExact(dateText, "yyyy-MM-dd", culture, System.Globalization.DateTimeStyles.None, out lti))
+                    data.LastLtiDate = lti.Date;
+                else
+                    invalid.Add("Last LTI date");
+            }
+
+            var target = new HseTarget
+            {
+                Year = y,
+                RateBaseHours = number("T_RateBaseHours", "LTIFR / TRIFR base hours"),
+                LtifrTarget = number("T_LtifrTarget", "LTIFR target"),
+                TrifrTarget = number("T_TrifrTarget", "TRIFR target"),
+                PpeTarget = number("T_PpeTarget", "PPE target"),
+                TrainingTarget = number("T_TrainingTarget", "Training target"),
+                CapaTarget = number("T_CapaTarget", "CAPA closure target"),
+                InvestigationTarget = number("T_InvestigationTarget", "Investigation closure target"),
+                MedicalTarget = number("T_MedicalTarget", "Medical examinations target"),
+                Commitment = form["T_Commitment"]
+            };
+
+            if (invalid.Count > 0)
+            {
+                TempData["HseError"] = "Please correct: " + string.Join(", ", invalid) + ". Numbers must be 0 or more.";
+                return RedirectToAction("HseInput", new { year = y, month = m });
+            }
+
+            hse.Save(data, target, User.Identity.Name);
+            TempData["HseMessage"] = "HSE performance figures saved for " +
+                new DateTime(y, m, 1).ToString("MMMM yyyy", culture) + ".";
+            return RedirectToAction("HseInput", new { year = y, month = m });
         }
 
         private static DateTime? GetPeriod(int? year, int? month)

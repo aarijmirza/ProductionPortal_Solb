@@ -13,7 +13,7 @@
         new { Name = "CMD Maintenance", Forms = new[] { "Maintenance", "CountermeasureReport", "DelayCounterMeasure" } },
         new { Name = "Supply Chain", Forms = new[] { "SupplyChain", "MaterialStock", "Stock" } },
         new { Name = "Utility Consumption", Forms = new[] { "Consumption" } },
-        new { Name = "EHSS", Forms = new[] { "Security", "EhssMonthly", "SherMandate", "SecurityGate", "MedicalClinic", "FireEmergency" } },
+        new { Name = "EHSS", Forms = new[] { "Security", "EhssMonthly", "SherMandate", "SecurityGate", "MedicalClinic", "FireEmergency", "HsePerformance" } },
         new { Name = "Reports", Forms = new[] { "SMPReports", "RMReports", "OperationsKpi", "RMMonthlyPerformanceReport", "SupplyChainReport" } }
     };
     var groupedForms = new HashSet<string>(modules.SelectMany(module => module.Forms), StringComparer.OrdinalIgnoreCase);

@@ -3,7 +3,7 @@
 @{
     ViewBag.Title = "Dashboard";
 
-    var s = Model ?? new BAL.Repositories.PlantDailySummaryVM { Date = DateTime.Today, MonthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1) };
+    var s = Model ?? new BAL.Repositories.PlantDailySummaryVM { Date = DateTime.Today.AddDays(-1), MonthStart = new DateTime(DateTime.Today.AddDays(-1).Year, DateTime.Today.AddDays(-1).Month, 1) };
     var smp = s.SMP;
     DateTime d = s.Date;
     DateTime today = DateTime.Today;

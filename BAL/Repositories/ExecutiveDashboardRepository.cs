@@ -267,9 +267,14 @@ namespace BAL.Repositories
         // Dispatch   : product entries from the selected report date and month.
         // Stock      : dbo.SupplyChainDaily.Rebar / WireRodCoil of the report date
         // =============================================================
-        public ExecutiveFGReportVM GetExecutiveFGReport(DateTime reportDate)
+        public ExecutiveFGReportVM GetExecutiveFGReport(DateTime reportDate, DateTime? dispatchDate = null)
         {
             reportDate = reportDate.Date;
+            // Dispatch can be read for a different day than production and stock (default: the same day).
+            DateTime dispatchDay = (dispatchDate ?? reportDate).Date;
+            DateTime dispatchMonthStart = new DateTime(dispatchDay.Year, dispatchDay.Month, 1);
+            DateTime supplyRangeStart = new DateTime(Math.Min(dispatchMonthStart.Ticks, reportDate.Ticks));
+            DateTime supplyRangeEnd = new DateTime(Math.Max(dispatchDay.Ticks, reportDate.Ticks)).AddDays(1);
             DateTime productionDate = reportDate;
             DateTime monthStart = new DateTime(productionDate.Year, productionDate.Month, 1);
 
@@ -320,11 +325,11 @@ WITH Daily AS (
            ROW_NUMBER() OVER (PARTITION BY CAST(S.ReportDate AS date) ORDER BY S.ID DESC) AS RowNumber
     FROM dbo.SupplyChainDaily S
     WHERE ISNULL(S.StatusID, 1) = 1
-      AND S.ReportDate >= DATEADD(MONTH, DATEDIFF(MONTH, 0, @ReportDate), 0)
-      AND S.ReportDate < DATEADD(DAY, 1, @ReportDate)
+      AND S.ReportDate >= @SupplyRangeStart
+      AND S.ReportDate < @SupplyRangeEnd
 )
-SELECT Product, SUM(CASE WHEN EntryDate = @ReportDate THEN Dispatch END) AS DayDispatch,
-       SUM(Dispatch) AS MonthDispatch,
+SELECT Product, SUM(CASE WHEN EntryDate = @DispatchDate THEN Dispatch END) AS DayDispatch,
+       SUM(CASE WHEN EntryDate >= @DispatchMonthStart AND EntryDate <= @DispatchDate THEN Dispatch END) AS MonthDispatch,
        MAX(CASE WHEN EntryDate = @ReportDate THEN Stock END) AS PresentStock
 FROM Daily
 CROSS APPLY (VALUES
@@ -345,6 +350,10 @@ GROUP BY Product;";
                 command.Parameters.Add("@ReportDate", SqlDbType.Date).Value = reportDate;
                 command.Parameters.Add("@ProductionDate", SqlDbType.Date).Value = productionDate;
                 command.Parameters.Add("@MonthStart", SqlDbType.Date).Value = monthStart;
+                command.Parameters.Add("@DispatchDate", SqlDbType.Date).Value = dispatchDay;
+                command.Parameters.Add("@DispatchMonthStart", SqlDbType.Date).Value = dispatchMonthStart;
+                command.Parameters.Add("@SupplyRangeStart", SqlDbType.Date).Value = supplyRangeStart;
+                command.Parameters.Add("@SupplyRangeEnd", SqlDbType.Date).Value = supplyRangeEnd;
 
                 connection.Open();
 

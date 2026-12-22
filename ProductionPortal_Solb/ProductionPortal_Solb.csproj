@@ -2642,6 +2642,10 @@
     <Content Include="Views\Security\Gate\GateSetupMissing.cshtml" />
     <Content Include="Views\Security\Gate\GateDashboard.cshtml" />
     <Content Include="Views\Security\Gate\GateInput.cshtml" />
+    <Content Include="Views\Security\Hse\_HseNav.cshtml" />
+    <Content Include="Views\Security\Hse\HseSetupMissing.cshtml" />
+    <Content Include="Views\Security\Hse\HseDashboard.cshtml" />
+    <Content Include="Views\Security\Hse\HseInput.cshtml" />
     <Content Include="Views\Quality\HBIDRIAnalysis\HBIDRIlist.cshtml" />
     <Content Include="Views\Quality\HBIDRIAnalysis\AddHBIDRIAnalysis.cshtml" />
     <Content Include="Views\RollingMill\BundleSection\AddBundleSection.cshtml" />

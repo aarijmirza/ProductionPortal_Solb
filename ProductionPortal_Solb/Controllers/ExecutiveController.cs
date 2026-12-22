@@ -196,28 +196,32 @@ namespace ProductionPortal_Solb.Controllers
         // Production, Dispatch and Stock (own page, not on the dashboard).
         public ActionResult FGReport(DateTime? date)
         {
-            // The selected date is the report (display) date; the figures are for the previous day.
+            // The selected date (default yesterday) is the production/stock day shown on the report;
+            // dispatch is read for the following day.
             DateTime today = DateTime.UtcNow.AddHours(3).Date;
-            DateTime reportDate = (date ?? today).Date;
+            DateTime yesterday = today.AddDays(-1);
+            DateTime dataDate = (date ?? yesterday).Date;
             ExecutiveFGReportVM model;
 
-            if (!ModelState.IsValid || reportDate == DateTime.MinValue.Date || reportDate > today)
+            if (!ModelState.IsValid || dataDate == DateTime.MinValue.Date || dataDate > yesterday)
             {
-                ViewBag.FGReportError = "Select a valid report date up to today.";
-                ViewBag.FGDataDate = today.AddDays(-1);
+                ViewBag.FGReportError = "Select a valid report date up to yesterday.";
+                ViewBag.FGDataDate = yesterday;
+                ViewBag.FGSelectedDate = today;
                 return View("FGReport", new ExecutiveFGReportVM
                 {
-                    ReportDate = today,
-                    ProductionDate = today
+                    ReportDate = yesterday,
+                    ProductionDate = yesterday
                 });
             }
 
-            DateTime dataDate = reportDate.AddDays(-1);
+            DateTime dispatchDate = dataDate.AddDays(1);
             ViewBag.FGDataDate = dataDate;
+            ViewBag.FGSelectedDate = dispatchDate;
 
             try
             {
-                model = new ExecutiveDashboardRepository().GetExecutiveFGReport(dataDate);
+                model = new ExecutiveDashboardRepository().GetExecutiveFGReport(dataDate, dispatchDate);
             }
             catch (Exception ex)
             {
@@ -227,8 +231,8 @@ namespace ProductionPortal_Solb.Controllers
                 model = new ExecutiveFGReportVM();
             }
 
-            model.ReportDate = reportDate;
-            model.ProductionDate = reportDate;
+            model.ReportDate = dataDate;
+            model.ProductionDate = dataDate;
             return View("FGReport", model);
         }
     }

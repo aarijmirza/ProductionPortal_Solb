@@ -682,21 +682,8 @@ namespace ProductionPortal_Solb.Controllers
                     if (!(delay.TotalDuration >= 60))
                         model.FailureReportStatus = null;
 
-                    // A Failure Report can be Closed / Completed only when every countermeasure of this delay is Closed.
-                    string reportStatus = (model.FailureReportStatus ?? "").Trim();
-                    if (reportStatus.Equals("Closed", StringComparison.OrdinalIgnoreCase) ||
-                        reportStatus.Equals("Completed", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var counterMeasures = new DelayCounterMeasureRepository().GetByPlantDelayID(delayID, "SteelMaking");
-                        int notClosed = counterMeasures.Count(x => !string.Equals(
-                            (x.CounterMeasureStatus ?? "").Trim(), "Closed", StringComparison.OrdinalIgnoreCase));
-                        if (counterMeasures.Count == 0)
-                            throw new InvalidOperationException("Failure Report Status cannot be " + reportStatus +
-                                " because no countermeasure has been saved for this delay yet. Save the countermeasures and close them first.");
-                        if (notClosed > 0)
-                            throw new InvalidOperationException("Failure Report Status cannot be " + reportStatus + " because " +
-                                notClosed + " of " + counterMeasures.Count + " countermeasure(s) of this delay are not Closed yet.");
-                    }
+                    // Failure Analysis status and countermeasure status are separate fields:
+                    // the Failure Report Status is saved as selected, whatever the countermeasures' status.
 
                     string path = SaveFailureAnalysisFile(FailureAnalysisFile, delayID);
                     try
