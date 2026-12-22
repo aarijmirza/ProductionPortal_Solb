@@ -6,12 +6,16 @@
     var equipment = (IEnumerable<string>)ViewBag.SmpEquipment;
     var agencyList = ((IEnumerable<DAL.Models.PlantDelayBLL>)ViewBag.Agencies).ToList();
     if (!string.IsNullOrWhiteSpace(Model.AgencyCode) && !agencyList.Any(agency => agency.AgencyCode == Model.AgencyCode))
+    {
         agencyList.Add(new DAL.Models.PlantDelayBLL { AgencyCode = Model.AgencyCode, AgencyName = Model.AgencyName ?? Model.AgencyCode });
+    }
     var currentArea = (Model.Area ?? "").Trim().ToUpperInvariant();
     Func<List<SelectListItem>, string, IEnumerable<SelectListItem>> includeCurrent = (options, current) =>
     {
         if (!string.IsNullOrWhiteSpace(current) && !options.Any(option => option.Value == current))
+        {
             options.Add(new SelectListItem { Text = current, Value = current });
+        }
         return options;
     };
 }

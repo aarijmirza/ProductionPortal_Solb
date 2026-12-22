@@ -162,6 +162,12 @@
                                             <a href="@Url.Action("SMPdetails", "Delay", new { ID = item.ID })" class="btn btn-sm btn-info" onclick="event.stopPropagation();">
                                                 <i class="mdi mdi-book-open-page-variant"></i>
                                             </a>
+                                            @if (!(Context.Items["PortalFormControllers"] is string[]) ||
+                                                ProductionPortal_Solb.Controllers.PortalFormAccess.HasPermission((string[])Context.Items["PortalFormControllers"], "Delay", "Edit"))
+                                            {
+                                                <a href="@Url.Action("SMPedit", "Delay", new { id = item.ID, fromDate = ViewBag.FromDate, toDate = ViewBag.ToDate })"
+                                                   class="btn btn-sm btn-warning">Edit</a>
+                                            }
                                             <a href="javascript:void(0);"
                                                onclick="confirmDelete('@item.ID')"
                                                class="btn btn-sm btn-danger">

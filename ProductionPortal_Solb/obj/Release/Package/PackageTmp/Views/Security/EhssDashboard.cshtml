@@ -1,0 +1,63 @@
+﻿@{
+    ViewBag.Title = "EHSS Dashboard";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var cards = new[]
+    {
+        new { Icon = "EHSS", Title = "EHSS Monthly Performance Report", Action = "EhssReport", Input = "EhssInput", InputText = "Monthly Input" },
+        new { Icon = "SHER", Title = "SHER Mandate Dashboard", Action = "SherDashboard", Input = "SherKpiInput", InputText = "KPI Input" },
+        new { Icon = "S&G", Title = "Security & Gate Operations Dashboard", Action = "GateDashboard", Input = "GateInput", InputText = "Monthly Input" },
+        new { Icon = "MED", Title = "Medical Clinic Monthly Report", Action = "ClinicReport", Input = "ClinicInput", InputText = "Monthly Input" },
+        new { Icon = "FIRE", Title = "Fire & Emergency Services Dashboard", Action = "FireDashboard", Input = "FireInput", InputText = "Daily Log" }
+    };
+}
+
+<style>
+    .report-card { border: none; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); margin-bottom: 20px; transition: all .2s ease; min-height: 160px; }
+    .report-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+    .report-card .card-body { padding: 24px 18px; }
+    .report-title { font-size: 17px; font-weight: 700; color: #222; min-height: 45px; margin-bottom: 16px; }
+    .report-icon { min-width: 48px; height: 48px; padding: 0 8px; border-radius: 14px; background: #991b1b; color: #fff; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; }
+    .btn-report { min-width: 120px; border-radius: 8px; }
+    .btn-report-input { min-width: 120px; border-radius: 8px; border: 1px solid #991b1b; color: #991b1b; background: #fff; margin-left: 6px; }
+    .btn-report-input:hover { background: #991b1b; color: #fff; }
+    @@media print { .no-print { display: none !important; } }
+</style>
+
+<!-- Start XP Breadcrumbbar -->
+<div class="xp-breadcrumbbar no-print">
+    <div class="row">
+        <div class="col-md-6 col-lg-6">
+            <h4 class="xp-page-title">EHSS Dashboard</h4>
+        </div>
+        <div class="col-md-6 col-lg-6">
+            <div class="xp-breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item">
+                        <a href="@Url.Action("Index", "Home")">
+                            <i class="icon-home"></i>
+                        </a>
+                    </li>
+                    <li class="breadcrumb-item active">EHSS Dashboard Section</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- End XP Breadcrumbbar -->
+
+<div class="xp-contentbar">
+    <div class="row">
+        @foreach (var card in cards)
+        {
+            <div class="col-md-4">
+                <div class="card report-card">
+                    <div class="card-body text-center">
+                        <div class="report-icon">@card.Icon</div>
+                        <div class="report-title">@card.Title</div>
+                        <a class="btn btn-primary btn-report" href="@Url.Action(card.Action, "Security")" target="_blank" rel="noopener">View Report</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>

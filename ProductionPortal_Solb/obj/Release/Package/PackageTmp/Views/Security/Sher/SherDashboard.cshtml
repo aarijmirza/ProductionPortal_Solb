@@ -1,0 +1,288 @@
+﻿@model BAL.Repositories.SherDashboard
+@using BAL.Repositories
+@{
+    ViewBag.Title = "SHER Mandate Dashboard";
+    ViewBag.SherPage = "Dashboard";
+    ViewBag.Year = Model.Year;
+    var period = Model.Period;
+    var counts = Model.Count(period);
+    int reported = counts.Total;
+    string goodPct = reported == 0 ? "0%" : Math.Round(counts.Green * 100m / reported, 0) + "%";
+    int thisYear = SherCalc.Today.Year;
+    var periodNames = new[] { "Q1", "Q2", "Q3", "Q4", "YTD" };
+    var quarterTitles = new[] { "Q1 (Jan-Mar)", "Q2 (Apr-Jun)", "Q3 (Jul-Sep)", "Q4 (Oct-Dec)" };
+    var initiativeCodes = new[] { 1, 2, 3, 0 };
+    var remarkNames = new[] { "Completed on-time", "Completed with delay", "Ongoing, on-time", "Ongoing, delayed", "No Status" };
+    var actionNames = new[] { "Completed", "Completed with delay", "Delayed", "On-going" };
+    int assessmentQuarter = period == "YTD" ? 4 : period[1] - '0';
+}
+
+<style>
+    .sd-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .sd-card { border-radius: 8px; padding: 14px; color: #fff; }
+    .sd-card .n { font-size: 30px; font-weight: 800; line-height: 1; }
+    .sd-card .t { font-size: 12px; font-weight: 700; text-transform: uppercase; margin-top: 6px; opacity: .95; }
+    .sd-g { background: #16a34a; } .sd-a { background: #ea8a00; } .sd-r { background: #c00000; } .sd-n { background: #64748b; } .sd-t { background: #1f2d3d; }
+    .sd-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .sd-bar { display: flex; height: 18px; border-radius: 4px; overflow: hidden; background: #f1f5f9; min-width: 160px; }
+    .sd-bar span { display: block; height: 100%; }
+    .sd-sel { background: #fff7ed !important; }
+    .sd-mandate h5 { font-size: 13px; font-weight: 800; color: #c00000; margin: 12px 0 6px; text-transform: uppercase; }
+    .sd-mandate ul { margin: 0 0 6px 18px; padding: 0; font-size: 12.5px; color: #334155; }
+    .sd-mandate li { margin-bottom: 3px; }
+    .sd-legend span { margin-right: 14px; font-size: 12px; }
+    @@media print {
+        .sd-cards { grid-template-columns: repeat(5, 1fr) !important; }
+        .sd-two { grid-template-columns: 1fr 1fr !important; }
+        .sd-two > form, .sd-two > .sher-card { break-inside: avoid; }
+    }
+</style>
+
+<div class="xp-contentbar sher-wrap">
+    <div class="sher-head">
+        <div>
+            <h3>SHER Department Performance Dashboard @Model.Year</h3>
+            <small>Safety, Health, Environment &amp; Security (HSE) Function - Department Mandate</small>
+        </div>
+        <form method="get" action="@Url.Action("SherDashboard", "Security")">
+            <div>
+                <label>Year</label>
+                <select name="year">
+                    @for (int y = thisYear + 1; y >= 2025; y--)
+                    {
+                        <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label>Period</label>
+                <select name="period">
+                    @foreach (var p in periodNames)
+                    {
+                        <option value="@p" selected="@(p == period ? "selected" : null)">@p</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="sher-btn">Show</button>
+            <button type="button" class="sher-btn sher-btn-light" onclick="window.print()">Print</button>
+        </form>
+    </div>
+
+    @Html.Partial("~/Views/Security/Sher/_SherNav.cshtml")
+
+    @if (Model.Kpis.Count == 0)
+    {
+        <div class="sher-msg sher-warn">No KPIs are set up for @Model.Year. Add them on the KPI Setup page (or copy them from the previous year).</div>
+    }
+
+    <!-- Performance at a glance -->
+    <div class="sd-cards">
+        <div class="sd-card sd-g"><div class="n">@counts.Green</div><div class="t">Good performing (@period)</div></div>
+        <div class="sd-card sd-a"><div class="n">@counts.Amber</div><div class="t">Average performing</div></div>
+        <div class="sd-card sd-r"><div class="n">@counts.Red</div><div class="t">Low performing</div></div>
+        <div class="sd-card sd-n"><div class="n">@counts.NotReported</div><div class="t">Not reported</div></div>
+        <div class="sd-card sd-t"><div class="n">@goodPct</div><div class="t">Good performing KPIs %</div></div>
+    </div>
+
+    <div class="sd-two">
+        <div class="sher-card">
+            <div class="sher-card-title">KPI performance by quarter</div>
+            <div class="sher-card-body sher-scroll">
+                <table class="sher-table">
+                    <thead><tr><th class="l">Period</th><th>Good</th><th>Average</th><th>Low</th><th>Not reported</th><th>Good %</th><th class="l">Split</th></tr></thead>
+                    <tbody>
+                        @for (int i = 0; i < periodNames.Length; i++)
+                        {
+                            var c = Model.Counts[i] ?? new SherStatusCount();
+                            int total = Math.Max(1, c.Total);
+                            <tr class="@(periodNames[i] == period ? "sd-sel" : "")">
+                                <td class="l"><b>@periodNames[i]</b></td>
+                                <td class="c">@c.Green</td>
+                                <td class="c">@c.Amber</td>
+                                <td class="c">@c.Red</td>
+                                <td class="c">@c.NotReported</td>
+                                <td class="c">@(c.Total == 0 ? "0%" : Math.Round(c.Green * 100m / c.Total, 0) + "%")</td>
+                                <td>
+                                    <div class="sd-bar" title="Green @c.Green, Amber @c.Amber, Red @c.Red, N/A @c.NotReported">
+                                        <span style="width:@(c.Green * 100 / total)%;background:#16a34a"></span>
+                                        <span style="width:@(c.Amber * 100 / total)%;background:#ea8a00"></span>
+                                        <span style="width:@(c.Red * 100 / total)%;background:#c00000"></span>
+                                        <span style="width:@(c.NotReported * 100 / total)%;background:#cbd5e1"></span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="sher-card">
+            <div class="sher-card-title">Initiatives &amp; action logs</div>
+            <div class="sher-card-body sher-scroll">
+                <table class="sher-table">
+                    <thead><tr><th class="l">Initiative status</th><th>Count</th></tr></thead>
+                    <tbody>
+                        @foreach (var code in initiativeCodes)
+                        {
+                            <tr><td class="l">@SherCalc.StatusLabel(code)</td><td class="c">@Model.Initiatives.Count(x => x.StatusCode == code)</td></tr>
+                        }
+                        <tr><td class="l"><b>Total</b></td><td class="c"><b>@Model.Initiatives.Count</b></td></tr>
+                    </tbody>
+                </table>
+                <table class="sher-table" style="margin-top:10px">
+                    <thead><tr><th class="l">Initiative progress</th><th>Count</th></tr></thead>
+                    <tbody>
+                        @foreach (var name in remarkNames)
+                        {
+                            <tr><td class="l">@name</td><td class="c">@Model.Initiatives.Count(x => x.StatusRemark == name)</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <table class="sher-table" style="margin-top:10px">
+                    <thead><tr><th class="l">Action log status</th><th>Count</th></tr></thead>
+                    <tbody>
+                        @foreach (var name in actionNames)
+                        {
+                            <tr><td class="l">@name</td><td class="c">@Model.Actions.Count(x => x.Status == name)</td></tr>
+                        }
+                        <tr><td class="l"><b>Total</b></td><td class="c"><b>@Model.Actions.Count</b></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI detailed status -->
+    <div class="sher-card">
+        <div class="sher-card-title">
+            <span>KPIs detailed status</span>
+            <span class="sd-legend sher-noprint" style="text-transform:none;font-weight:600">
+                <span class="sher-pill sher-G">Green</span> on target
+                <span class="sher-pill sher-A">Amber</span> within 2 %
+                <span class="sher-pill sher-R">Red</span> beyond 2 %
+            </span>
+        </div>
+        <div class="sher-scroll">
+            <table class="sher-table" style="min-width:1300px">
+                <thead>
+                    <tr>
+                        <th rowspan="2">#</th>
+                        <th rowspan="2" class="l">KPI Name</th>
+                        <th rowspan="2">UOM</th>
+                        @for (int q = 0; q < 4; q++)
+                        {
+                            <th colspan="3" class="@(periodNames[q] == period ? "sd-sel" : "")">@quarterTitles[q]</th>
+                        }
+                        <th colspan="3" class="@(period == "YTD" ? "sd-sel" : "")">YTD / Annual</th>
+                    </tr>
+                    <tr>
+                        @for (int q = 0; q < 5; q++)
+                        {
+                            <th>Target</th><th>Actual</th><th>Status</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ int n = 0; }
+                    @foreach (var row in Model.Kpis)
+                    {
+                        n++;
+                        bool pct = row.Kpi.IsPercent;
+                        <tr>
+                            <td class="c">@n</td>
+                            <td class="l" title="@row.Kpi.KpiDefinition"><b>@row.Kpi.KpiName</b><br /><span class="sher-muted" style="font-size:11px">@(row.Kpi.HigherIsBetter ? "Higher is better" : "Lower is better")</span></td>
+                            <td class="c">@row.Kpi.UOM</td>
+                            @for (int q = 0; q < 5; q++)
+                            {
+                                var r = q < 4 ? row.Quarters[q] : row.Ytd;
+                                string sel = periodNames[q] == period ? "sd-sel" : "";
+                                <td class="c @sel">@SherCalc.Show(r.Target, pct)</td>
+                                <td class="c @sel">@SherCalc.Show(r.Actual, pct)</td>
+                                <td class="c @sel"><span class="@("sher-pill sher-" + r.Status)">@SherCalc.StatusName(r.Status)</span></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Overall assessment -->
+    <div class="sher-card">
+        <div class="sher-card-title">Overall assessment &amp; recommendations</div>
+        <div class="sher-card-body">
+            <div class="sd-two">
+                @for (int q = 1; q <= 4; q++)
+                {
+                    <form method="post" action="@Url.Action("SherAssessmentSave", "Security")" class="sher-field" style="@(q == assessmentQuarter ? "background:#fff7ed;border-radius:6px;padding:8px" : "padding:8px")">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="year" value="@Model.Year" />
+                        <input type="hidden" name="quarter" value="@q" />
+                        <input type="hidden" name="period" value="@period" />
+                        <label>@(q == 4 ? "Q4 and YTD" : "Q" + q)</label>
+                        <textarea name="Assessment" rows="6" placeholder="Key achievements:&#10;Areas of concern:&#10;Recommended actions:&#10;Priority focus for next quarter:">@Model.Assessments[q - 1]</textarea>
+                        <div style="text-align:right;margin-top:6px" class="sher-noprint">
+                            <button type="submit" class="sher-btn sher-btn-sm">Save @(q == 4 ? "Q4 / YTD" : "Q" + q)</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Department mandate -->
+    <div class="sher-card sd-mandate">
+        <div class="sher-card-title">Department mandate @Model.Year - Safety, Health, Environment (HSE) function</div>
+        <div class="sher-card-body">
+            <div class="sd-two">
+                <div>
+                    <h5>Corporate alignment</h5>
+                    <ul><li>Integrated Business Portfolio</li><li>Market Driver</li><li>Operational Excellence</li><li>Commitment to Saudi Vision 2030</li><li>High Performing Organization</li></ul>
+                    <h5>2026 objectives</h5>
+                    <ul>
+                        <li>Zero injuries &amp; zero fatalities</li>
+                        <li>Visible felt leadership</li>
+                        <li>Establish a cohesive, robust, and adaptable governance framework.</li>
+                        <li>To achieve the ESG Management objectives on annual basis as per Road Map</li>
+                        <li>To achieve a work related Health Incident Frequency Rate (HIFR) of zero with 100% occupational health surveillance on annual basis</li>
+                        <li>To reduce the risk rating of identified top 20 controllable risks by 40% on annual basis</li>
+                        <li>To design and implement new ideas and processes to help drive continuous improvement.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h5>Key responsibilities - Strategic</h5>
+                    <ul>
+                        <li>Cascade strategic priorities to develop an annual HSES plan, and identify strategic performance measures and targets for each activity, estimating resources, budget and potential risks to achieve strategic priorities.</li>
+                        <li>Oversee HSES coordination with the production disciplines and their representatives in the Manufacturing departments to ensure that HSE policy and documents are properly understood and enforced.</li>
+                        <li>Prepare contractors' HSE technical / contractual requirements, evaluate technical bids related to HSE, and manage contractors' HSE performance.</li>
+                        <li>Plan, monitor, and manage performance to deliver agreed KPIs as per corporate plans and overall Solb Steel strategy.</li>
+                        <li>Identify, assess and implement HSE projects and initiatives.</li>
+                    </ul>
+                    <h5>Health</h5>
+                    <ul>
+                        <li>Ensure quality Medical Centre services are provided to staff.</li>
+                        <li>Monitor and prevent health threatening exposures which can cause occupational diseases and provide advice on health, and hygiene, and ergonomics.</li>
+                    </ul>
+                    <h5>Safety</h5>
+                    <ul>
+                        <li>Supervise the high potential near-miss investigations and related accidents/incidents, fires, environmental spills etc., to analyze root cause and generate reports highlighting recommendations and areas of improvement.</li>
+                        <li>Oversee and monitor all activities related to fire in operated assets, including reviewing the effectiveness of fire procedures and equipment, investigating incidents and ensuring regular drills are conducted.</li>
+                    </ul>
+                    <h5>Environment</h5>
+                    <ul>
+                        <li>Ensure timely monitoring and reporting of GHG emissions.</li>
+                        <li>Develop ESG Management Road Map.</li>
+                        <li>Monitoring and reporting of environmental parameters e.g. Air, Noise, Stack emission etc.</li>
+                        <li>Ensure compliance to JCPI requirements.</li>
+                    </ul>
+                    <h5>Security</h5>
+                    <ul>
+                        <li>Implement and enforce security strategies including access and exit control and monitoring, vehicle and personnel checks, plant and administration building security and the preparation of all related reports.</li>
+                        <li>Liaise and maintain positive working relationships with statutory and Government bodies, representing Solb Steel, to obtain timely issue/renewal of various approvals and permits for existing plant.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

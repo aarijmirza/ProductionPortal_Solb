@@ -1,0 +1,130 @@
+﻿@model List<BAL.Repositories.SherActionLog>
+@using BAL.Repositories
+@{
+    ViewBag.Title = "SHER Action Logs";
+    ViewBag.SherPage = "Actions";
+    int year = (int)ViewBag.Year;
+    int thisYear = SherCalc.Today.Year;
+    var edit = ViewBag.EditItem as SherActionLog ?? new SherActionLog { KpiYear = year };
+    bool editing = edit.ID > 0;
+    Func<DateTime?, string> iso = x => x.HasValue ? x.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : "";
+    Func<DateTime?, string> d = x => x.HasValue ? x.Value.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture) : "";
+    Func<string, string> cls = s => s == "Completed" ? "sher-G" : s == "Completed with delay" ? "sher-A" : s == "Delayed" ? "sher-R" : "sher-N";
+}
+
+<div class="xp-contentbar sher-wrap">
+    <div class="sher-head">
+        <div>
+            <h3>SHER Action Logs @year</h3>
+            <small>Status is worked out from the deadline, review date and completion date</small>
+        </div>
+        <form method="get" action="@Url.Action("SherActions", "Security")">
+            <div>
+                <label>Year</label>
+                <select name="year" onchange="this.form.submit()">
+                    @for (int y = thisYear + 1; y >= 2025; y--)
+                    {
+                        <option value="@y" selected="@(y == year ? "selected" : null)">@y</option>
+                    }
+                </select>
+            </div>
+        </form>
+    </div>
+
+    @Html.Partial("~/Views/Security/Sher/_SherNav.cshtml")
+
+    <div class="sher-card sher-noprint" id="sherActionForm">
+        <div class="sher-card-title">@(editing ? "Edit action" : "Add action")</div>
+        <div class="sher-card-body">
+            <form method="post" action="@Url.Action("AddSherAction", "Security", new { id = editing ? (int?)edit.ID : null })">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="year" value="@year" />
+                <div class="sher-grid">
+                    <div class="sher-field">
+                        <label>Name *</label>
+                        <input type="text" name="ActionName" value="@edit.ActionName" required maxlength="500" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Action by</label>
+                        <input type="text" name="ActionBy" value="@edit.ActionBy" maxlength="200" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Review date</label>
+                        <input type="date" name="ReviewDate" value="@iso(edit.ReviewDate)" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Deadline</label>
+                        <input type="date" name="Deadline" value="@iso(edit.Deadline)" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Completion date</label>
+                        <input type="date" name="CompletionDate" value="@iso(edit.CompletionDate)" />
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Description</label>
+                        <textarea name="Description" rows="2">@edit.Description</textarea>
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Updates / remarks</label>
+                        <textarea name="Remarks" rows="2">@edit.Remarks</textarea>
+                    </div>
+                </div>
+                <div style="text-align:right;margin-top:10px">
+                    @if (editing)
+                    {
+                        <a href="@Url.Action("SherActions", "Security", new { year })" class="sher-btn sher-btn-grey">Cancel</a>
+                    }
+                    <button type="submit" class="sher-btn">@(editing ? "Update action" : "Add action")</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="sher-card">
+        <div class="sher-card-title">Action logs</div>
+        <div class="sher-scroll">
+            <table class="sher-table" style="min-width:1150px">
+                <thead>
+                    <tr>
+                        <th>#</th><th class="l">Name</th><th class="l">Description</th><th class="l">Action by</th>
+                        <th>Review date</th><th>Deadline</th><th>Completion date</th><th>Complete</th><th>Delayed</th>
+                        <th>Status</th><th class="l">Updates / remarks</th><th class="sher-noprint">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Count == 0)
+                    {
+                        <tr><td colspan="12" class="c sher-muted">No actions for @year yet.</td></tr>
+                    }
+                    @{ int n = 0; }
+                    @foreach (var a in Model)
+                    {
+                        n++;
+                        <tr>
+                            <td class="c">@n</td>
+                            <td class="l"><b>@a.ActionName</b></td>
+                            <td class="l" style="white-space:pre-line">@a.Description</td>
+                            <td class="l">@a.ActionBy</td>
+                            <td class="c">@d(a.ReviewDate)</td>
+                            <td class="c">@d(a.Deadline)</td>
+                            <td class="c">@d(a.CompletionDate)</td>
+                            <td class="c">@a.Complete</td>
+                            <td class="c">@a.Delayed</td>
+                            <td class="c"><span class="@("sher-pill " + cls(a.Status))">@a.Status</span></td>
+                            <td class="l" style="white-space:pre-line">@a.Remarks</td>
+                            <td class="c sher-noprint" style="white-space:nowrap">
+                                <a href="@Url.Action("SherActions", "Security", new { year, editId = a.ID })#sherActionForm" class="sher-btn sher-btn-sm sher-btn-grey" title="Edit"><i class="mdi mdi-pencil"></i></a>
+                                <form method="post" action="@Url.Action("DeleteSherAction", "Security")" style="display:inline" onsubmit="return confirm('Remove this action?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@a.ID" />
+                                    <input type="hidden" name="year" value="@year" />
+                                    <button type="submit" class="sher-btn sher-btn-sm sher-btn-light" title="Remove"><i class="mdi mdi-trash-can"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

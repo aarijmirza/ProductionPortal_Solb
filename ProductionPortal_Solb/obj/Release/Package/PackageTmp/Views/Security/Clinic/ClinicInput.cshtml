@@ -1,0 +1,367 @@
+﻿@model BAL.Repositories.ClinicMonth
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Medical Clinic - Monthly Input";
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    string monthName = new DateTime(Model.Year, Model.Month, 1).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    Func<decimal?, string> v = x => x.HasValue ? x.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
+    Func<int?, string> vi = x => x.HasValue ? x.Value.ToString(CultureInfo.InvariantCulture) : "";
+    Func<string, List<ClinicLine>> rows = cat =>
+    {
+        var list = Model.Of(cat);
+        if (list.Count == 0) { list.Add(new ClinicLine { Category = cat }); }
+        return list;
+    };
+    var companies = new[] { "SOLB STEEL", "STEEFCO" };
+}
+
+<style>
+    .ci-wrap { padding-top: 85px !important; padding-bottom: 50px; }
+    .ci-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+    .ci-filter label, .ci-field label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin: 0 0 3px; }
+    .ci-filter select { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600; }
+    .ci-btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #c00000; background: #c00000; color: #fff !important; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; text-decoration: none !important; cursor: pointer; }
+    .ci-btn-light { background: #fff; color: #c00000 !important; }
+    .ci-btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+    .ci-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
+    .ci-title { background: #1d2d44; border-bottom: 3px solid #c00000; color: #fff; font-weight: 800; padding: 9px 14px; font-size: 13px; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .ci-body { padding: 14px; }
+    .ci-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .ci-grid .wide { grid-column: span 2; }
+    .ci-field input, .ci-field textarea, .ci-table input, .ci-table select, .ci-table textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; font-size: 13px; background: #fff; }
+    .ci-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+    .ci-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ci-table th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; color: #475569; padding: 7px 6px; border: 1px solid #e2e8f0; text-align: left; }
+    .ci-table td { padding: 5px; border: 1px solid #edf2f7; vertical-align: top; }
+    .ci-table td.x { width: 42px; text-align: center; }
+    .ci-total { font-size: 12.5px; font-weight: 700; color: #1d2d44; margin-top: 8px; }
+    .ci-msg { padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; background: #ecfdf3; border: 1px solid #86efac; color: #166534; }
+    .ci-help { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; font-size: 12.5px; color: #475569; margin-bottom: 14px; }
+    .ci-save { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex; justify-content: flex-end; gap: 8px; z-index: 5; }
+</style>
+
+<div class="xp-contentbar ci-wrap">
+    <form method="get" action="@Url.Action("ClinicInput", "Security")" class="ci-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int y = thisYear + 1; y >= 2025; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture))</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="ci-btn">Open</button>
+        <a href="@Url.Action("ClinicReport", "Security", new { year = Model.Year, month = Model.Month })" class="ci-btn ci-btn-light" target="_blank" rel="noopener">View report</a>
+    </form>
+
+    <h3 style="font-weight:800;color:#1d2d44;margin:0 0 4px">Medical Clinic - @monthName</h3>
+    @if (TempData["ClinicMessage"] != null)
+    {
+        <div class="ci-msg">@TempData["ClinicMessage"]</div>
+    }
+    <div class="ci-help">
+        @(Model.Exists
+            ? "Last saved by " + (Model.UpdatedBy ?? "-") + (Model.UpdatedDate.HasValue ? " on " + Model.UpdatedDate.Value.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture) : "") + "."
+            : "This month is not saved yet. The rows and staff figures are copied from the last saved month; enter this month's numbers.")
+        Year-to-date figures (visits, sick leaves, medical waste, referred) are added up automatically from the monthly figures.
+    </div>
+
+    <form method="post" action="@Url.Action("ClinicSave", "Security")" id="clinicForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="year" value="@Model.Year" />
+        <input type="hidden" name="month" value="@Model.Month" />
+
+        <div class="ci-card">
+            <div class="ci-title">Clinic staff &amp; general</div>
+            <div class="ci-body">
+                <div class="ci-grid">
+                    <div class="ci-field"><label>Doctor</label><input type="number" min="0" name="Doctors" value="@vi(Model.Doctors)" /></div>
+                    <div class="ci-field"><label>Med. record</label><input type="number" min="0" name="MedRecord" value="@vi(Model.MedRecord)" /></div>
+                    <div class="ci-field"><label>Nurse</label><input type="number" min="0" name="Nurses" value="@vi(Model.Nurses)" /></div>
+                    <div class="ci-field"><label>Shift - General</label><input type="number" min="0" name="ShiftGeneral" value="@vi(Model.ShiftGeneral)" /></div>
+                    <div class="ci-field"><label>Shift - L. Morning</label><input type="number" min="0" name="ShiftLongMorning" value="@vi(Model.ShiftLongMorning)" /></div>
+                    <div class="ci-field"><label>Shift - L. Night</label><input type="number" min="0" name="ShiftLongNight" value="@vi(Model.ShiftLongNight)" /></div>
+                    <div class="ci-field"><label>First aid boxes checked</label><input type="text" name="FirstAidChecked" value="@Model.FirstAidChecked" placeholder="e.g. 84/84" maxlength="50" /></div>
+                    <div class="ci-field wide"><label>Awareness campaign</label><input type="text" name="AwarenessCampaign" value="@Model.AwarenessCampaign" maxlength="500" /></div>
+                    <div class="ci-field"><label>PR - this month</label><input type="number" min="0" name="PrMonth" value="@vi(Model.PrMonth)" /></div>
+                    <div class="ci-field"><label>PR - YTD</label><input type="number" min="0" name="PrYtd" value="@vi(Model.PrYtd)" /></div>
+                    <div class="ci-field"><label>PR - complete</label><input type="number" min="0" name="PrComplete" value="@vi(Model.PrComplete)" /></div>
+                    <div class="ci-field"><label>Medical waste disposed (kg)</label><input type="number" min="0" step="any" name="WasteKg" value="@v(Model.WasteKg)" /></div>
+                    <div class="ci-field wide"><label>Disposal facility</label><input type="text" name="DisposalFacility" value="@Model.DisposalFacility" maxlength="300" /></div>
+                    <div class="ci-field"><label>Referred (this month)</label><input type="number" min="0" name="Referred" value="@vi(Model.Referred)" /></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ci-two">
+            <div class="ci-card">
+                <div class="ci-title"><span>Clinic visits - external</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tExt">+ Row</button></div>
+                <div class="ci-body">
+                    <table class="ci-table" id="tExt">
+                        <thead><tr><th>Company</th><th style="width:110px">Visits</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var l in rows("EXT"))
+                            {
+                                <tr>
+                                    <td><input type="text" name="EXT_Name" value="@l.ItemName" /></td>
+                                    <td><input type="number" min="0" name="EXT_N1" value="@v(l.Num1)" class="sum-ext" /></td>
+                                    <td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div class="ci-total">External total: <span id="totExt">0</span></div>
+                </div>
+            </div>
+
+            <div class="ci-card">
+                <div class="ci-title"><span>Trending diagnosis (visits)</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tDiag">+ Row</button></div>
+                <div class="ci-body">
+                    <table class="ci-table" id="tDiag">
+                        <thead><tr><th>Diagnosis</th><th style="width:110px">Visits</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var l in rows("DIAG"))
+                            {
+                                <tr>
+                                    <td><input type="text" name="DIAG_Name" value="@l.ItemName" /></td>
+                                    <td><input type="number" min="0" name="DIAG_N1" value="@v(l.Num1)" /></td>
+                                    <td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="ci-card">
+            <div class="ci-title"><span>Internal departments - clinic visits &amp; sick leaves</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tDept">+ Row</button></div>
+            <div class="ci-body" style="overflow-x:auto">
+                <table class="ci-table" id="tDept" style="min-width:760px">
+                    <thead><tr><th style="width:150px">Company</th><th>Department</th><th style="width:120px">Clinic visits</th><th style="width:150px">Sick leave employees</th><th style="width:130px">Sick leave days</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var l in rows("DEPT"))
+                        {
+                            <tr>
+                                <td>
+                                    <select name="DEPT_Company">
+                                        @foreach (var c in companies)
+                                        {
+                                            <option value="@c" selected="@(string.Equals(l.Company ?? "SOLB STEEL", c, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@c</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><input type="text" name="DEPT_Name" value="@l.ItemName" /></td>
+                                <td><input type="number" min="0" name="DEPT_N1" value="@v(l.Num1)" class="sum-dv" /></td>
+                                <td><input type="number" min="0" name="DEPT_N2" value="@v(l.Num2)" class="sum-de" /></td>
+                                <td><input type="number" min="0" name="DEPT_N3" value="@v(l.Num3)" class="sum-dd" /></td>
+                                <td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="ci-total">
+                    Internal visits: <span id="totDv">0</span> &nbsp;|&nbsp; Grand total visits: <span id="totAll">0</span>
+                    &nbsp;|&nbsp; Sick leave employees: <span id="totDe">0</span> &nbsp;|&nbsp; Sick leave days: <span id="totDd">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="ci-two">
+            <div class="ci-card">
+                <div class="ci-title"><span>Sick leave notes</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tSick">+ Row</button></div>
+                <div class="ci-body">
+                    <table class="ci-table" id="tSick">
+                        <thead><tr><th>Note (e.g. 20 days fracture finger)</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var l in rows("SICK"))
+                            {
+                                <tr><td><input type="text" name="SICK_T" value="@l.Text1" maxlength="1000" /></td><td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="ci-card">
+                <div class="ci-title"><span>Referred cases</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tRef">+ Row</button></div>
+                <div class="ci-body">
+                    <table class="ci-table" id="tRef">
+                        <thead><tr><th>Referred to</th><th>Cause</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var l in rows("REF"))
+                            {
+                                <tr>
+                                    <td><input type="text" name="REF_Name" value="@l.ItemName" /></td>
+                                    <td><input type="text" name="REF_T" value="@l.Text1" /></td>
+                                    <td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="ci-two">
+            <div class="ci-card">
+                <div class="ci-title">Incidents (year to date)</div>
+                <div class="ci-body">
+                    <div class="ci-grid">
+                        <div class="ci-field"><label>High</label><input type="number" min="0" name="IncidentHigh" value="@vi(Model.IncidentHigh)" /></div>
+                        <div class="ci-field"><label>Medium</label><input type="number" min="0" name="IncidentMedium" value="@vi(Model.IncidentMedium)" /></div>
+                        <div class="ci-field"><label>Low</label><input type="number" min="0" name="IncidentLow" value="@vi(Model.IncidentLow)" /></div>
+                        <div class="ci-field"><label>Near miss</label><input type="number" min="0" name="IncidentNearMiss" value="@vi(Model.IncidentNearMiss)" /></div>
+                    </div>
+                </div>
+            </div>
+            <div class="ci-card">
+                <div class="ci-title">Injury types (year to date)</div>
+                <div class="ci-body">
+                    <div class="ci-grid">
+                        <div class="ci-field"><label>Burn</label><input type="number" min="0" name="InjuryBurn" value="@vi(Model.InjuryBurn)" /></div>
+                        <div class="ci-field"><label>Wound</label><input type="number" min="0" name="InjuryWound" value="@vi(Model.InjuryWound)" /></div>
+                        <div class="ci-field"><label>Eye</label><input type="number" min="0" name="InjuryEye" value="@vi(Model.InjuryEye)" /></div>
+                        <div class="ci-field"><label>Fracture</label><input type="number" min="0" name="InjuryFracture" value="@vi(Model.InjuryFracture)" /></div>
+                        <div class="ci-field"><label>Electric</label><input type="number" min="0" name="InjuryElectric" value="@vi(Model.InjuryElectric)" /></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ci-two">
+            <div class="ci-card">
+                <div class="ci-title"><span>Stock</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tStock">+ Row</button></div>
+                <div class="ci-body">
+                    <table class="ci-table" id="tStock">
+                        <thead><tr><th>Category</th><th style="width:130px">Expiry date</th><th style="width:100px">Stock %</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var l in rows("STOCK"))
+                            {
+                                <tr>
+                                    <td><input type="text" name="STOCK_Name" value="@l.ItemName" /></td>
+                                    <td><input type="text" name="STOCK_T" value="@l.Text1" placeholder="e.g. Aug.2026" /></td>
+                                    <td><input type="number" min="0" max="100" step="any" name="STOCK_N1" value="@v(l.Num1)" /></td>
+                                    <td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="ci-card">
+                <div class="ci-title"><span>Staff training</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tTrain">+ Row</button></div>
+                <div class="ci-body">
+                    <table class="ci-table" id="tTrain">
+                        <thead><tr><th>Topic</th><th style="width:160px">Mode / attendees</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var l in rows("TRAIN"))
+                            {
+                                <tr>
+                                    <td><input type="text" name="TRAIN_Name" value="@l.ItemName" /></td>
+                                    <td><input type="text" name="TRAIN_T" value="@l.Text1" placeholder="by email / 10" /></td>
+                                    <td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="ci-two">
+            <div class="ci-card">
+                <div class="ci-title"><span>Improvements</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tImpr">+ Row</button></div>
+                <div class="ci-body">
+                    <table class="ci-table" id="tImpr">
+                        <tbody>
+                            @foreach (var l in rows("IMPR"))
+                            {
+                                <tr><td><input type="text" name="IMPR_T" value="@l.Text1" maxlength="1000" /></td><td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="ci-card">
+                <div class="ci-title"><span>Future plans</span><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-add" data-table="tPlan">+ Row</button></div>
+                <div class="ci-body">
+                    <table class="ci-table" id="tPlan">
+                        <tbody>
+                            @foreach (var l in rows("PLAN"))
+                            {
+                                <tr><td><input type="text" name="PLAN_T" value="@l.Text1" maxlength="1000" /></td><td class="x"><button type="button" class="ci-btn ci-btn-sm ci-btn-light ci-del" title="Remove">&times;</button></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="ci-card">
+            <div class="ci-title">Special note</div>
+            <div class="ci-body ci-field">
+                <textarea name="SpecialNote" rows="3">@Model.SpecialNote</textarea>
+            </div>
+        </div>
+
+        <div class="ci-save">
+            <a href="@Url.Action("ClinicReport", "Security", new { year = Model.Year, month = Model.Month })" class="ci-btn ci-btn-light" target="_blank" rel="noopener">View report</a>
+            <button type="submit" class="ci-btn">Save @monthName</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var form = document.getElementById('clinicForm');
+        function clear(row) {
+            row.querySelectorAll('input').forEach(function (el) { el.value = ''; });
+            row.querySelectorAll('select').forEach(function (el) { el.selectedIndex = 0; });
+        }
+        function sum(cls) {
+            var t = 0;
+            form.querySelectorAll('.' + cls).forEach(function (el) { var n = parseFloat(el.value); if (!isNaN(n)) t += n; });
+            return t;
+        }
+        function totals() {
+            var ext = sum('sum-ext'), dv = sum('sum-dv');
+            document.getElementById('totExt').textContent = ext;
+            document.getElementById('totDv').textContent = dv;
+            document.getElementById('totAll').textContent = ext + dv;
+            document.getElementById('totDe').textContent = sum('sum-de');
+            document.getElementById('totDd').textContent = sum('sum-dd');
+        }
+        form.addEventListener('click', function (e) {
+            var add = e.target.closest('.ci-add');
+            if (add) {
+                var body = document.getElementById(add.getAttribute('data-table')).tBodies[0];
+                var row = body.rows[body.rows.length - 1].cloneNode(true);
+                clear(row);
+                body.appendChild(row);
+                return;
+            }
+            var del = e.target.closest('.ci-del');
+            if (del) {
+                var tr = del.closest('tr'), tb = tr.parentNode;
+                if (tb.rows.length === 1) clear(tr); else tb.removeChild(tr);
+                totals();
+            }
+        });
+        form.addEventListener('input', totals);
+        totals();
+    })();
+</script>

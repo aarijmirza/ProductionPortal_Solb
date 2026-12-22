@@ -1,0 +1,164 @@
+﻿@model BAL.Repositories.SherInitiative
+@using BAL.Repositories
+@{
+    bool editing = Model.ID > 0;
+    ViewBag.Title = editing ? "Edit SHER Initiative" : "Add SHER Initiative";
+    ViewBag.SherPage = "Initiatives";
+    ViewBag.Year = Model.KpiYear;
+    Func<DateTime?, string> iso = x => x.HasValue ? x.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : "";
+    Func<decimal?, string> pctText = x => x.HasValue ? (x.Value * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
+    var tasks = Model.Tasks.Count > 0 ? Model.Tasks : new List<SherTask> { new SherTask() };
+}
+
+<style>
+    .sie-task td { vertical-align: top !important; }
+    .sie-task textarea { min-height: 34px; }
+</style>
+
+<div class="xp-contentbar sher-wrap">
+    <div class="sher-head">
+        <div>
+            <h3>@(editing ? "Edit Initiative" : "Add Initiative") - @Model.KpiYear</h3>
+            <small>Initiative details and tasks</small>
+        </div>
+    </div>
+
+    @Html.Partial("~/Views/Security/Sher/_SherNav.cshtml")
+
+    <form method="post" action="@Url.Action("AddSherInitiative", "Security", new { id = editing ? (int?)Model.ID : null })">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="year" value="@Model.KpiYear" />
+
+        <div class="sher-card">
+            <div class="sher-card-title">Initiative</div>
+            <div class="sher-card-body">
+                <div class="sher-grid">
+                    <div class="sher-field wide">
+                        <label>Initiative name *</label>
+                        <input type="text" name="InitiativeName" value="@Model.InitiativeName" required maxlength="500" />
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Description</label>
+                        <textarea name="Description" rows="3">@Model.Description</textarea>
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Expected impact</label>
+                        <textarea name="ExpectedImpact" rows="3">@Model.ExpectedImpact</textarea>
+                    </div>
+                    <div class="sher-field">
+                        <label>Initiative owner</label>
+                        <input type="text" name="InitiativeOwner" value="@Model.InitiativeOwner" maxlength="200" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Start date</label>
+                        <input type="date" name="StartDate" value="@iso(Model.StartDate)" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Due date</label>
+                        <input type="date" name="DueDate" value="@iso(Model.DueDate)" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Actual completion date</label>
+                        <input type="date" name="ActualCompletionDate" value="@iso(Model.ActualCompletionDate)" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Sort no.</label>
+                        <input type="number" name="SortNo" value="@Model.SortNo" min="0" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Budget (SAR)</label>
+                        <input type="text" name="Budget" value="@Model.Budget" maxlength="200" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Committed payments</label>
+                        <input type="text" name="CommittedPayments" value="@Model.CommittedPayments" maxlength="200" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Actual payments</label>
+                        <input type="text" name="ActualPayments" value="@Model.ActualPayments" maxlength="200" />
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Current year plan</label>
+                        <textarea name="CurrentYearPlan" rows="2">@Model.CurrentYearPlan</textarea>
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Progress since last update</label>
+                        <textarea name="ProgressSinceLast" rows="3">@Model.ProgressSinceLast</textarea>
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Overall assessment</label>
+                        <textarea name="OverallAssessment" rows="3">@Model.OverallAssessment</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sher-card">
+            <div class="sher-card-title">
+                <span>Initiative tasks</span>
+                <button type="button" class="sher-btn sher-btn-sm sher-btn-light" id="sieAdd"><i class="fa fa-plus"></i> Add task</button>
+            </div>
+            <div class="sher-card-body sher-scroll">
+                <table class="sher-table sie-task" style="min-width:1150px">
+                    <thead>
+                        <tr>
+                            <th class="l" style="width:26%">Task *</th>
+                            <th class="l" style="width:14%">Responsible</th>
+                            <th>Start date</th>
+                            <th>Due date</th>
+                            <th>End date</th>
+                            <th style="width:80px">Progress %</th>
+                            <th class="l" style="width:22%">Justification</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="sieRows">
+                        @foreach (var task in tasks)
+                        {
+                            <tr>
+                                <td><input type="hidden" name="TaskID" value="@task.ID" /><textarea name="TaskName" rows="2">@task.TaskName</textarea></td>
+                                <td><input type="text" name="Responsible" value="@task.Responsible" /></td>
+                                <td><input type="date" name="TaskStart" value="@iso(task.StartDate)" /></td>
+                                <td><input type="date" name="TaskDue" value="@iso(task.DueDate)" /></td>
+                                <td><input type="date" name="TaskEnd" value="@iso(task.EndDate)" /></td>
+                                <td><input type="number" name="TaskProgress" value="@pctText(task.Progress)" min="0" max="100" step="any" /></td>
+                                <td><textarea name="Justification" rows="2">@task.Justification</textarea></td>
+                                <td class="c"><button type="button" class="sher-btn sher-btn-sm sher-btn-light sie-remove" title="Remove task"><i class="mdi mdi-trash-can"></i></button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="sher-muted" style="font-size:12px;margin-top:6px">
+                    Progress 100 % with an end date marks the task as completed (on time if the end date is on or before the due date).
+                    Rows with an empty task name are not saved.
+                </div>
+            </div>
+        </div>
+
+        <div class="sher-save">
+            <a href="@Url.Action("SherInitiatives", "Security", new { year = Model.KpiYear })" class="sher-btn sher-btn-grey">Cancel</a>
+            <button type="submit" class="sher-btn">@(editing ? "Update Initiative" : "Save Initiative")</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var body = document.getElementById('sieRows');
+        document.getElementById('sieAdd').addEventListener('click', function () {
+            var row = body.rows[0].cloneNode(true);
+            row.querySelectorAll('input, textarea').forEach(function (el) { el.value = el.name === 'TaskID' ? '0' : ''; });
+            body.appendChild(row);
+        });
+        body.addEventListener('click', function (e) {
+            var btn = e.target.closest('.sie-remove');
+            if (!btn) return;
+            var row = btn.closest('tr');
+            if (body.rows.length === 1) {
+                row.querySelectorAll('input, textarea').forEach(function (el) { el.value = el.name === 'TaskID' ? '0' : ''; });
+            } else {
+                row.parentNode.removeChild(row);
+            }
+        });
+    })();
+</script>

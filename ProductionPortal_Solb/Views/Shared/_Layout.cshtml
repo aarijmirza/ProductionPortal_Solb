@@ -203,6 +203,7 @@
                                 new { Title = "DASHBOARD'S", Items = new[] {
                                     new { M = "Reporting", C = "Reporting", A = "ReportingSection", L = "OPERATION DASHBOARD", Add = false, Shift = false },
                                     new { M = "Executive", C = "Executive", A = "Dashboard", L = "EXECUTIVE DASHBOARD", Add = false, Shift = false },
+                                    new { M = "EhssDashboard", C = "Security", A = "EhssDashboard", L = "EHSS DASHBOARD", Add = false, Shift = false },
                                     new { M = "FGReport", C = "Executive", A = "FGReport", L = "PRODUCTION, DISPATCH & STOCK", Add = false, Shift = false },
                                     new { M = hasOperationDashboard ? "" : "CMDDashboard", C = "CMDDashboard", A = "dashboard", L = "CMD DASHBOARD", Add = false, Shift = false },
                                     new { M = hasOperationDashboard ? "" : "SMPDailyDashboard", C = "SMPReports", A = "SMPDailyDashboard", L = "SMP DAILY DASHBOARD", Add = false, Shift = false },
@@ -260,8 +261,11 @@
                                 } },
                                 new { Title = "EHSS", Items = new[] {
                                     new { M = "Security", C = "Security", A = "KPIAdd", L = "EHSS DETAIL", Add = false, Shift = false },
-                                    new { M = "Security", C = "Security", A = "EhssReport", L = "EHSS MONTHLY REPORT", Add = false, Shift = false },
-                                    new { M = "Security", C = "Security", A = "EhssInput", L = "EHSS MONTHLY INPUT", Add = false, Shift = false }
+                                    new { M = "EhssMonthly", C = "Security", A = "EhssInput", L = "EHSS MONTHLY INPUT", Add = false, Shift = false },
+                                    new { M = "SherMandate", C = "Security", A = "SherKpiInput", L = "SHER KPI MONTHLY INPUT", Add = false, Shift = false },
+                                    new { M = "SecurityGate", C = "Security", A = "GateInput", L = "SECURITY & GATE INPUT", Add = false, Shift = false },
+                                    new { M = "MedicalClinic", C = "Security", A = "ClinicInput", L = "MEDICAL CLINIC INPUT", Add = false, Shift = false },
+                                    new { M = "FireEmergency", C = "Security", A = "FireInput", L = "FIRE & EMERGENCY DAILY LOG", Add = false, Shift = false }
                                 } },
                                 new { Title = "REPORTS", Items = new[] {
                                     new { M = "SMPReports", C = "SMPReports", A = "list", L = "SMP REPORTS", Add = false, Shift = false },
@@ -336,6 +340,12 @@
                                     <li><a href="@Url.Action("Dashboard", "Executive")">EXECUTIVE DASHBOARD</a></li>
                                     <li><a href="@Url.Action("FGReport", "Executive")">PRODUCTION, DISPATCH &amp; STOCK</a></li>
                                 </ul>
+                                @if (isAdmin || isSher)
+                                {
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("EhssDashboard", "Security")">EHSS DASHBOARD</a></li>
+                                    </ul>
+                                }
                             </li>
 
                             @* STEEL MAKING PLANT - Only Admin, Steel Making and QC *@
@@ -582,8 +592,11 @@
                                     </a>
                                     <ul class="xp-vertical-submenu">
                                         <li><a href="@Url.Action("KPIAdd", "Security")">EHSS DETAIL</a></li>
-                                        <li><a href="@Url.Action("EhssReport", "Security")">EHSS MONTHLY REPORT</a></li>
                                         <li><a href="@Url.Action("EhssInput", "Security")">EHSS MONTHLY INPUT</a></li>
+                                        <li><a href="@Url.Action("SherKpiInput", "Security")">SHER KPI MONTHLY INPUT</a></li>
+                                        <li><a href="@Url.Action("GateInput", "Security")">SECURITY &amp; GATE INPUT</a></li>
+                                        <li><a href="@Url.Action("ClinicInput", "Security")">MEDICAL CLINIC INPUT</a></li>
+                                        <li><a href="@Url.Action("FireInput", "Security")">FIRE &amp; EMERGENCY DAILY LOG</a></li>
                                     </ul>
                                 </li>
                             }

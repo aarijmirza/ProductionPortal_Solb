@@ -1,0 +1,379 @@
+﻿@model BAL.Repositories.ClinicReport
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Medical Clinic Monthly Report";
+    var c = Model.Current;
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    string mShort = Model.MonthShort;
+    Func<decimal?, string> n = x => ClinicReport.N(x);
+    Func<int?, string> ni = x => ClinicReport.N(x);
+    var ext = c.Of("EXT");
+    var depts = c.Of("DEPT");
+    var diag = c.Of("DIAG");
+    decimal extMonth = c.Sum("EXT", 1);
+    decimal deptVisits = c.Sum("DEPT", 1);
+    decimal visitsMonth = extMonth + deptVisits;
+    decimal referredMonth = c.Referred ?? 0;
+    decimal maxDiag = Math.Max(1m, diag.Select(d => d.Num1 ?? 0m).DefaultIfEmpty(0m).Max());
+    decimal maxDeptVisits = Math.Max(1m, depts.Select(d => d.Num1 ?? 0m).DefaultIfEmpty(0m).Max());
+    var stock = c.Of("STOCK");
+    var palette = new[] { "#c00000", "#1d2d44", "#245b80", "#e07b39", "#6b8e23", "#8e6bbf", "#d4a017", "#2e9d8f", "#a23b72", "#5b6b7f", "#f28e2b", "#4e79a7", "#76b7b2", "#b07aa1", "#9c755f" };
+
+    // Sick leave days pie (SVG)
+    var sick = depts.Where(d => (d.Num3 ?? 0) > 0).ToList();
+    decimal sickTotal = sick.Sum(d => d.Num3 ?? 0);
+    var slices = new List<string[]>();
+    if (sickTotal > 0)
+    {
+        double angle = -Math.PI / 2;
+        int idx = 0;
+        foreach (var d in sick)
+        {
+            double share = (double)((d.Num3 ?? 0) / sickTotal);
+            double end = angle + share * 2 * Math.PI;
+            string color = palette[idx % palette.Length];
+            string path;
+            if (share >= 0.9999)
+            {
+                path = "M 100 10 A 90 90 0 1 1 99.99 10 Z";
+            }
+            else
+            {
+                double x1 = 100 + 90 * Math.Cos(angle), y1 = 100 + 90 * Math.Sin(angle);
+                double x2 = 100 + 90 * Math.Cos(end), y2 = 100 + 90 * Math.Sin(end);
+                path = string.Format(CultureInfo.InvariantCulture, "M 100 100 L {0:0.##} {1:0.##} A 90 90 0 {2} 1 {3:0.##} {4:0.##} Z", x1, y1, share > 0.5 ? 1 : 0, x2, y2);
+            }
+            slices.Add(new[] { path, color, d.ItemName, (d.Num3 ?? 0).ToString("0", CultureInfo.InvariantCulture), Math.Round(share * 100).ToString(CultureInfo.InvariantCulture) });
+            angle = end;
+            idx++;
+        }
+    }
+    Func<decimal?, string> stockClass = p => !p.HasValue ? "" : p.Value < 10 ? "cr-red" : p.Value < 30 ? "cr-amber" : "cr-green";
+}
+
+<style>
+    .cr-wrap { padding-top: 85px !important; padding-bottom: 40px; }
+    .cr-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+    .cr-filter label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin: 0 0 3px; }
+    .cr-filter select { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600; }
+    .cr-btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #c00000; background: #c00000; color: #fff !important; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none !important; cursor: pointer; }
+    .cr-btn-light { background: #fff; color: #c00000 !important; }
+    .cr-sheet { background: #fff; border: 1px solid #d9d9d9; box-shadow: 0 2px 10px rgba(0,0,0,.06); width: 100%; }
+    .cr-head { display: grid; grid-template-columns: 220px 1fr 220px; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 4px solid #c00000; }
+    .cr-badge { border: 1px solid #1d2d44; text-align: center; font-weight: 800; font-size: 13px; }
+    .cr-badge div:nth-child(1) { background: #1d2d44; color: #fff; padding: 4px; }
+    .cr-badge div:nth-child(2) { background: #c00000; color: #fff; padding: 3px; }
+    .cr-badge div:nth-child(3) { padding: 3px; color: #1d2d44; }
+    .cr-head h1 { margin: 0; text-align: center; font-size: 28px; font-weight: 800; color: #1d2d44; }
+    .cr-head img { height: 54px; justify-self: end; }
+    .cr-body { padding: 18px 24px 22px; }
+    .cr-sec { font-size: 13px; font-weight: 800; color: #fff; background: #1d2d44; border-left: 6px solid #c00000; padding: 7px 12px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .3px; }
+    .cr-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .cr-tile { border: 1px solid #d9d9d9; border-top: 4px solid #245b80; border-radius: 6px; padding: 10px 12px; }
+    .cr-tile .t { font-size: 11px; font-weight: 800; color: #5b6b7f; text-transform: uppercase; }
+    .cr-tile .v { font-size: 22px; font-weight: 800; color: #1d2d44; margin-top: 4px; line-height: 1.15; }
+    .cr-tile .s { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .cr-tile.red { border-top-color: #c00000; }
+    .cr-tile.wide { grid-column: span 2; }
+    .cr-tile.wide .v { font-size: 15px; }
+    .cr-grid3 { display: grid; grid-template-columns: 1.1fr 1fr .9fr; gap: 20px; margin-bottom: 18px; }
+    .cr-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 18px; }
+    .cr-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    .cr-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .cr-table th { background: #245b80; color: #fff; font-size: 11px; text-transform: uppercase; padding: 6px; border: 1px solid #fff; text-align: center; }
+    .cr-table td { padding: 5px 7px; border: 1px solid #e2e8f0; text-align: center; }
+    .cr-table td.l, .cr-table th.l { text-align: left; }
+    .cr-table tr.tot td { background: #e8edf7; font-weight: 800; }
+    .cr-table tr.grand td { background: #1d2d44; color: #fff; font-weight: 800; }
+    .cr-table td.co { background: #f1f5f9; font-weight: 700; font-size: 11px; color: #1d2d44; }
+    .cr-sev { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .cr-sev div { text-align: center; color: #fff; border-radius: 6px; padding: 8px 4px; font-weight: 800; }
+    .cr-sev small { display: block; font-size: 11px; }
+    .cr-sev b { font-size: 22px; }
+    .cr-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+    .cr-bar .lb { width: 120px; text-align: right; color: #334155; font-weight: 600; flex-shrink: 0; }
+    .cr-bar .tr { flex: 1; background: #f1f5f9; height: 16px; border-radius: 3px; overflow: hidden; }
+    .cr-bar .fi { height: 100%; background: #245b80; }
+    .cr-bar .nv { width: 34px; font-weight: 800; color: #1d2d44; }
+    .cr-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: #1f2d3d; }
+    .cr-list li { margin-bottom: 4px; }
+    .cr-red { background: #fde2e2; color: #c00000; font-weight: 800; }
+    .cr-amber { background: #fff1d6; color: #b45309; font-weight: 800; }
+    .cr-green { background: #dcf5e6; color: #00804a; font-weight: 800; }
+    .cr-note { background: #fff7e6; border-left: 5px solid #c00000; padding: 10px 14px; font-size: 13px; margin-top: 16px; white-space: pre-line; }
+    .cr-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 11.5px; }
+    .cr-legend span { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: middle; }
+    .cr-empty { background: #fff7e6; border: 1px solid #f5c26b; color: #8a5a00; padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+    @@media (max-width: 1200px) { .cr-grid3, .cr-grid2, .cr-grid4 { grid-template-columns: 1fr; } .cr-head { grid-template-columns: 1fr; } .cr-head img { justify-self: start; } }
+    @@media print {
+        @@page { size: A4 landscape; margin: 6mm; }
+        html, body, .xp-main, .xp-rightbar, .xp-contentbar { background: #fff !important; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        .xp-leftbar, .xp-topbar, .xp-footerbar, .xp-breadcrumbbar, #portalLoadBar { display: none !important; }
+        .xp-rightbar { margin: 0 !important; padding: 0 !important; }
+        .cr-wrap { padding: 0 !important; margin: 0 !important; width: 1500px !important; max-width: none !important; zoom: .71; }
+        .cr-filter, .cr-empty { display: none !important; }
+        .cr-sheet { box-shadow: none; }
+        .cr-head { grid-template-columns: 220px 1fr 220px !important; }
+        .cr-head img { justify-self: end !important; }
+        .cr-grid3 { grid-template-columns: 1.1fr 1fr .9fr !important; }
+        .cr-grid2 { grid-template-columns: 1fr 1fr !important; }
+        .cr-grid4 { grid-template-columns: repeat(4, 1fr) !important; }
+        .cr-grid3 > div, .cr-grid4 > div { break-inside: avoid; }
+    }
+</style>
+
+<div class="xp-contentbar cr-wrap">
+    <form method="get" action="@Url.Action("ClinicReport", "Security")" class="cr-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int y = thisYear + 1; y >= 2025; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture))</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="cr-btn">Show</button>
+        <button type="button" class="cr-btn cr-btn-light" onclick="window.print()">Print</button>
+    </form>
+
+    @if (!c.Exists)
+    {
+        <div class="cr-empty">No Medical Clinic figures saved for @Model.MonthName. They are entered on EHSS &gt; MEDICAL CLINIC INPUT.</div>
+    }
+
+    <div class="cr-sheet">
+        <div class="cr-head">
+            <div class="cr-badge">
+                <div>EHSS</div>
+                <div>Medical Clinic</div>
+                <div>@Model.MonthName</div>
+            </div>
+            <h1>@Model.MonthName Monthly Report</h1>
+            <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" />
+        </div>
+
+        <div class="cr-body">
+            <div class="cr-tiles">
+                <div class="cr-tile red"><div class="t">Clinic visits</div><div class="v">@n(visitsMonth)</div><div class="s">YTD @n(Model.YtdVisits)</div></div>
+                <div class="cr-tile"><div class="t">Doctor / Med. record / Nurse</div><div class="v">@ni(c.Doctors) / @ni(c.MedRecord) / @ni(c.Nurses)</div></div>
+                <div class="cr-tile"><div class="t">Shift General / L.Morning / L.Night</div><div class="v">@ni(c.ShiftGeneral) / @ni(c.ShiftLongMorning) / @ni(c.ShiftLongNight)</div></div>
+                <div class="cr-tile"><div class="t">First aid boxes checked</div><div class="v">@(string.IsNullOrWhiteSpace(c.FirstAidChecked) ? "-" : c.FirstAidChecked)</div></div>
+                <div class="cr-tile"><div class="t">PR @mShort / YTD</div><div class="v">@ni(c.PrMonth) / @ni(c.PrYtd)</div><div class="s">Complete @ni(c.PrComplete) - Incomplete @ni(c.PrIncomplete)</div></div>
+                <div class="cr-tile red"><div class="t">Medical waste (kg)</div><div class="v">@n(c.WasteKg)</div><div class="s">YTD @n(Model.YtdWaste)</div></div>
+                <div class="cr-tile wide"><div class="t">Awareness campaign</div><div class="v">@(string.IsNullOrWhiteSpace(c.AwarenessCampaign) ? "-" : c.AwarenessCampaign)</div></div>
+                <div class="cr-tile wide"><div class="t">Disposal facility</div><div class="v">@(string.IsNullOrWhiteSpace(c.DisposalFacility) ? "-" : c.DisposalFacility)</div></div>
+            </div>
+
+            <div class="cr-grid3">
+                <div>
+                    <div class="cr-sec">Clinic visits</div>
+                    <table class="cr-table">
+                        <thead><tr><th class="l" colspan="2">Department</th><th>@mShort</th><th>YTD</th></tr></thead>
+                        <tbody>
+                            @foreach (var d in depts)
+                            {
+                                <tr>
+                                    <td class="co">@d.Company</td>
+                                    <td class="l">@d.ItemName</td>
+                                    <td>@n(d.Num1)</td>
+                                    <td>@n(Model.YtdDept(d.Company, d.ItemName, 1))</td>
+                                </tr>
+                            }
+                            <tr class="tot"><td colspan="2" class="l">Internal total</td><td>@n(deptVisits)</td><td>@n(Model.YtdDeptTotal(null, 1))</td></tr>
+                            <tr class="tot"><td colspan="2" class="l">External total</td><td>@n(extMonth)</td><td>@n(Model.YtdExternal)</td></tr>
+                            <tr class="grand"><td colspan="2" class="l">Grand total</td><td>@n(visitsMonth)</td><td>@n(Model.YtdVisits)</td></tr>
+                        </tbody>
+                    </table>
+                    <table class="cr-table" style="margin-top:10px">
+                        <thead><tr><th class="l">External company</th><th>@mShort</th></tr></thead>
+                        <tbody>
+                            @foreach (var e in ext)
+                            {
+                                <tr><td class="l">@e.ItemName</td><td>@n(e.Num1)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div>
+                    <div class="cr-sec">@mShort sick leaves</div>
+                    <table class="cr-table">
+                        <thead><tr><th class="l">Department</th><th>Employees</th><th>Days</th><th>YTD employees</th><th>YTD days</th></tr></thead>
+                        <tbody>
+                            @foreach (var d in depts)
+                            {
+                                <tr>
+                                    <td class="l">@d.ItemName</td>
+                                    <td>@n(d.Num2)</td>
+                                    <td>@n(d.Num3)</td>
+                                    <td>@n(Model.YtdDept(d.Company, d.ItemName, 2))</td>
+                                    <td>@n(Model.YtdDept(d.Company, d.ItemName, 3))</td>
+                                </tr>
+                            }
+                            <tr class="grand"><td class="l">Grand total</td><td>@n(c.Sum("DEPT", 2))</td><td>@n(c.Sum("DEPT", 3))</td><td>@n(Model.YtdDeptTotal(null, 2))</td><td>@n(Model.YtdDeptTotal(null, 3))</td></tr>
+                        </tbody>
+                    </table>
+                    @if (c.Of("SICK").Count > 0)
+                    {
+                        <ul class="cr-list" style="margin-top:10px">
+                            @foreach (var s in c.Of("SICK"))
+                            {
+                                <li>@s.Text1</li>
+                            }
+                        </ul>
+                    }
+                </div>
+
+                <div>
+                    <div class="cr-sec">Incidents (@Model.Year YTD)</div>
+                    <div class="cr-sev">
+                        <div style="background:#c00000"><small>High</small><b>@ni(c.IncidentHigh)</b></div>
+                        <div style="background:#e07b00"><small>Medium</small><b>@ni(c.IncidentMedium)</b></div>
+                        <div style="background:#d4a017"><small>Low</small><b>@ni(c.IncidentLow)</b></div>
+                        <div style="background:#00a046"><small>Near miss</small><b>@ni(c.IncidentNearMiss)</b></div>
+                    </div>
+                    <table class="cr-table">
+                        <thead><tr><th class="l">Injury type</th><th>YTD</th></tr></thead>
+                        <tbody>
+                            <tr><td class="l">Burn</td><td>@ni(c.InjuryBurn)</td></tr>
+                            <tr><td class="l">Wound</td><td>@ni(c.InjuryWound)</td></tr>
+                            <tr><td class="l">Eye</td><td>@ni(c.InjuryEye)</td></tr>
+                            <tr><td class="l">Fracture</td><td>@ni(c.InjuryFracture)</td></tr>
+                            <tr><td class="l">Electric</td><td>@ni(c.InjuryElectric)</td></tr>
+                        </tbody>
+                    </table>
+                    <table class="cr-table" style="margin-top:10px">
+                        <thead><tr><th></th><th>@mShort</th><th>YTD</th></tr></thead>
+                        <tbody>
+                            <tr><td class="l">Treated onsite</td><td>@n(visitsMonth - referredMonth)</td><td>@n(Model.YtdVisits - Model.YtdReferred)</td></tr>
+                            <tr><td class="l">Referred</td><td>@n(referredMonth)</td><td>@n(Model.YtdReferred)</td></tr>
+                        </tbody>
+                    </table>
+                    @if (c.Of("REF").Count > 0)
+                    {
+                        <table class="cr-table" style="margin-top:10px">
+                            <thead><tr><th class="l">Referred to</th><th class="l">Cause</th></tr></thead>
+                            <tbody>
+                                @foreach (var r in c.Of("REF"))
+                                {
+                                    <tr><td class="l">@r.ItemName</td><td class="l">@r.Text1</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+
+            <div class="cr-grid3">
+                <div>
+                    <div class="cr-sec">@mShort clinic visits by department</div>
+                    @foreach (var d in depts)
+                    {
+                        <div class="cr-bar">
+                            <span class="lb">@d.ItemName</span>
+                            <span class="tr"><span class="fi" style="display:block;width:@(((d.Num1 ?? 0) * 100m / maxDeptVisits).ToString("0.#", CultureInfo.InvariantCulture))%"></span></span>
+                            <span class="nv">@n(d.Num1)</span>
+                        </div>
+                    }
+                </div>
+                <div>
+                    <div class="cr-sec">Trending diagnosis visits @mShort</div>
+                    @foreach (var d in diag)
+                    {
+                        <div class="cr-bar">
+                            <span class="lb">@d.ItemName</span>
+                            <span class="tr"><span class="fi" style="display:block;background:#c00000;width:@(((d.Num1 ?? 0) * 100m / maxDiag).ToString("0.#", CultureInfo.InvariantCulture))%"></span></span>
+                            <span class="nv">@n(d.Num1)</span>
+                        </div>
+                    }
+                    <div style="font-size:12px;font-weight:700;color:#1d2d44;margin-top:6px">Total: @n(c.Sum("DIAG", 1))</div>
+                </div>
+                <div>
+                    <div class="cr-sec">@mShort sick leave days</div>
+                    @if (slices.Count == 0)
+                    {
+                        <div style="color:#64748b;font-size:12.5px">No sick leave days this month.</div>
+                    }
+                    else
+                    {
+                        <div style="display:flex;justify-content:center">
+                            <svg viewBox="0 0 200 200" width="220" height="220" role="img" aria-label="Sick leave days by department">
+                                @foreach (var s in slices)
+                                {
+                                    <path d="@s[0]" fill="@s[1]" stroke="#fff" stroke-width="1.5"><title>@s[2]: @s[3] days (@s[4]%)</title></path>
+                                }
+                            </svg>
+                        </div>
+                        <div class="cr-legend">
+                            @foreach (var s in slices)
+                            {
+                                <div><span style="background:@s[1]"></span>@s[2] - @s[3] d (@s[4]%)</div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="cr-grid4">
+                <div>
+                    <div class="cr-sec">Stock</div>
+                    <table class="cr-table">
+                        <thead><tr><th class="l">Category</th><th>Expiry</th><th>%</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in stock)
+                            {
+                                <tr><td class="l">@s.ItemName</td><td>@s.Text1</td><td class="@stockClass(s.Num1)">@(s.Num1.HasValue ? s.Num1.Value.ToString("0.#", CultureInfo.InvariantCulture) + "%" : "-")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <div class="cr-sec">Improvements</div>
+                    <ul class="cr-list">
+                        @foreach (var s in c.Of("IMPR"))
+                        {
+                            <li>@s.Text1</li>
+                        }
+                    </ul>
+                </div>
+                <div>
+                    <div class="cr-sec">Staff training</div>
+                    <table class="cr-table">
+                        <tbody>
+                            @foreach (var s in c.Of("TRAIN"))
+                            {
+                                <tr><td class="l">@s.ItemName</td><td>@s.Text1</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <div class="cr-sec">Future plans</div>
+                    <ul class="cr-list">
+                        @foreach (var s in c.Of("PLAN"))
+                        {
+                            <li>@s.Text1</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(c.SpecialNote))
+            {
+                <div class="cr-note"><b>Special note:</b> @c.SpecialNote</div>
+            }
+        </div>
+    </div>
+</div>

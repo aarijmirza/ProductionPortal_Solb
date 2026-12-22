@@ -196,37 +196,39 @@ namespace ProductionPortal_Solb.Controllers
         // Production, Dispatch and Stock (own page, not on the dashboard).
         public ActionResult FGReport(DateTime? date)
         {
+            // The selected date is the report (display) date; the figures are for the previous day.
             DateTime today = DateTime.UtcNow.AddHours(3).Date;
-            DateTime defaultReportDate = today.AddDays(-1);
-            DateTime reportDate = (date ?? defaultReportDate).Date;
+            DateTime reportDate = (date ?? today).Date;
             ExecutiveFGReportVM model;
 
             if (!ModelState.IsValid || reportDate == DateTime.MinValue.Date || reportDate > today)
             {
                 ViewBag.FGReportError = "Select a valid report date up to today.";
+                ViewBag.FGDataDate = today.AddDays(-1);
                 return View("FGReport", new ExecutiveFGReportVM
                 {
-                    ReportDate = defaultReportDate,
-                    ProductionDate = defaultReportDate
+                    ReportDate = today,
+                    ProductionDate = today
                 });
             }
 
+            DateTime dataDate = reportDate.AddDays(-1);
+            ViewBag.FGDataDate = dataDate;
+
             try
             {
-                model = new ExecutiveDashboardRepository().GetExecutiveFGReport(reportDate);
+                model = new ExecutiveDashboardRepository().GetExecutiveFGReport(dataDate);
             }
             catch (Exception ex)
             {
                 ViewBag.FGReportError =
                     "Production, Dispatch and Stock report could not be loaded. " + ex.Message;
 
-                model = new ExecutiveFGReportVM
-                {
-                    ReportDate = reportDate,
-                    ProductionDate = reportDate
-                };
+                model = new ExecutiveFGReportVM();
             }
 
+            model.ReportDate = reportDate;
+            model.ProductionDate = reportDate;
             return View("FGReport", model);
         }
     }

@@ -6,12 +6,14 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
     ViewBag.Title = "Production, Dispatch and Stock";
 
-    var fg = Model ?? new DAL.Models.ExecutiveFGReportVM { ReportDate = DateTime.UtcNow.AddHours(3).Date.AddDays(-1), ProductionDate = DateTime.UtcNow.AddHours(3).Date.AddDays(-1) };
+    var fg = Model ?? new DAL.Models.ExecutiveFGReportVM { ReportDate = DateTime.UtcNow.AddHours(3).Date, ProductionDate = DateTime.UtcNow.AddHours(3).Date };
     Func<decimal?, string> fgNum = v => v.HasValue ? v.Value.ToString("N2") : "-";
 
     DateTime fgToday = DateTime.UtcNow.AddHours(3).Date;
     DateTime fgYesterday = fgToday.AddDays(-1);
-    DateTime fgMonthStart = new DateTime(fg.ProductionDate.Year, fg.ProductionDate.Month, 1);
+    // Figures are for the day before the report date; dates on screen show the report date.
+    DateTime fgDataDate = ViewBag.FGDataDate is DateTime ? (DateTime)ViewBag.FGDataDate : fg.ReportDate.AddDays(-1);
+    DateTime fgMonthStart = new DateTime(fgDataDate.Year, fgDataDate.Month, 1);
     string pdfFileName = "Production_Dispatch_Stock_" + fg.ReportDate.ToString("yyyyMMdd") + ".pdf";
 }
 
@@ -644,11 +646,11 @@
                         }
                         @if (!fg.HasStockRecord)
                         {
-                            <span class="fgr-warn">No Supply Chain stock record for @fg.ReportDate.ToString("dd-MMM-yyyy").</span>
+                            <span class="fgr-warn">No Supply Chain stock record for @fgDataDate.ToString("dd-MMM-yyyy").</span>
                         }
                         @if (!fg.HasDispatchRecord)
                         {
-                            <span class="fgr-warn">No Supply Chain dispatch record for @fg.ReportDate.ToString("dd-MMM-yyyy").</span>
+                            <span class="fgr-warn">No Supply Chain dispatch record for @fgDataDate.ToString("dd-MMM-yyyy").</span>
                         }
                     </div>
                 </section>

@@ -1,0 +1,155 @@
+﻿@model BAL.Repositories.SecurityGateReport
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Security & Gate Operations";
+    ViewBag.GatePage = "Dashboard";
+    ViewBag.Year = Model.Year;
+    ViewBag.Month = Model.Month;
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    var headline = new[]
+    {
+        new { Key = "TrucksDispatched", Label = "Trucks Dispatched", Color = "#c00000", Icon = "fa fa-truck" },
+        new { Key = "TruckEntries", Label = "Truck Entries", Color = "#245b80", Icon = "fa fa-sign-in" },
+        new { Key = "Visitors", Label = "Visitors", Color = "#1d2d44", Icon = "fa fa-users" },
+        new { Key = "Contractors", Label = "Contractors", Color = "#c00000", Icon = "fa fa-id-badge" }
+    };
+    var movement = SecurityGateRepository.Fields.Where(f => f.Group == "Movement").ToList();
+    var security = SecurityGateRepository.Fields.Where(f => f.Group == "Security").ToList();
+    var incidents = Model.Total("SecurityIncidents");
+}
+
+<style>
+    .gd-sheet { background: #fff; border: 1px solid #d9d9d9; box-shadow: 0 2px 10px rgba(0,0,0,.06); width: 100%; min-height: calc(100vh - 210px); display: flex; flex-direction: column; }
+    .gd-head { padding: 16px 28px 14px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 4px solid #c00000; }
+    .gd-head h1 { margin: 0; font-size: 32px; font-weight: 800; color: #1d2d44; letter-spacing: .2px; }
+    .gd-head .sub { font-size: 12px; font-weight: 800; color: #c00000; margin-top: 4px; letter-spacing: .5px; }
+    .gd-head .right { display: flex; align-items: center; gap: 18px; }
+    .gd-head .period { text-align: right; }
+    .gd-head .period b { display: block; font-size: 16px; color: #1d2d44; }
+    .gd-head .period span { font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; }
+    .gd-head img { height: 54px; }
+    .gd-body { padding: 26px 28px 18px; flex: 1; display: flex; flex-direction: column; }
+    .gd-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 30px; }
+    .gd-card { position: relative; background: #fff; border: 1px solid #d9d9d9; border-top: 6px solid; border-radius: 6px; padding: 18px 22px 20px; min-height: 140px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+    .gd-card .t { font-size: 14px; font-weight: 800; color: #1d2d44; text-transform: uppercase; letter-spacing: .3px; }
+    .gd-card .n { font-size: 46px; font-weight: 800; margin-top: 14px; line-height: 1; }
+    .gd-card i { position: absolute; right: 20px; top: 18px; font-size: 26px; opacity: .18; }
+    .gd-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
+    .gd-cols h4 { font-size: 15px; font-weight: 800; color: #fff; background: #1d2d44; margin: 0 0 12px; padding: 10px 14px; border-left: 6px solid #c00000; letter-spacing: .3px; }
+    .gd-row { display: flex; align-items: stretch; border: 1px solid #d9d9d9; margin-bottom: 10px; min-height: 52px; }
+    .gd-row span { flex: 1; background: #245b80; color: #fff; font-size: 14px; font-weight: 600; padding: 14px 16px; display: flex; align-items: center; }
+    .gd-row b { width: 140px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #1d2d44; background: #e8edf7; }
+    .gd-row.good b { background: #dcf5e6; color: #00a046; }
+    .gd-row.bad b { background: #fdecec; color: #c00000; }
+    .gd-key { background: #c00000; color: #fff; text-align: center; font-weight: 800; font-size: 17px; padding: 22px 18px; margin-top: 24px; text-transform: uppercase; letter-spacing: .3px; }
+    .gd-remarks { margin-top: 14px; font-size: 13px; color: #334155; white-space: pre-line; border-left: 4px solid #245b80; background: #f8fafc; padding: 10px 14px; }
+    .gd-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 10.5px; color: #64748b; margin-top: auto; padding-top: 18px; }
+    .gd-empty { background: #fff7e6; border: 1px solid #f5c26b; color: #8a5a00; padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+    @@media (max-width: 1100px) { .gd-cards { grid-template-columns: repeat(2, 1fr); } .gd-cols { grid-template-columns: 1fr; } }
+    @@media print {
+        .gd-sheet { min-height: 0 !important; box-shadow: none; }
+        .gd-cards { grid-template-columns: repeat(4, 1fr) !important; }
+        .gd-cols { grid-template-columns: 1fr 1fr !important; }
+    }
+</style>
+
+<div class="xp-contentbar gt-wrap">
+    @Html.Partial("~/Views/Security/Gate/_GateNav.cshtml")
+
+    <form method="get" action="@Url.Action("GateDashboard", "Security")" class="gt-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int y = thisYear + 1; y >= 2025; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture))</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Show</label>
+            <select name="mode">
+                <option value="MONTH" selected="@(Model.Mode == "MONTH" ? "selected" : null)">Selected month</option>
+                <option value="YTD" selected="@(Model.Mode == "YTD" ? "selected" : null)">Year to date</option>
+            </select>
+        </div>
+        <button type="submit" class="gt-btn">Show</button>
+        <button type="button" class="gt-btn gt-btn-light" onclick="window.print()">Print</button>
+    </form>
+
+    @if (!Model.HasData)
+    {
+        <div class="gd-empty gt-noprint">
+            No figures entered for @Model.PeriodText.
+            <a href="@Url.Action("GateInput", "Security", new { year = Model.Year, month = Model.Month })">Enter them on the Monthly Input page.</a>
+        </div>
+    }
+
+    <div class="gd-sheet">
+        <div class="gd-head">
+            <div>
+                <h1>SECURITY &amp; GATE OPERATIONS</h1>
+                <div class="sub">CEO PERFORMANCE DASHBOARD</div>
+            </div>
+            <div class="right">
+                <div class="period"><span>@(Model.Mode == "YTD" ? "Year to date" : "Month")</span><b>@Model.PeriodText</b></div>
+                <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" />
+            </div>
+        </div>
+        <div class="gd-body">
+            <div class="gd-cards">
+                @foreach (var card in headline)
+                {
+                    <div class="gd-card" style="border-top-color:@card.Color">
+                        <i class="@card.Icon" style="color:@card.Color"></i>
+                        <div class="t">@card.Label</div>
+                        <div class="n" style="color:@card.Color">@Model.Show(card.Key)</div>
+                    </div>
+                }
+            </div>
+
+            <div class="gd-cols">
+                <div>
+                    <h4>OPERATIONAL MOVEMENT</h4>
+                    @foreach (var field in movement)
+                    {
+                        <div class="gd-row"><span>@field.Label</span><b>@Model.Show(field.Key)</b></div>
+                    }
+                </div>
+                <div>
+                    <h4>SECURITY PERFORMANCE</h4>
+                    @foreach (var field in security)
+                    {
+                        string rowClass = field.Key == "SecurityIncidents" && incidents.HasValue ? (incidents.Value == 0 ? "good" : "bad") : "";
+                        <div class="@("gd-row " + rowClass)"><span>@field.Label</span><b>@Model.Show(field.Key)</b></div>
+                    }
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.KeyHighlight))
+            {
+                <div class="gd-key">KEY HIGHLIGHT &nbsp;|&nbsp; @Model.KeyHighlight</div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.Remarks) && Model.Mode == "MONTH")
+            {
+                <div class="gd-remarks"><b>Remarks:</b> @Model.Remarks</div>
+            }
+
+            <div class="gd-foot">
+                <span>@(Model.Mode == "YTD" ? "Year to date = total of " + Model.MonthsWithData + " month(s) entered." : "")</span>
+                <span>Source: Security &amp; Gate Operations data entered in the Production Portal - Solb Steel Company</span>
+            </div>
+        </div>
+    </div>
+</div>

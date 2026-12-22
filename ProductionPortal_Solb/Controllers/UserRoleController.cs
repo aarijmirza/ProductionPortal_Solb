@@ -53,7 +53,7 @@ namespace ProductionPortal_Solb.Controllers
                 RoleName = (roleName ?? "").Trim(),
                 CreatedBy = User.Identity.Name,
                 FormControllers = applyPermissions
-                    ? string.Join(",", selectedPermissions.Concat(new[] { PortalFormAccess.RawMaterialSplitMarker, PortalFormAccess.SidebarSplitMarker, PortalFormAccess.UtilityDashboardSplitMarker }))
+                    ? string.Join(",", selectedPermissions.Concat(new[] { PortalFormAccess.RawMaterialSplitMarker, PortalFormAccess.SidebarSplitMarker, PortalFormAccess.UtilityDashboardSplitMarker, PortalFormAccess.EhssSplitMarker }))
                     : null
             };
             if (string.IsNullOrWhiteSpace(role.RoleName) || role.RoleName.Length > 100 || role.RoleName.IndexOf('|') >= 0)
@@ -109,13 +109,15 @@ namespace ProductionPortal_Solb.Controllers
                 { "BilletCharging", "Charging" }, { "FurnaceDischarge", "Discharging" },
                 { "HourlyData", "RMHourlyDischarge" }, { "BundleSection", "BundleSection" },
                 { "RollingMillDelay", "list" }, { "CountermeasureReport", "countermeasurelist" },
-                { "MaterialStock", "add" }, { "Security", "KPIAdd" }
+                { "MaterialStock", "add" }, { "Security", "KPIAdd" },
+                { "EhssMonthly", "EhssInput" }, { "SherMandate", "SherKpiInput" }, { "SecurityGate", "GateInput" },
+                { "MedicalClinic", "ClinicInput" }, { "FireEmergency", "FireInput" }, { "EhssDashboard", "EhssDashboard" }
             });
 
         public static readonly IReadOnlyList<string> Operations = Array.AsReadOnly(new[] { "Detail", "Add", "Edit", "Delete" });
         public static readonly IReadOnlyList<string> ReportModules = Array.AsReadOnly(new[] {
             "Home", "Executive", "FGReport", "CMDDashboard", "Reporting", "RMReports", "SMPReports",
-            "SMPDailyDashboard", "ShiftProductionDashboard", "SupplyChainReport", "RMMonthlyPerformanceReport", "CountermeasureReport", "UtilityDailyReport"
+            "SMPDailyDashboard", "ShiftProductionDashboard", "SupplyChainReport", "RMMonthlyPerformanceReport", "CountermeasureReport", "UtilityDailyReport", "EhssDashboard"
         });
 
         public static IEnumerable<string> PermissionKeys => Forms.Keys.SelectMany(module =>
@@ -129,12 +131,21 @@ namespace ProductionPortal_Solb.Controllers
             { "SMPDailyDashboard", "SMPReports" },
             { "ShiftProductionDashboard", "Reporting" },
             { "SupplyChainReport", "Reporting" },
-            { "RMMonthlyPerformanceReport", "Reporting" }
+            { "RMMonthlyPerformanceReport", "Reporting" },
+            { "EhssDashboard", "Security" }
         };
 
         internal const string RawMaterialSplitMarker = "~RawMaterialSplit";
         internal const string SidebarSplitMarker = "~SidebarSplit";
         internal const string UtilityDashboardSplitMarker = "~UtilityDashboardSplit";
+        // Roles saved after the EHSS forms were split into their own permissions carry this marker.
+        // Older roles keep their access to the EHSS pages through their "EHSS Detail" (Security) grant.
+        internal const string EhssSplitMarker = "~EhssSplit";
+
+        private static readonly HashSet<string> EhssModules = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "EhssMonthly", "SherMandate", "SecurityGate", "MedicalClinic", "FireEmergency", "EhssDashboard"
+        };
 
         private static readonly IReadOnlyDictionary<string, string> FormControllers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -144,7 +155,9 @@ namespace ProductionPortal_Solb.Controllers
             { "BilletCharging", "RollingMill" }, { "FurnaceDischarge", "RollingMill" },
             { "HourlyData", "RollingMill" }, { "BundleSection", "RollingMill" },
             { "RollingMillDelay", "Delay" }, { "CountermeasureReport", "Maintenance" },
-            { "MaterialStock", "Stock" }
+            { "MaterialStock", "Stock" },
+            { "EhssMonthly", "Security" }, { "SherMandate", "Security" }, { "SecurityGate", "Security" },
+            { "MedicalClinic", "Security" }, { "FireEmergency", "Security" }
         };
 
         private static readonly IReadOnlyDictionary<string, string> DisplayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -161,7 +174,10 @@ namespace ProductionPortal_Solb.Controllers
             { "Maintenance", "Delay Analysis Report" }, { "CountermeasureReport", "Counter Measure Report" },
             { "DelayCounterMeasure", "Countermeasure Entry" }, { "Stock", "Supply Chain Stock" },
             { "MaterialStock", "Material Stock" }, { "SupplyChain", "Supply Chain Report" },
-            { "Consumption", "Consumptions" }, { "UtilityDailyReport", "Utility Dashboard" }, { "Security", "EHSS Detail" }, { "OperationsKpi", "Operations KPI" },
+            { "Consumption", "Consumptions" }, { "UtilityDailyReport", "Utility Dashboard" }, { "Security", "EHSS Detail" },
+            { "EhssMonthly", "EHSS Monthly Report & Input" }, { "SherMandate", "SHER Mandate Dashboard & KPIs" },
+            { "SecurityGate", "Security & Gate Operations" }, { "MedicalClinic", "Medical Clinic Monthly Report" },
+            { "FireEmergency", "Fire & Emergency Services Daily Log" }, { "EhssDashboard", "EHSS Dashboard (all EHSS reports)" }, { "OperationsKpi", "Operations KPI" },
             { "SlagByProduct", "Slag & By Products" }, { "HBIDRI", "DRI / HBI Analysis" },
             { "LimeReactivity", "Lime Reactivity Analysis" }, { "FerroAlloy", "Ferro Alloy Analysis" },
             { "Fluorspar", "Flurospar Analysis" }, { "CokeCoal", "Coke & Coal Analysis" },
@@ -200,7 +216,9 @@ namespace ProductionPortal_Solb.Controllers
             FinishedProductShiftSummaryReport FurnaceChargingDischargingSummary PrintMTC Charging Discharging KPIlist
             ShiftProduction RMConsumptionlist BundleSection Stocklist Inspectionlist InspectionRMlist
             SlagByProductList SlagByProductDetail SlagByProductPDF HBIDRIlist HBIDRIAnalysisDetail HBIDRIAnalysisPDF
-            BilletBoardPDF Boardingdetails Chemistrydetails QCInspectionRM HeatChemistry castmillCertificate EhssReport EhssInput");
+            BilletBoardPDF Boardingdetails Chemistrydetails QCInspectionRM HeatChemistry castmillCertificate EhssReport EhssInput
+            SherDashboard SherKpiInput SherKpiSetup SherInitiatives SherActions
+            GateDashboard GateInput EhssDashboard ClinicReport ClinicInput FireDashboard FireInput");
 
         private static readonly HashSet<string> LookupActions = ActionSet(@"
             GetProductionByDate GetEquipmentByArea GetBoardingDetails GetChemistryByHeat GetMTCDetails
@@ -213,7 +231,7 @@ namespace ProductionPortal_Solb.Controllers
             AddShiftProduction stockadd");
 
         private static readonly HashSet<string> SharedSaveActions = ActionSet(@"
-            SaveDaily UploadExcel InsertMaintenanceAnalysis RMHourlyDischarge SaveHeader EhssSave");
+            SaveDaily UploadExcel InsertMaintenanceAnalysis RMHourlyDischarge SaveHeader EhssSave SherKpiSave SherAssessmentSave SherCopyYear GateSave ClinicSave FireSave");
 
         private static HashSet<string> ActionSet(string names) =>
             new HashSet<string>(names.Split((char[])null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
@@ -223,6 +241,11 @@ namespace ProductionPortal_Solb.Controllers
             if (grants.Contains(module + ":" + operation, StringComparer.OrdinalIgnoreCase) ||
                 grants.Contains(module, StringComparer.OrdinalIgnoreCase))
                 return true;
+
+            if (EhssModules.Contains(module))
+                return !grants.Contains(EhssSplitMarker, StringComparer.OrdinalIgnoreCase) &&
+                    (grants.Contains("Security:" + operation, StringComparer.OrdinalIgnoreCase) ||
+                     grants.Contains("Security", StringComparer.OrdinalIgnoreCase));
 
             if (module == "UtilityDailyReport" && operation == "Detail" &&
                 !grants.Contains(UtilityDashboardSplitMarker, StringComparer.OrdinalIgnoreCase))
@@ -336,7 +359,12 @@ namespace ProductionPortal_Solb.Controllers
                 { "Reporting/ShiftProductionReport", "RMReports" },
                 { "Meltshop/DailyHeatSummary", "SMPReports" },
                 { "Meltshop/LFDailyHeatSummary", "SMPReports" },
-                { "CCM/CCMDailyHeatSummary", "SMPReports" }
+                { "CCM/CCMDailyHeatSummary", "SMPReports" },
+                { "Security/EhssReport", "EhssDashboard" },
+                { "Security/SherDashboard", "EhssDashboard" },
+                { "Security/GateDashboard", "EhssDashboard" },
+                { "Security/ClinicReport", "EhssDashboard" },
+                { "Security/FireDashboard", "EhssDashboard" }
             };
 
         private static readonly IReadOnlyDictionary<string, string[]> SharedAddActions =
@@ -371,7 +399,15 @@ namespace ProductionPortal_Solb.Controllers
                 { "Delay/list", "RollingMillDelay" }, { "Delay/add", "RollingMillDelay" },
                 { "Delay/delete", "RollingMillDelay" }, { "Delay/AddEntry", "RollingMillDelay" },
                 { "Maintenance/countermeasurelist", "CountermeasureReport" },
-                { "Stock/add", "MaterialStock" }
+                { "Stock/add", "MaterialStock" },
+                { "Security/EhssReport", "EhssMonthly" }, { "Security/EhssInput", "EhssMonthly" }, { "Security/EhssSave", "EhssMonthly" },
+                { "Security/SherDashboard", "SherMandate" }, { "Security/SherAssessmentSave", "SherMandate" }, { "Security/SherKpiInput", "SherMandate" }, { "Security/SherKpiSave", "SherMandate" },
+                { "Security/SherKpiSetup", "SherMandate" }, { "Security/AddSherKpi", "SherMandate" }, { "Security/DeleteSherKpi", "SherMandate" }, { "Security/SherCopyYear", "SherMandate" },
+                { "Security/SherInitiatives", "SherMandate" }, { "Security/AddSherInitiative", "SherMandate" }, { "Security/DeleteSherInitiative", "SherMandate" }, { "Security/SherActions", "SherMandate" },
+                { "Security/AddSherAction", "SherMandate" }, { "Security/DeleteSherAction", "SherMandate" },
+                { "Security/GateDashboard", "SecurityGate" }, { "Security/GateInput", "SecurityGate" }, { "Security/GateSave", "SecurityGate" },
+                { "Security/ClinicReport", "MedicalClinic" }, { "Security/ClinicInput", "MedicalClinic" }, { "Security/ClinicSave", "MedicalClinic" },
+                { "Security/FireDashboard", "FireEmergency" }, { "Security/FireInput", "FireEmergency" }, { "Security/FireSave", "FireEmergency" }
             };
 
         private static string ResolveFormModule(string controller, string action, string defaultModule)

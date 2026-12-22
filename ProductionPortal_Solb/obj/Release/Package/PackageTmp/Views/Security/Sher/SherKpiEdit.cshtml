@@ -1,0 +1,178 @@
+﻿@model BAL.Repositories.SherKpi
+@using BAL.Repositories
+@using System.Globalization
+@{
+    bool editing = Model.ID > 0;
+    ViewBag.Title = editing ? "Edit SHER KPI" : "Add SHER KPI";
+    ViewBag.SherPage = "Setup";
+    ViewBag.Year = Model.KpiYear;
+    bool pct = Model.IsPercent;
+    var uoms = new[] { "Number", "%" };
+    var aggregations = new[]
+    {
+        new { Value = "SUM", Text = "Sum of the 3 months (counts, sessions, reports)" },
+        new { Value = "AVG", Text = "Average of the months (percentages, monthly averages)" },
+        new { Value = "LAST", Text = "Last month of the quarter (rates like TRIFR / LTIFR, open items)" }
+    };
+}
+
+<div class="xp-contentbar sher-wrap">
+    <div class="sher-head">
+        <div>
+            <h3>@(editing ? "Edit KPI" : "Add KPI") - @Model.KpiYear</h3>
+            <small>SHER Department Scorecard</small>
+        </div>
+    </div>
+
+    @Html.Partial("~/Views/Security/Sher/_SherNav.cshtml")
+
+    <form method="post" action="@Url.Action("AddSherKpi", "Security", new { id = editing ? (int?)Model.ID : null })" id="sherKpiForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="year" value="@Model.KpiYear" />
+
+        <div class="sher-card">
+            <div class="sher-card-title">KPI details</div>
+            <div class="sher-card-body">
+                <div class="sher-grid">
+                    <div class="sher-field wide">
+                        <label>KPI name *</label>
+                        <input type="text" name="KpiName" value="@Model.KpiName" required maxlength="500" />
+                    </div>
+                    <div class="sher-field wide">
+                        <label>KPI definition</label>
+                        <textarea name="KpiDefinition" rows="2">@Model.KpiDefinition</textarea>
+                    </div>
+                    <div class="sher-field">
+                        <label>Corporate objective</label>
+                        <input type="text" name="CorporateObjective" value="@Model.CorporateObjective" maxlength="500" />
+                    </div>
+                    <div class="sher-field">
+                        <label>MD &amp; CEO objective</label>
+                        <input type="text" name="CeoObjective" value="@Model.CeoObjective" maxlength="500" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Mandate objective</label>
+                        <input type="text" name="MandateObjective" value="@Model.MandateObjective" maxlength="500" />
+                    </div>
+                    <div class="sher-field">
+                        <label>Unit of measure</label>
+                        <select name="UOM" id="sherUom">
+                            @foreach (var u in uoms)
+                            {
+                                <option value="@u" selected="@(string.Equals((Model.UOM ?? "Number").Trim(), u, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@u</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="sher-field">
+                        <label>Performance is good when</label>
+                        <select name="KpiType">
+                            <option value="Higher" selected="@(Model.HigherIsBetter ? "selected" : null)">Higher is better</option>
+                            <option value="Lower" selected="@(!Model.HigherIsBetter ? "selected" : null)">Lower is better</option>
+                        </select>
+                    </div>
+                    <div class="sher-field">
+                        <label>Quarter value</label>
+                        <select name="Aggregation">
+                            @foreach (var a in aggregations)
+                            {
+                                <option value="@a.Value" selected="@(a.Value == SherMandateRepository.NormalAgg(Model.Aggregation) ? "selected" : null)">@a.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="sher-field">
+                        <label>Mandate KPI</label>
+                        <select name="IsMandateKpi">
+                            <option value="Y" selected="@(Model.IsMandateKpi ? "selected" : null)">Y</option>
+                            <option value="N" selected="@(!Model.IsMandateKpi ? "selected" : null)">N</option>
+                        </select>
+                    </div>
+                    <div class="sher-field">
+                        <label>Show on dashboard</label>
+                        <select name="InScorecard">
+                            <option value="Y" selected="@(Model.InScorecard ? "selected" : null)">Yes</option>
+                            <option value="N" selected="@(!Model.InScorecard ? "selected" : null)">No</option>
+                        </select>
+                    </div>
+                    <div class="sher-field">
+                        <label>Sort no.</label>
+                        <input type="number" name="SortNo" value="@Model.SortNo" min="0" />
+                    </div>
+                    <div class="sher-field">
+                        <label>@(Model.KpiYear - 2) actual <span class="pct-hint">@(pct ? "(%)" : "")</span></label>
+                        <input type="text" inputmode="decimal" name="PrevYear2Actual" value="@SherCalc.Input(Model.PrevYear2Actual, pct)" />
+                    </div>
+                    <div class="sher-field">
+                        <label>@(Model.KpiYear - 1) actual <span class="pct-hint">@(pct ? "(%)" : "")</span></label>
+                        <input type="text" inputmode="decimal" name="PrevYearActual" value="@SherCalc.Input(Model.PrevYearActual, pct)" />
+                    </div>
+                    <div class="sher-field">
+                        <label>@Model.KpiYear annual target <span class="pct-hint">@(pct ? "(%)" : "")</span></label>
+                        <input type="text" inputmode="decimal" name="AnnualTarget" value="@SherCalc.Input(Model.AnnualTarget, pct)" />
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Initiatives</label>
+                        <textarea name="Initiatives" rows="2">@Model.Initiatives</textarea>
+                    </div>
+                    <div class="sher-field wide">
+                        <label>Remarks</label>
+                        <textarea name="Remarks" rows="2">@Model.Remarks</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sher-card">
+            <div class="sher-card-title">
+                <span>Monthly targets @Model.KpiYear <span class="pct-hint" style="text-transform:none">@(pct ? "(type % values, e.g. 95)" : "")</span></span>
+                <button type="button" class="sher-btn sher-btn-sm sher-btn-light" id="sherFillAll">Copy January to all months</button>
+            </div>
+            <div class="sher-card-body sher-scroll">
+                <table class="sher-table" style="min-width:900px">
+                    <thead>
+                        <tr>
+                            @for (int m = 1; m <= 12; m++)
+                            {
+                                <th>@(new DateTime(2000, m, 1).ToString("MMM", CultureInfo.InvariantCulture))</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            @for (int m = 1; m <= 12; m++)
+                            {
+                                <td><input type="text" inputmode="decimal" class="sher-month" name="@("Target_" + m)" value="@SherCalc.Input(Model.Targets[m - 1], pct)" /></td>
+                            }
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="sher-muted" style="font-size:12px;margin-top:6px">Monthly actuals are entered on the Monthly Target / Actual page.</div>
+            </div>
+        </div>
+
+        <div class="sher-save">
+            <a href="@Url.Action("SherKpiSetup", "Security", new { year = Model.KpiYear })" class="sher-btn sher-btn-grey">Cancel</a>
+            <button type="submit" class="sher-btn">@(editing ? "Update KPI" : "Save KPI")</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var uom = document.getElementById('sherUom');
+        function hint() {
+            var isPct = uom.value === '%';
+            document.querySelectorAll('.pct-hint').forEach(function (s) { s.style.display = isPct ? '' : 'none'; });
+        }
+        uom.addEventListener('change', hint);
+        document.getElementById('sherFillAll').addEventListener('click', function () {
+            var boxes = document.querySelectorAll('.sher-month');
+            for (var i = 1; i < boxes.length; i++) boxes[i].value = boxes[0].value;
+        });
+        document.querySelectorAll('input[inputmode="decimal"]').forEach(function (box) {
+            box.addEventListener('input', function () {
+                var clean = box.value.replace(/[^0-9.\-]/g, '');
+                if (clean !== box.value) box.value = clean;
+            });
+        });
+    })();
+</script>

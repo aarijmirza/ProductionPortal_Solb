@@ -54,7 +54,9 @@
     .eh-error { background: #fdecec; border-color: #f2a3a3; color: #9b1c1c; }
     .eh-meta { font-size: 11px; color: #64748b; margin-top: 6px; }
     @@media print {
-        .no-print, .xp-leftbar, .xp-topbar, .xp-footerbar, #portalLoadBar { display: none !important; }
+        .no-print, .xp-leftbar, .xp-topbar, .xp-footerbar, .xp-breadcrumbbar, #portalLoadBar { display: none !important; }
+        html, body, .xp-main, .xp-rightbar, .xp-contentbar { background: #fff !important; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         .xp-rightbar { margin: 0 !important; padding: 0 !important; }
         .eh-wrap { padding: 0 !important; margin: 0 !important; }
         .eh-table, .eh-title { min-width: 0 !important; }

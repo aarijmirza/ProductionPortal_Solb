@@ -1,4 +1,4 @@
-﻿@using System.Globalization
+@using System.Globalization
 @model IEnumerable<DAL.Models.ElectricArcFurnaceBLL>
 @{
     ViewBag.Title = "list";
@@ -29,22 +29,22 @@
         <div class="col-lg-12">
             <div class="card mb-3">
                 <div class="card-body">
-                    <form id="filterForm" class="d-flex justify-content-between">
+                    <form method="get" action="@Url.Action("EAFlist", "Meltshop")" id="filterForm" class="d-flex justify-content-between">
 
                         <div class="d-flex">
                             <div class="form-group mr-3">
                                 <label for="fromDate" class="mr-2">From</label>
-                                <input type="date" id="fromDate" class="form-control" />
+                                <input type="date" id="fromDate" name="fromDate" class="form-control" value="@ViewBag.FromDate" />
                             </div>
 
                             <div class="form-group mr-3">
                                 <label for="toDate" class="mr-2">To</label>
-                                <input type="date" id="toDate" class="form-control" value="@DateTime.UtcNow.AddHours(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                                <input type="date" id="toDate" name="toDate" class="form-control" value="@ViewBag.ToDate" />
                             </div>
 
                             <div class="form-group d-flex align-items-end mr-3">
-                                <button type="button" id="filterBtn" class="btn btn-primary mr-2">Filter</button>
-                                <button type="button" id="clearBtn" class="btn btn-secondary">Clear</button>
+                                <button type="submit" id="filterBtn" class="btn btn-primary mr-2">Filter</button>
+                                <a href="@Url.Action("EAFlist", "Meltshop")" class="btn btn-secondary">Clear</a>
                             </div>
                         </div>
 
@@ -80,7 +80,7 @@
             <div class="card m-b-30">
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table id="eafRecordsTable" data-meltshop-records="Electric Arc Furnace Records" data-date-filter="month" class="display table table-striped table-bordered">
+                        <table id="eafRecordsTable" data-meltshop-records="Electric Arc Furnace Records" class="display table table-striped table-bordered">
                             <thead>
                                 <tr>
                                     <th>Date</th>
@@ -110,6 +110,13 @@
                                             <a href="@Url.Action("EAFdetails", "Meltshop", new { heatNo = item.HeatNo })" class="btn btn-sm btn-info" onclick="event.stopPropagation();">
                                                 <i class="mdi mdi-book-open-page-variant"></i>
                                             </a>
+                                            @if (!(Context.Items["PortalFormControllers"] is string[]) ||
+                                                ProductionPortal_Solb.Controllers.PortalFormAccess.HasPermission((string[])Context.Items["PortalFormControllers"], "Meltshop", "Edit"))
+                                            {
+                                                <a href="@Url.Action("EAFedit", "Meltshop", new { heatNo = item.HeatNo })" class="btn btn-sm btn-warning" title="Edit">
+                                                    <i class="mdi mdi-pencil"></i>
+                                                </a>
+                                            }
                                             <a href="javascript:void(0);"
                                                onclick="confirmDelete('@item.HeatNo')"
                                                class="btn btn-sm btn-danger">

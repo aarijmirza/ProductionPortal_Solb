@@ -1,0 +1,123 @@
+﻿@model List<BAL.Repositories.SherKpi>
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "SHER Monthly Target / Actual";
+    ViewBag.SherPage = "Input";
+    int year = (int)ViewBag.Year;
+    int month = (int)ViewBag.Month;
+    int thisYear = SherCalc.Today.Year;
+    string monthName = new DateTime(year, month, 1).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+}
+
+<div class="xp-contentbar sher-wrap">
+    <div class="sher-head">
+        <div>
+            <h3>SHER KPIs - Monthly Target &amp; Actual</h3>
+            <small>@monthName</small>
+        </div>
+        <form method="get" action="@Url.Action("SherKpiInput", "Security")">
+            <div>
+                <label>Year</label>
+                <select name="year">
+                    @for (int y = thisYear + 1; y >= 2025; y--)
+                    {
+                        <option value="@y" selected="@(y == year ? "selected" : null)">@y</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label>Month</label>
+                <select name="month">
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        <option value="@m" selected="@(m == month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture))</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="sher-btn">Open</button>
+        </form>
+    </div>
+
+    @Html.Partial("~/Views/Security/Sher/_SherNav.cshtml")
+
+    <div class="sher-help">
+        Enter the <b>target</b> and <b>actual</b> of each KPI for <b>@monthName</b>. Leave a box empty if it was not reported.
+        For <b>%</b> KPIs type the percentage (for example <b>95</b> for 95 %). The quarter and YTD figures on the dashboard are
+        calculated from these monthly values (sum, average or last month of the quarter, as set for each KPI).
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="sher-msg sher-warn">No KPIs are set up for @year yet. Add them on the <a href="@Url.Action("SherKpiSetup", "Security", new { year })">KPI Setup</a> page first.</div>
+    }
+    else
+    {
+        <form method="post" action="@Url.Action("SherKpiSave", "Security")">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="year" value="@year" />
+            <input type="hidden" name="month" value="@month" />
+            <div class="sher-card">
+                <div class="sher-scroll">
+                    <table class="sher-table" style="min-width:1100px">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th class="l" style="width:30%">KPI</th>
+                                <th>UOM</th>
+                                <th>Better</th>
+                                <th>Annual target</th>
+                                <th style="width:110px">Target @monthName</th>
+                                <th style="width:110px">Actual @monthName</th>
+                                <th>Status</th>
+                                <th class="l" style="width:24%">Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ int n = 0; }
+                            @foreach (var kpi in Model)
+                            {
+                                n++;
+                                bool pct = kpi.IsPercent;
+                                var target = kpi.Targets[month - 1];
+                                var actual = kpi.Actuals[month - 1];
+                                string status = SherCalc.QuarterStatus(actual, target, kpi.HigherIsBetter);
+                                <tr>
+                                    <td class="c">@n</td>
+                                    <td class="l" title="@kpi.KpiDefinition">
+                                        <b>@kpi.KpiName</b>
+                                        @if (!kpi.InScorecard)
+                                        {
+                                            <br /><span class="sher-muted" style="font-size:11px">Not shown on the dashboard</span>
+                                        }
+                                    </td>
+                                    <td class="c">@kpi.UOM</td>
+                                    <td class="c">@(kpi.HigherIsBetter ? "Higher" : "Lower")</td>
+                                    <td class="c">@SherCalc.Show(kpi.AnnualTarget, pct)</td>
+                                    <td><input type="text" inputmode="decimal" name="@("Target_" + kpi.ID)" value="@SherCalc.Input(target, pct)" placeholder="@(pct ? "%" : "")" /></td>
+                                    <td><input type="text" inputmode="decimal" name="@("Actual_" + kpi.ID)" value="@SherCalc.Input(actual, pct)" placeholder="@(pct ? "%" : "")" /></td>
+                                    <td class="c"><span class="@("sher-pill sher-" + status)">@SherCalc.StatusName(status)</span></td>
+                                    <td><textarea name="@("Remarks_" + kpi.ID)" rows="1">@kpi.ActualRemarks</textarea></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="sher-save">
+                <a href="@Url.Action("SherDashboard", "Security", new { year })" class="sher-btn sher-btn-grey">Dashboard</a>
+                <button type="submit" class="sher-btn">Save @monthName</button>
+            </div>
+        </form>
+    }
+</div>
+
+<script>
+    // allow only numbers, one dot and minus sign in the value boxes
+    document.querySelectorAll('input[inputmode="decimal"]').forEach(function (box) {
+        box.addEventListener('input', function () {
+            var clean = box.value.replace(/[^0-9.\-]/g, '');
+            if (clean !== box.value) box.value = clean;
+        });
+    });
+</script>

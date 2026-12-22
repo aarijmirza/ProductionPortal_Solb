@@ -1,0 +1,107 @@
+﻿@model List<BAL.Repositories.SherKpi>
+@using BAL.Repositories
+@{
+    ViewBag.Title = "SHER KPI Setup";
+    ViewBag.SherPage = "Setup";
+    int year = (int)ViewBag.Year;
+    int thisYear = SherCalc.Today.Year;
+}
+
+<div class="xp-contentbar sher-wrap">
+    <div class="sher-head">
+        <div>
+            <h3>SHER Scorecard - KPI Setup @year</h3>
+            <small>KPI definitions, annual targets and monthly targets</small>
+        </div>
+        <form method="get" action="@Url.Action("SherKpiSetup", "Security")">
+            <div>
+                <label>Year</label>
+                <select name="year" onchange="this.form.submit()">
+                    @for (int y = thisYear + 1; y >= 2025; y--)
+                    {
+                        <option value="@y" selected="@(y == year ? "selected" : null)">@y</option>
+                    }
+                </select>
+            </div>
+            <a href="@Url.Action("AddSherKpi", "Security", new { year })" class="sher-btn"><i class="fa fa-plus"></i> Add KPI</a>
+        </form>
+    </div>
+
+    @Html.Partial("~/Views/Security/Sher/_SherNav.cshtml")
+
+    @if (Model.Count == 0)
+    {
+        <div class="sher-card">
+            <div class="sher-card-body">
+                <p style="margin-bottom:10px">No KPIs are set up for <b>@year</b>.</p>
+                <form method="post" action="@Url.Action("SherCopyYear", "Security")" class="sher-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="toYear" value="@year" />
+                    <div class="sher-field">
+                        <label>Copy KPIs and monthly targets from</label>
+                        <select name="fromYear">
+                            @for (int y = year - 1; y >= 2025; y--)
+                            {
+                                <option value="@y">@y</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="sher-btn" onclick="return confirm('Copy all KPIs to @year?');">Copy to @year</button>
+                </form>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="sher-card">
+            <div class="sher-scroll">
+                <table class="sher-table" style="min-width:1250px">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th class="l">Mandate objective</th>
+                            <th class="l">KPI</th>
+                            <th>UOM</th>
+                            <th>Better</th>
+                            <th>Quarter value</th>
+                            <th>@(year - 2) actual</th>
+                            <th>@(year - 1) actual</th>
+                            <th>@year target</th>
+                            <th>Mandate KPI</th>
+                            <th>On dashboard</th>
+                            <th class="sher-noprint">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var kpi in Model)
+                        {
+                            bool pct = kpi.IsPercent;
+                            <tr>
+                                <td class="c">@kpi.SortNo</td>
+                                <td class="l" style="font-size:11.5px">@kpi.MandateObjective</td>
+                                <td class="l" title="@kpi.KpiDefinition"><b>@kpi.KpiName</b></td>
+                                <td class="c">@kpi.UOM</td>
+                                <td class="c">@(kpi.HigherIsBetter ? "Higher" : "Lower")</td>
+                                <td class="c">@(kpi.Aggregation == "AVG" ? "Average" : kpi.Aggregation == "LAST" ? "Last month" : "Sum")</td>
+                                <td class="c">@SherCalc.Show(kpi.PrevYear2Actual, pct)</td>
+                                <td class="c">@SherCalc.Show(kpi.PrevYearActual, pct)</td>
+                                <td class="c"><b>@SherCalc.Show(kpi.AnnualTarget, pct)</b></td>
+                                <td class="c">@(kpi.IsMandateKpi ? "Y" : "N")</td>
+                                <td class="c">@(kpi.InScorecard ? "Yes" : "No")</td>
+                                <td class="c sher-noprint" style="white-space:nowrap">
+                                    <a href="@Url.Action("AddSherKpi", "Security", new { id = kpi.ID })" class="sher-btn sher-btn-sm sher-btn-grey" title="Edit"><i class="mdi mdi-pencil"></i></a>
+                                    <form method="post" action="@Url.Action("DeleteSherKpi", "Security")" style="display:inline" onsubmit="return confirm('Remove this KPI from @year?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@kpi.ID" />
+                                        <input type="hidden" name="year" value="@year" />
+                                        <button type="submit" class="sher-btn sher-btn-sm sher-btn-light" title="Remove"><i class="mdi mdi-trash-can"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

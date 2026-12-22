@@ -1,0 +1,98 @@
+﻿@model List<BAL.Repositories.SherInitiative>
+@using BAL.Repositories
+@{
+    ViewBag.Title = "SHER Initiatives";
+    ViewBag.SherPage = "Initiatives";
+    int year = (int)ViewBag.Year;
+    int thisYear = SherCalc.Today.Year;
+    Func<int, string> codeClass = c => c == 1 ? "sher-G" : c == 2 ? "sher-A" : c == 3 ? "sher-R" : "sher-N";
+    Func<DateTime?, string> d = x => x.HasValue ? x.Value.ToString("dd-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture) : "";
+}
+
+<div class="xp-contentbar sher-wrap">
+    <div class="sher-head">
+        <div>
+            <h3>SHER Initiatives @year</h3>
+            <small>Initiative progress is the average of its tasks; status follows the task due dates</small>
+        </div>
+        <form method="get" action="@Url.Action("SherInitiatives", "Security")">
+            <div>
+                <label>Year</label>
+                <select name="year" onchange="this.form.submit()">
+                    @for (int y = thisYear + 1; y >= 2025; y--)
+                    {
+                        <option value="@y" selected="@(y == year ? "selected" : null)">@y</option>
+                    }
+                </select>
+            </div>
+            <a href="@Url.Action("AddSherInitiative", "Security", new { year })" class="sher-btn"><i class="fa fa-plus"></i> Add Initiative</a>
+        </form>
+    </div>
+
+    @Html.Partial("~/Views/Security/Sher/_SherNav.cshtml")
+
+    @if (Model.Count == 0)
+    {
+        <div class="sher-msg sher-warn">No initiatives for @year yet.</div>
+    }
+
+    @foreach (var item in Model)
+    {
+        <div class="sher-card">
+            <div class="sher-card-title">
+                <span>@item.SortNo. @item.InitiativeName</span>
+                <span class="sher-noprint" style="white-space:nowrap">
+                    <a href="@Url.Action("AddSherInitiative", "Security", new { id = item.ID })" class="sher-btn sher-btn-sm sher-btn-light" title="Edit"><i class="mdi mdi-pencil"></i> Edit</a>
+                    <form method="post" action="@Url.Action("DeleteSherInitiative", "Security")" style="display:inline" onsubmit="return confirm('Remove this initiative?');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@item.ID" />
+                        <input type="hidden" name="year" value="@year" />
+                        <button type="submit" class="sher-btn sher-btn-sm sher-btn-light" title="Remove"><i class="mdi mdi-trash-can"></i></button>
+                    </form>
+                </span>
+            </div>
+            <div class="sher-card-body">
+                <div class="sher-scroll">
+                    <table class="sher-table" style="min-width:900px;margin-bottom:10px">
+                        <thead><tr><th>Owner</th><th>Start date</th><th>Due date</th><th>Actual completion</th><th>Progress</th><th>Status</th><th>Status remarks</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td class="c">@item.InitiativeOwner</td>
+                                <td class="c">@d(item.StartDate)</td>
+                                <td class="c">@d(item.DueDate)</td>
+                                <td class="c">@d(item.ActualCompletionDate)</td>
+                                <td class="c"><b>@(item.Progress.HasValue ? Math.Round(item.Progress.Value * 100m, 0) + "%" : "")</b></td>
+                                <td class="c"><span class="@("sher-pill " + codeClass(item.StatusCode))">@item.StatusLabel</span></td>
+                                <td class="c">@item.StatusRemark</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <table class="sher-table" style="min-width:900px">
+                        <thead><tr><th>#</th><th class="l">Task</th><th class="l">Responsible</th><th>Start</th><th>Due</th><th>End</th><th>Progress</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @{ int t = 0; }
+                            @foreach (var task in item.Tasks)
+                            {
+                                t++;
+                                <tr>
+                                    <td class="c">@t</td>
+                                    <td class="l">@task.TaskName</td>
+                                    <td class="l">@task.Responsible</td>
+                                    <td class="c">@d(task.StartDate)</td>
+                                    <td class="c">@d(task.DueDate)</td>
+                                    <td class="c">@d(task.EndDate)</td>
+                                    <td class="c">@(task.Progress.HasValue ? Math.Round(task.Progress.Value * 100m, 0) + "%" : "")</td>
+                                    <td class="c"><span class="@("sher-pill " + codeClass(task.StatusCode))">@(string.IsNullOrEmpty(task.StatusText) ? "No Status" : task.StatusText)</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(item.OverallAssessment))
+                {
+                    <div class="sher-help" style="margin:10px 0 0;white-space:pre-line"><b>Overall assessment:</b> @item.OverallAssessment</div>
+                }
+            </div>
+        </div>
+    }
+</div>

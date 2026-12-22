@@ -1,0 +1,184 @@
+﻿@model BAL.Repositories.FireMonth
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Fire & Emergency Services - Daily Log";
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    var today = DateTime.UtcNow.AddHours(3).Date;
+    Func<int?, string> v = x => x.HasValue ? x.Value.ToString(CultureInfo.InvariantCulture) : "";
+}
+
+<style>
+    .fi-wrap { padding-top: 85px !important; padding-bottom: 50px; }
+    .fi-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+    .fi-filter label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin: 0 0 3px; }
+    .fi-filter select { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600; }
+    .fi-btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #c00000; background: #c00000; color: #fff !important; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none !important; cursor: pointer; }
+    .fi-btn-light { background: #fff; color: #c00000 !important; }
+    .fi-msg { padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; background: #ecfdf3; border: 1px solid #86efac; color: #166534; }
+    .fi-help { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; font-size: 12.5px; color: #475569; margin-bottom: 14px; }
+    .fi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto; }
+    .fi-table { border-collapse: collapse; font-size: 12.5px; min-width: 1500px; width: 100%; }
+    .fi-table th { background: #1d2d44; color: #fff; font-size: 10.5px; text-transform: uppercase; padding: 6px 4px; border: 1px solid #33455f; text-align: center; vertical-align: middle; }
+    .fi-table th.grp { background: #c00000; font-size: 11px; }
+    .fi-table th.auto, .fi-table td.auto { background: #e8edf7; color: #1d2d44; }
+    .fi-table td { padding: 3px; border: 1px solid #e2e8f0; text-align: center; vertical-align: middle; }
+    .fi-table td.dt { font-weight: 700; white-space: nowrap; padding: 3px 8px; text-align: left; }
+    .fi-table input, .fi-table select { width: 100%; min-width: 52px; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 5px; font-size: 12.5px; text-align: center; background: #fff; }
+    .fi-table select { min-width: 92px; text-align: left; }
+    .fi-table input.rm { min-width: 150px; text-align: left; }
+    .fi-table tr.today td { background: #fff7e6; }
+    .fi-table tr.future td { opacity: .55; }
+    .fi-table tfoot td { background: #1d2d44; color: #fff; font-weight: 800; }
+    .fi-save { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex; justify-content: flex-end; gap: 8px; z-index: 5; }
+</style>
+
+<div class="xp-contentbar fi-wrap">
+    <form method="get" action="@Url.Action("FireInput", "Security")" class="fi-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int y = thisYear + 1; y >= 2025; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture))</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="fi-btn">Open</button>
+        <a href="@Url.Action("FireDashboard", "Security", new { year = Model.Year, month = Model.Month })" class="fi-btn fi-btn-light" target="_blank" rel="noopener">View dashboard</a>
+    </form>
+
+    <h3 style="font-weight:800;color:#1d2d44;margin:0 0 4px">Fire &amp; Emergency Services - Daily Log - @Model.MonthName</h3>
+    @if (TempData["FireMessage"] != null)
+    {
+        <div class="fi-msg">@TempData["FireMessage"]</div>
+    }
+    <div class="fi-help">
+        Enter each day's figures. <b>Total alarms</b> and <b>Readiness %</b> are calculated (truck ready 40 % + crew available 40 % + comms operational 20 %).
+        Only days with at least one figure are saved; emptying all the boxes of a saved day removes that day.
+    </div>
+
+    <form method="post" action="@Url.Action("FireSave", "Security")" id="fireForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="year" value="@Model.Year" />
+        <input type="hidden" name="month" value="@Model.Month" />
+        <div class="fi-card">
+            <table class="fi-table">
+                <thead>
+                    <tr>
+                        <th rowspan="2">Date</th>
+                        <th class="grp" colspan="4">1. Fire alarm activities</th>
+                        <th class="grp" colspan="4">2. Emergency, patrols &amp; drills</th>
+                        <th class="grp" colspan="4">3. Station readiness</th>
+                        <th class="grp">4. Pump</th>
+                        <th class="grp" colspan="2">5. Fire safety training</th>
+                        <th rowspan="2">Remarks</th>
+                    </tr>
+                    <tr>
+                        <th class="auto">Total alarms</th><th>Genuine</th><th>False / unwanted</th><th>System faults</th>
+                        <th>Emergency calls</th><th>Incidents attended</th><th>Fire team patrols</th><th>Drills completed</th>
+                        <th>Fire truck</th><th>Shift manpower</th><th>Comms system</th><th class="auto">Readiness %</th>
+                        <th>Fire pump</th>
+                        <th>Sessions</th><th>Participants</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.Days)
+                    {
+                        string k = "d" + d.Date.Day + "_";
+                        string rowClass = d.Date == today ? "today" : d.Date > today ? "future" : "";
+                        <tr class="@rowClass">
+                            <td class="dt"><input type="hidden" name="@(k + "posted")" value="1" />@d.Date.ToString("dd-MMM ddd", CultureInfo.InvariantCulture)</td>
+                            <td class="auto tot"></td>
+                            <td><input type="number" min="0" name="@(k + "G")" value="@v(d.GenuineAlarms)" class="al" /></td>
+                            <td><input type="number" min="0" name="@(k + "F")" value="@v(d.FalseAlarms)" class="al" /></td>
+                            <td><input type="number" min="0" name="@(k + "S")" value="@v(d.SystemFaults)" class="al" /></td>
+                            <td><input type="number" min="0" name="@(k + "E")" value="@v(d.EmergencyCalls)" /></td>
+                            <td><input type="number" min="0" name="@(k + "I")" value="@v(d.IncidentsAttended)" /></td>
+                            <td><input type="number" min="0" name="@(k + "P")" value="@v(d.Patrols)" /></td>
+                            <td><input type="number" min="0" name="@(k + "R")" value="@v(d.Drills)" /></td>
+                            <td>
+                                <select name="@(k + "TS")" class="rd" data-w="40" data-ok="Ready">
+                                    @foreach (var o in FireDailyRepository.TruckOptions) { <option value="@o" selected="@(o == (d.TruckStatus ?? "Ready") ? "selected" : null)">@o</option> }
+                                </select>
+                            </td>
+                            <td>
+                                <select name="@(k + "MP")" class="rd" data-w="40" data-ok="Available">
+                                    @foreach (var o in FireDailyRepository.ManpowerOptions) { <option value="@o" selected="@(o == (d.Manpower ?? "Available") ? "selected" : null)">@o</option> }
+                                </select>
+                            </td>
+                            <td>
+                                <select name="@(k + "CS")" class="rd" data-w="20" data-ok="Operational">
+                                    @foreach (var o in FireDailyRepository.CommsOptions) { <option value="@o" selected="@(o == (d.CommsSystem ?? "Operational") ? "selected" : null)">@o</option> }
+                                </select>
+                            </td>
+                            <td class="auto rp"></td>
+                            <td>
+                                <select name="@(k + "PS")">
+                                    @foreach (var o in FireDailyRepository.PumpOptions) { <option value="@o" selected="@(o == (d.PumpStatus ?? "Available") ? "selected" : null)">@o</option> }
+                                </select>
+                            </td>
+                            <td><input type="number" min="0" name="@(k + "TN")" value="@v(d.TrainingSessions)" /></td>
+                            <td><input type="number" min="0" name="@(k + "TP")" value="@v(d.Participants)" /></td>
+                            <td><input type="text" class="rm" name="@(k + "RM")" value="@d.Remarks" maxlength="1000" /></td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>MTD total / avg</td>
+                        <td id="ft1"></td><td id="ft2"></td><td id="ft3"></td><td id="ft4"></td><td id="ft5"></td><td id="ft6"></td><td id="ft7"></td><td id="ft8"></td>
+                        <td>-</td><td>-</td><td>-</td><td id="ft12"></td><td>-</td><td id="ft14"></td><td id="ft15"></td><td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <div class="fi-save">
+            <a href="@Url.Action("FireDashboard", "Security", new { year = Model.Year, month = Model.Month })" class="fi-btn fi-btn-light" target="_blank" rel="noopener">View dashboard</a>
+            <button type="submit" class="fi-btn">Save @Model.MonthName</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var form = document.getElementById('fireForm');
+        var rows = form.querySelectorAll('tbody tr');
+        function num(el) { var n = parseInt(el.value, 10); return isNaN(n) ? null : n; }
+        function hasFigures(tr) {
+            var any = false;
+            tr.querySelectorAll('input[type=number], input.rm').forEach(function (el) { if (el.value.trim() !== '') any = true; });
+            return any;
+        }
+        function calc() {
+            var sums = {}, readinessTotal = 0, readinessDays = 0;
+            rows.forEach(function (tr) {
+                var al = tr.querySelectorAll('.al'), total = null;
+                al.forEach(function (el) { var n = num(el); if (n !== null) total = (total || 0) + n; });
+                tr.querySelector('.tot').textContent = total === null ? '' : total;
+                var filled = hasFigures(tr), pct = 0;
+                tr.querySelectorAll('.rd').forEach(function (s) { if (s.value === s.getAttribute('data-ok')) pct += parseInt(s.getAttribute('data-w'), 10); });
+                tr.querySelector('.rp').textContent = filled ? pct + '%' : '';
+                if (filled) { readinessTotal += pct; readinessDays++; }
+                var inputs = tr.querySelectorAll('input[type=number]');
+                inputs.forEach(function (el, i) { var n = num(el); if (n !== null) sums[i] = (sums[i] || 0) + n; });
+                if (total !== null) sums.t = (sums.t || 0) + total;
+            });
+            var map = { ft1: 't', ft2: 0, ft3: 1, ft4: 2, ft5: 3, ft6: 4, ft7: 5, ft8: 6, ft14: 7, ft15: 8 };
+            Object.keys(map).forEach(function (id) { document.getElementById(id).textContent = sums[map[id]] || 0; });
+            document.getElementById('ft12').textContent = readinessDays ? Math.round(readinessTotal / readinessDays) + '%' : '';
+        }
+        form.addEventListener('input', calc);
+        form.addEventListener('change', calc);
+        calc();
+    })();
+</script>

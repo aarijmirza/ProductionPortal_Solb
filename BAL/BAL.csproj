@@ -61,6 +61,10 @@
     <Compile Include="Repositories\DelayCounterMeasureRepository.cs" />
     <Compile Include="Repositories\DelayRepository.cs" />
     <Compile Include="Repositories\EhssMonthlyRepository.cs" />
+    <Compile Include="Repositories\SherMandateRepository.cs" />
+    <Compile Include="Repositories\SecurityGateRepository.cs" />
+    <Compile Include="Repositories\ClinicMonthlyRepository.cs" />
+    <Compile Include="Repositories\FireDailyRepository.cs" />
     <Compile Include="Repositories\ExecutiveDashboardRepository.cs" />
     <Compile Include="Repositories\FerroAlloyRepository.cs" />
     <Compile Include="Repositories\FluorsparRepository.cs" />

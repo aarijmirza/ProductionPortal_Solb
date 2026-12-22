@@ -1,0 +1,260 @@
+﻿@model BAL.Repositories.FireMonth
+@using BAL.Repositories
+@using System.Globalization
+@using System.Text
+@functions {
+    // Simple SVG charts (bars, stacked bars, line) drawn on the server.
+    private static string F(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture); }
+
+    private static IHtmlString Chart(List<FireDay> days, string[] names, string[] colors, Func<FireDay, int?>[] series, bool stacked, bool line, string unit)
+    {
+        const double W = 640, H = 230, L = 34, R = 10, T = 14, B = 34;
+        double plotW = W - L - R, plotH = H - T - B;
+        int n = Math.Max(1, days.Count);
+        double max = 0;
+        foreach (var d in days)
+        {
+            double total = 0, top = 0;
+            foreach (var s in series) { double v = s(d) ?? 0; total += v; top = Math.Max(top, v); }
+            max = Math.Max(max, stacked ? total : top);
+        }
+        if (line) max = 100;
+        if (max <= 0) max = 1;
+        double step = Math.Ceiling(max / 4);
+        if (!line) max = step * 4;
+
+        var sb = new StringBuilder();
+        sb.AppendFormat("<svg viewBox=\"0 0 {0} {1}\" width=\"100%\" preserveAspectRatio=\"xMidYMid meet\" role=\"img\">", F(W), F(H));
+        for (int g = 0; g <= 4; g++)
+        {
+            double val = line ? g * 25 : g * step;
+            double y = T + plotH - val / max * plotH;
+            sb.AppendFormat("<line x1=\"{0}\" x2=\"{1}\" y1=\"{2}\" y2=\"{2}\" stroke=\"#e2e8f0\"/>", F(L), F(W - R), F(y));
+            sb.AppendFormat("<text x=\"{0}\" y=\"{1}\" font-size=\"10\" text-anchor=\"end\" fill=\"#64748b\">{2}{3}</text>", F(L - 4), F(y + 3), F(val), unit);
+        }
+        double slot = plotW / n;
+        var points = new List<string>();
+        for (int i = 0; i < days.Count; i++)
+        {
+            var d = days[i];
+            double x0 = L + i * slot;
+            sb.AppendFormat("<text x=\"{0}\" y=\"{1}\" font-size=\"9.5\" text-anchor=\"middle\" fill=\"#475569\">{2}</text>", F(x0 + slot / 2), F(H - B + 13), d.Date.Day);
+            if (line)
+            {
+                var v = d.Readiness;
+                if (v.HasValue)
+                {
+                    double y = T + plotH - (double)v.Value * 100 / max * plotH;
+                    points.Add(F(x0 + slot / 2) + "," + F(y));
+                    sb.AppendFormat("<circle cx=\"{0}\" cy=\"{1}\" r=\"3\" fill=\"{2}\"><title>{3:dd-MMM}: {4}%</title></circle>", F(x0 + slot / 2), F(y), colors[0], d.Date, F((double)v.Value * 100));
+                }
+                continue;
+            }
+            if (stacked)
+            {
+                double baseY = T + plotH, bw = slot * 0.62;
+                for (int s = 0; s < series.Length; s++)
+                {
+                    double v = series[s](d) ?? 0;
+                    if (v <= 0) continue;
+                    double h = v / max * plotH;
+                    baseY -= h;
+                    sb.AppendFormat("<rect x=\"{0}\" y=\"{1}\" width=\"{2}\" height=\"{3}\" fill=\"{4}\"><title>{5:dd-MMM} {6}: {7}</title></rect>", F(x0 + (slot - bw) / 2), F(baseY), F(bw), F(h), colors[s], d.Date, names[s], F(v));
+                }
+            }
+            else
+            {
+                double gw = slot * 0.74, bw = gw / series.Length;
+                for (int s = 0; s < series.Length; s++)
+                {
+                    double v = series[s](d) ?? 0;
+                    double h = v / max * plotH;
+                    sb.AppendFormat("<rect x=\"{0}\" y=\"{1}\" width=\"{2}\" height=\"{3}\" fill=\"{4}\"><title>{5:dd-MMM} {6}: {7}</title></rect>", F(x0 + (slot - gw) / 2 + s * bw), F(T + plotH - h), F(Math.Max(1, bw - 1)), F(h), colors[s], d.Date, names[s], F(v));
+                }
+            }
+        }
+        if (line && points.Count > 0)
+            sb.AppendFormat("<polyline points=\"{0}\" fill=\"none\" stroke=\"{1}\" stroke-width=\"2.5\"/>", string.Join(" ", points), colors[0]);
+        sb.AppendFormat("<line x1=\"{0}\" x2=\"{1}\" y1=\"{2}\" y2=\"{2}\" stroke=\"#94a3b8\"/>", F(L), F(W - R), F(T + plotH));
+        sb.Append("</svg><div class=\"fd-legend\">");
+        for (int s = 0; s < names.Length; s++)
+            sb.AppendFormat("<span><i style=\"background:{0}\"></i>{1}</span>", colors[s], HttpUtility.HtmlEncode(names[s]));
+        sb.Append("</div>");
+        return new HtmlString(sb.ToString());
+    }
+}
+@{
+    ViewBag.Title = "Fire & Emergency Services Dashboard";
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    var latest = Model.Latest;
+    var shown = latest == null ? new List<FireDay>() : Model.Days.Where(d => d.Date <= latest.Date).ToList();
+    Func<int?, string> n = x => x.HasValue ? x.Value.ToString("#,##0", CultureInfo.InvariantCulture) : "-";
+    Func<decimal?, string> pct = x => x.HasValue ? Math.Round(x.Value * 100m).ToString(CultureInfo.InvariantCulture) + "%" : "-";
+    int mtdCalls = Model.Sum(d => d.EmergencyCalls);
+    int mtdPatrols = Model.Sum(d => d.Patrols);
+    int mtdDrills = Model.Sum(d => d.Drills);
+    int mtdSessions = Model.Sum(d => d.TrainingSessions);
+    int mtdTrained = Model.Sum(d => d.Participants);
+    int mtdAlarms = Model.Sum(d => d.TotalAlarms);
+    var tiles = new[]
+    {
+        new { Title = "1. Fire alarm activations (today)", Value = latest == null ? "-" : n(latest.TotalAlarms), Sub = latest == null ? "" : "Genuine: " + n(latest.GenuineAlarms) + " | False: " + n(latest.FalseAlarms) + " | Fault: " + n(latest.SystemFaults), Color = "#c00000" },
+        new { Title = "2. Emergency calls / responses", Value = latest == null ? "-" : n(latest.EmergencyCalls), Sub = latest == null ? "" : "Attended today: " + n(latest.IncidentsAttended) + " | MTD calls: " + mtdCalls, Color = "#1d2d44" },
+        new { Title = "3. Fire station readiness (today)", Value = latest == null ? "-" : pct(latest.Readiness), Sub = latest == null ? "" : "Truck: " + latest.TruckStatus + " | Crew: " + latest.Manpower, Color = "#245b80" },
+        new { Title = "4. Emergency drills (MTD total)", Value = mtdDrills.ToString(CultureInfo.InvariantCulture), Sub = latest == null ? "" : "Completed today: " + n(latest.Drills) + " drills", Color = "#c00000" },
+        new { Title = "5. Fire team patrols (today)", Value = latest == null ? "-" : n(latest.Patrols), Sub = "Month-to-date patrols: " + mtdPatrols + " rounds", Color = "#1d2d44" },
+        new { Title = "6. Onsite fire safety training (MTD)", Value = mtdTrained.ToString(CultureInfo.InvariantCulture), Sub = "Basic fire safety trained | Sessions MTD: " + mtdSessions + (latest == null ? "" : " | Today: " + n(latest.Participants)), Color = "#245b80" }
+    };
+}
+
+<style>
+    .fd-wrap { padding-top: 85px !important; padding-bottom: 40px; }
+    .fd-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+    .fd-filter label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin: 0 0 3px; }
+    .fd-filter select { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600; }
+    .fd-btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #c00000; background: #c00000; color: #fff !important; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none !important; cursor: pointer; }
+    .fd-btn-light { background: #fff; color: #c00000 !important; }
+    .fd-sheet { background: #fff; border: 1px solid #d9d9d9; box-shadow: 0 2px 10px rgba(0,0,0,.06); width: 100%; }
+    .fd-head { padding: 16px 28px 14px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 4px solid #c00000; }
+    .fd-head h1 { margin: 0; font-size: 30px; font-weight: 800; color: #1d2d44; }
+    .fd-head .sub { font-size: 12px; font-weight: 800; color: #c00000; margin-top: 4px; letter-spacing: .5px; }
+    .fd-head .right { display: flex; align-items: center; gap: 18px; }
+    .fd-head .period { text-align: right; }
+    .fd-head .period b { display: block; font-size: 16px; color: #1d2d44; }
+    .fd-head .period span { font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; }
+    .fd-head img { height: 54px; }
+    .fd-body { padding: 22px 28px 20px; }
+    .fd-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+    .fd-tile { border: 1px solid #d9d9d9; border-top: 6px solid; border-radius: 6px; padding: 14px 18px; min-height: 128px; }
+    .fd-tile .t { font-size: 13px; font-weight: 800; color: #1d2d44; text-transform: uppercase; }
+    .fd-tile .v { font-size: 42px; font-weight: 800; line-height: 1.1; margin-top: 8px; }
+    .fd-tile .s { font-size: 12px; color: #475569; margin-top: 6px; font-weight: 600; }
+    .fd-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .fd-chart { border: 1px solid #d9d9d9; border-radius: 6px; padding: 0 0 8px; break-inside: avoid; }
+    .fd-chart h4 { font-size: 13px; font-weight: 800; color: #fff; background: #1d2d44; border-left: 6px solid #c00000; margin: 0 0 8px; padding: 8px 12px; text-transform: uppercase; }
+    .fd-chart svg { display: block; padding: 0 8px; }
+    .fd-legend { display: flex; gap: 14px; justify-content: center; font-size: 11.5px; color: #334155; margin-top: 2px; }
+    .fd-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+    .fd-sum { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 22px; }
+    .fd-sum th { background: #245b80; color: #fff; font-size: 11px; text-transform: uppercase; padding: 7px 5px; border: 1px solid #fff; }
+    .fd-sum td { padding: 7px 5px; border: 1px solid #e2e8f0; text-align: center; font-weight: 700; color: #1d2d44; font-size: 15px; }
+    .fd-empty { background: #fff7e6; border: 1px solid #f5c26b; color: #8a5a00; padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+    @@media (max-width: 1100px) { .fd-tiles { grid-template-columns: repeat(2, 1fr); } .fd-charts { grid-template-columns: 1fr; } }
+    @@media print {
+        @@page { size: A4 landscape; margin: 6mm; }
+        html, body, .xp-main, .xp-rightbar, .xp-contentbar { background: #fff !important; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        .xp-leftbar, .xp-topbar, .xp-footerbar, .xp-breadcrumbbar, #portalLoadBar, .fd-filter, .fd-empty { display: none !important; }
+        .xp-rightbar { margin: 0 !important; padding: 0 !important; }
+        .fd-wrap { padding: 0 !important; margin: 0 !important; width: 1500px !important; max-width: none !important; zoom: .71; }
+        .fd-sheet { box-shadow: none; }
+        .fd-tiles { grid-template-columns: repeat(3, 1fr) !important; }
+        .fd-charts { grid-template-columns: 1fr 1fr !important; }
+    }
+</style>
+
+<div class="xp-contentbar fd-wrap">
+    <form method="get" action="@Url.Action("FireDashboard", "Security")" class="fd-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int y = thisYear + 1; y >= 2025; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture))</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="fd-btn">Show</button>
+        <button type="button" class="fd-btn fd-btn-light" onclick="window.print()">Print</button>
+    </form>
+
+    @if (latest == null)
+    {
+        <div class="fd-empty">No daily log entered for @Model.MonthName. It is entered on EHSS &gt; FIRE &amp; EMERGENCY DAILY LOG.</div>
+    }
+
+    <div class="fd-sheet">
+        <div class="fd-head">
+            <div>
+                <h1>FIRE &amp; EMERGENCY SERVICES</h1>
+                <div class="sub">CEO PERFORMANCE DASHBOARD</div>
+            </div>
+            <div class="right">
+                <div class="period">
+                    <span>Latest report</span>
+                    <b>@(latest == null ? Model.MonthName : latest.Date.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture))</b>
+                </div>
+                <img src="@Url.Content("~/assets/images/logo.png")" alt="SOLB Steel" />
+            </div>
+        </div>
+
+        <div class="fd-body">
+            <div class="fd-tiles">
+                @foreach (var tile in tiles)
+                {
+                    <div class="fd-tile" style="border-top-color:@tile.Color">
+                        <div class="t">@tile.Title</div>
+                        <div class="v" style="color:@tile.Color">@tile.Value</div>
+                        <div class="s">@tile.Sub</div>
+                    </div>
+                }
+            </div>
+
+            <div class="fd-charts">
+                <div class="fd-chart">
+                    <h4>Daily fire alarm trend (genuine vs. false vs. fault)</h4>
+                    @Chart(shown, new[] { "Genuine alarms", "False / unwanted", "System faults" }, new[] { "#c00000", "#e0a100", "#1d2d44" },
+                        new Func<FireDay, int?>[] { d => d.GenuineAlarms, d => d.FalseAlarms, d => d.SystemFaults }, true, false, "")
+                </div>
+                <div class="fd-chart">
+                    <h4>Daily patrols &amp; emergency drills completed</h4>
+                    @Chart(shown, new[] { "Fire team patrols", "Drills completed" }, new[] { "#245b80", "#c00000" },
+                        new Func<FireDay, int?>[] { d => d.Patrols, d => d.Drills }, false, false, "")
+                </div>
+                <div class="fd-chart">
+                    <h4>Fire station operational readiness (%)</h4>
+                    @Chart(shown, new[] { "Readiness %" }, new[] { "#00a046" },
+                        new Func<FireDay, int?>[] { d => null }, false, true, "%")
+                </div>
+                <div class="fd-chart">
+                    <h4>Daily basic fire safety training participants</h4>
+                    @Chart(shown, new[] { "Participants trained" }, new[] { "#1d2d44" },
+                        new Func<FireDay, int?>[] { d => d.Participants }, false, false, "")
+                </div>
+            </div>
+
+            <table class="fd-sum">
+                <thead>
+                    <tr>
+                        <th>MTD alarms</th><th>Genuine</th><th>False / unwanted</th><th>System faults</th><th>Emergency calls</th>
+                        <th>Incidents attended</th><th>Patrols</th><th>Drills</th><th>Avg readiness</th><th>Training sessions</th><th>Participants</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>@mtdAlarms</td>
+                        <td>@Model.Sum(d => d.GenuineAlarms)</td>
+                        <td>@Model.Sum(d => d.FalseAlarms)</td>
+                        <td>@Model.Sum(d => d.SystemFaults)</td>
+                        <td>@mtdCalls</td>
+                        <td>@Model.Sum(d => d.IncidentsAttended)</td>
+                        <td>@mtdPatrols</td>
+                        <td>@mtdDrills</td>
+                        <td>@pct(Model.AvgReadiness)</td>
+                        <td>@mtdSessions</td>
+                        <td>@mtdTrained</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
