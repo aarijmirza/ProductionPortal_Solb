@@ -1,0 +1,330 @@
+﻿@model BAL.Repositories.PlanReport
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "SMP, RM1 & RM2 Production Dashboard";
+    ViewBag.PlanPage = "ProductionDashboard";
+    var inv = CultureInfo.InvariantCulture;
+    var c = Model.Campaign;
+    var colors = new Dictionary<string, string> { { "SMP", "#c00000" }, { "RM1", "#1d2d44" }, { "RM2", "#245b80" } };
+    var tints = new Dictionary<string, string> { { "SMP", "#fdf2f2" }, { "RM1", "#eef1f6" }, { "RM2", "#eaf2f8" } };
+    Func<decimal?, string> n0 = v => PlanningRepository.N(v, 0);
+    Func<decimal?, string> n3 = v => PlanningRepository.N(v, 3);
+    Func<decimal?, string> s3 = v => PlanningRepository.Signed(v, 3);
+    Func<string, string> badge = st => st == "ON TRACK" ? "ok" : st == "WATCH" ? "watch" : st == "BEHIND" ? "bad" : "np";
+
+    // Daily plan vs actual bars (server-side SVG)
+    Func<PlanPlant, string> chart = p =>
+    {
+        var sb = new System.Text.StringBuilder();
+        double w = 460, h = 130, pl = 18, pr = 18, pt = 8, pb = 22;
+        double pw = w - pl - pr, ph = h - pt - pb;
+        var days = p.Days;
+        decimal max = Math.Max(1m, days.Select(d => Math.Max(d.Plan, d.Actual ?? 0m)).DefaultIfEmpty(1m).Max());
+        double slot = pw / Math.Max(1, days.Count);
+        string col = colors[p.Plant];
+        sb.Append("<svg viewBox=\"0 0 " + w.ToString(inv) + " " + h.ToString(inv) + "\" width=\"100%\" style=\"display:block\">");
+        sb.Append("<line x1=\"" + pl.ToString(inv) + "\" x2=\"" + (pl + pw).ToString(inv) + "\" y1=\"" + (pt + ph).ToString(inv) + "\" y2=\"" + (pt + ph).ToString(inv) + "\" stroke=\"#cbd5e1\" />");
+        for (int i = 0; i < days.Count; i++)
+        {
+            var d = days[i];
+            double x = pl + slot * i;
+            double bw = Math.Max(1.5, slot * 0.62);
+            double hp = ph * (double)(d.Plan / max);
+            sb.Append("<rect x=\"" + (x + (slot - bw) / 2).ToString("0.##", inv) + "\" y=\"" + (pt + ph - hp).ToString("0.##", inv) + "\" width=\"" + bw.ToString("0.##", inv) + "\" height=\"" + hp.ToString("0.##", inv) + "\" fill=\"#b8c2cf\" />");
+            if (d.Actual.HasValue)
+            {
+                double ha = ph * (double)(d.Actual.Value / max);
+                double aw = Math.Max(1.2, bw * 0.55);
+                sb.Append("<rect x=\"" + (x + (slot - aw) / 2).ToString("0.##", inv) + "\" y=\"" + (pt + ph - ha).ToString("0.##", inv) + "\" width=\"" + aw.ToString("0.##", inv) + "\" height=\"" + ha.ToString("0.##", inv) + "\" fill=\"" + col + "\" />");
+            }
+            if (d.Date == Model.AsOf)
+            {
+                sb.Append("<line x1=\"" + (x + slot / 2).ToString("0.##", inv) + "\" x2=\"" + (x + slot / 2).ToString("0.##", inv) + "\" y1=\"" + pt.ToString(inv) + "\" y2=\"" + (pt + ph).ToString(inv) + "\" stroke=\"" + col + "\" stroke-dasharray=\"3 2\" />");
+            }
+            if (i % 5 == 0 || i == days.Count - 1)
+            {
+                sb.Append("<text x=\"" + (x + slot / 2).ToString("0.##", inv) + "\" y=\"" + (h - 6).ToString(inv) + "\" font-size=\"9.5\" text-anchor=\"middle\" fill=\"#475569\">" + d.Date.ToString("dd-MMM", inv) + "</text>");
+            }
+        }
+        sb.Append("</svg>");
+        return sb.ToString();
+    };
+}
+
+<style>
+    .pd { font-size: 13px; }
+    .pl-sheet { background: #fff; border: 1px solid #d5dbe6; box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-bottom: 18px; }
+    .pd-head { display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: stretch; background: #1d2d44; color: #fff; border-bottom: 4px solid #c00000; }
+    .pd-logo { display: flex; align-items: center; padding: 10px 16px; }
+    .pd-logo .box { background: #fff; border-radius: 6px; padding: 5px 10px; } .pd-logo img { height: 42px; }
+    .pd-unit { border-left: 1px solid rgba(255,255,255,.35); padding: 10px 16px; font-size: 11px; font-weight: 800; line-height: 1.25; text-transform: uppercase; display: flex; align-items: center; }
+    .pd-title { padding: 10px 16px; display: flex; flex-direction: column; justify-content: center; border-left: 1px solid rgba(255,255,255,.35); }
+    .pd-title h1 { margin: 0; color: #fff; font-size: 24px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; }
+    .pd-title .s { font-size: 12px; color: #cfd8e6; font-weight: 700; text-transform: uppercase; margin-top: 2px; }
+    .pd-asof { background: #c00000; padding: 10px 18px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+    .pd-asof small { font-size: 10px; font-weight: 800; letter-spacing: .5px; } .pd-asof b { font-size: 20px; display: block; } .pd-asof i { font-style: normal; font-size: 10.5px; }
+    .pd-unitbox { padding: 10px 16px; font-size: 11px; font-weight: 800; text-align: center; display: flex; align-items: center; border-left: 1px solid rgba(255,255,255,.35); }
+    .pd-body { padding: 12px 14px 8px; }
+    .pd-sec { background: #1d2d44; color: #fff; font-weight: 800; font-size: 12.5px; text-transform: uppercase; padding: 5px 10px; margin: 6px 0 10px; display: flex; gap: 8px; align-items: center; border-left: 5px solid #c00000; }
+    .pd-sec b { background: #c00000; padding: 0 7px; border-radius: 3px; }
+    .pd-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+    .pd-card { border: 1px solid #d5dbe6; border-radius: 4px; overflow: hidden; background: #fff; }
+    .pd-card-h { color: #fff; font-weight: 800; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; text-transform: uppercase; }
+    .pd-card-h small { font-weight: 700; font-size: 11px; text-transform: none; }
+    .pd-pulse { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 10px 4px; gap: 6px; }
+    .pd-pulse .l { font-size: 11.5px; color: #475569; font-weight: 700; }
+    .pd-pulse .v { font-size: 22px; font-weight: 800; color: #1d2d44; }
+    .pd-foot { font-size: 11px; color: #475569; padding: 0 10px 8px; }
+    .pd-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px 10px; }
+    .pd-kpis .l { font-size: 10.5px; font-weight: 800; color: #334155; text-transform: uppercase; }
+    .pd-kpis .v { font-size: 19px; font-weight: 800; color: #1d2d44; line-height: 1.2; }
+    .pd-kpis .s { font-size: 10.5px; color: #64748b; }
+    .pd-badge { font-size: 10.5px; font-weight: 800; border-radius: 3px; padding: 2px 8px; background: #fff; }
+    .pd-badge.ok { color: #00873c; } .pd-badge.watch { color: #b45309; } .pd-badge.bad { color: #c00000; } .pd-badge.np { color: #475569; }
+    .pd-chart { padding: 0 10px 4px; border-top: 1px solid #edf1f6; }
+    .pd-chart .t { display: flex; justify-content: space-between; font-size: 11px; color: #475569; padding: 4px 0 2px; font-weight: 700; }
+    .pd-chart .t i { display: inline-block; width: 12px; height: 3px; margin: 0 3px 2px 8px; vertical-align: middle; }
+    .pd-mix { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px; min-height: 22px; }
+    .pd-mix span { font-size: 10.5px; border: 1px solid #d5dbe6; border-radius: 3px; padding: 1px 6px; font-weight: 700; color: #334155; background: #f8fafc; }
+    .pd-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .pd-tbl th { text-align: right; font-size: 11px; color: #334155; padding: 6px 10px; border-bottom: 1px solid #d5dbe6; text-transform: uppercase; }
+    .pd-tbl th:first-child, .pd-tbl td:first-child { text-align: left; }
+    .pd-tbl td { padding: 5px 10px; border-bottom: 1px solid #edf1f6; text-align: right; color: #1d2d44; }
+    .pd-tbl td.bal { color: #c00000; font-weight: 700; } .pd-tbl td.over { color: #00873c; font-weight: 700; }
+    .pd-att { padding: 10px; }
+    .pd-att .row1 { display: flex; justify-content: space-between; font-size: 12px; color: #334155; margin: 4px 0; }
+    .pd-att .row1 b { font-size: 16px; color: #1d2d44; }
+    .pd-bar { height: 6px; background: #e5e9f0; border-radius: 3px; overflow: hidden; margin-bottom: 4px; } .pd-bar i { display: block; height: 100%; }
+    .pd-att small { color: #64748b; font-size: 11px; }
+    .pd-bottom { display: grid; grid-template-columns: 7fr 5fr; gap: 12px; }
+    .pd-act { display: grid; grid-template-columns: 54px 92px 1fr; align-items: center; gap: 8px; padding: 9px 10px; border-bottom: 1px solid #edf1f6; font-size: 12.5px; }
+    .pd-act b { font-size: 13px; } .pd-act .st { font-weight: 800; font-size: 11px; text-align: center; }
+    .pd-sig { text-align: right; color: #c00000; font-weight: 800; font-size: 12px; padding: 4px 14px 8px; }
+    .pd-sum { display: grid; grid-template-columns: repeat(9, 1fr); gap: 8px; margin-bottom: 12px; }
+    .pd-sum > div { border: 1px solid #d5dbe6; border-top: 4px solid #1d2d44; padding: 7px 9px; border-radius: 3px; }
+    .pd-sum .l { font-size: 10.5px; font-weight: 800; color: #334155; text-transform: uppercase; } .pd-sum .v { font-size: 18px; font-weight: 800; color: #1d2d44; } .pd-sum .s { font-size: 10.5px; color: #64748b; }
+    .pd-day td, .pd-day th { padding: 3px 8px; font-size: 11.5px; }
+    .pd-empty { background: #fff7e6; border: 1px solid #f5c26b; color: #8a5a00; padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+    @@media (max-width: 1200px) { .pd-3, .pd-bottom, .pd-sum { grid-template-columns: 1fr; } .pd-head { grid-template-columns: 1fr; } }
+</style>
+
+<div class="xp-contentbar pl-wrap pd">
+    @Html.Partial("~/Views/Planning/_PlanTheme.cshtml")
+
+    @if (c == null)
+    {
+        <div class="pd-empty">No production plan has been entered yet. <a href="@Url.Action("ProductionPlanInput", "Planning", new { newPlan = true })">Create the first plan.</a></div>
+    }
+    else
+    {
+        <form method="get" action="@Url.Action("ProductionDashboard", "Planning")" class="pl-filter">
+            <div>
+                <label>Plan</label>
+                <select name="campaignId">
+                    @foreach (var cc in Model.Campaigns)
+                    {
+                        <option value="@cc.ID" selected="@(cc.ID == c.ID ? "selected" : null)">@cc.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label>Data as of</label>
+                <input type="date" name="date" value="@Model.AsOf.ToString("yyyy-MM-dd")" min="@c.StartDate.ToString("yyyy-MM-dd")" max="@c.EndDate.ToString("yyyy-MM-dd")" />
+            </div>
+            <button type="submit" class="pl-btn">Show</button>
+            <button type="button" class="pl-btn pl-btn-light" onclick="plPrint()"><i class="fa fa-print"></i> Print / PDF</button>
+            <a class="pl-btn pl-btn-light" href="@Url.Action("ProductionPlanInput", "Planning", new { campaignId = c.ID })">Edit plan</a>
+        </form>
+
+        <div class="pl-sheet">
+            <div class="pd-head">
+                <div class="pd-logo"><div class="box"><img src="@Url.Content("~/assets/images/logo.png")" alt="Solb Steel" /></div></div>
+                <div class="pd-unit">Production<br />Planning and<br />Control</div>
+                <div class="pd-title">
+                    <h1>SMP, RM1 &amp; RM2 Production Dashboard</h1>
+                    <div class="s">@c.Name</div>
+                </div>
+                <div class="pd-asof"><small>DATA AS OF</small><b>@Model.AsOf.ToString("dd-MMM-yyyy", inv)</b><i>Refreshed @DateTime.UtcNow.AddHours(3).ToString("dd-MMM-yyyy HH:mm", inv)</i></div>
+                <div class="pd-unitbox">ALL<br />QUANTITIES<br />IN MT</div>
+            </div>
+            <div class="pd-body">
+                <div class="pd-sec"><b>1</b> Production Pulse</div>
+                <div class="pd-3">
+                    @foreach (var p in Model.Plants)
+                    {
+                        <div class="pd-card" style="background:@tints[p.Plant]">
+                            <div class="pd-card-h" style="background:@colors[p.Plant]"><span>@p.Plant</span><small>Full campaign | MT</small></div>
+                            <div class="pd-pulse">
+                                <div><div class="l">Planned</div><div class="v" style="color:@colors[p.Plant]">@n0(p.CampaignPlan)</div></div>
+                                <div><div class="l">Reported actual</div><div class="v">@n3(p.ActualToDate)</div></div>
+                                <div><div class="l">Remaining</div><div class="v">@n3(p.Remaining)</div></div>
+                            </div>
+                            <div class="pd-foot">@(p.LastActualDate.HasValue ? "Reported through " + p.LastActualDate.Value.ToString("dd-MMM-yyyy", inv) : "Actuals not posted")</div>
+                        </div>
+                    }
+                </div>
+                <div class="pd-3">
+                    @foreach (var p in Model.Plants)
+                    {
+                        <div class="pd-card">
+                            <div class="pd-card-h" style="background:@colors[p.Plant]">
+                                <span><small style="display:block;font-size:9.5px;opacity:.85">@p.SubTitle</small>@p.Title</span>
+                                <span class="pd-badge @badge(p.Status)">@p.Status</span>
+                            </div>
+                            <div class="pd-kpis">
+                                <div><div class="l">Daily plan</div><div class="v">@n0(p.DayPlan)</div><div class="s">@Model.AsOf.ToString("dd-MMM-yyyy", inv)</div></div>
+                                <div><div class="l">Daily actual</div><div class="v">@n3(p.DayActual)</div><div class="s">@(p.LastActualDate == Model.AsOf ? "MT reported" : "Not posted")</div></div>
+                                <div><div class="l">Daily variance</div><div class="v" style="color:@(p.DayVariance.HasValue ? (p.DayVariance.Value < 0 ? "#c00000" : "#00873c") : "#1d2d44")">@s3(p.DayVariance)</div><div class="s">Actual minus plan</div></div>
+                                <div><div class="l">Required / day</div><div class="v">@PlanningRepository.N(p.RequiredPerDay, 1)</div><div class="s">@p.DaysLeft planned days left</div></div>
+                            </div>
+                            <div class="pd-chart">
+                                <div class="t"><span>Daily production | MT</span><span><i style="background:#b8c2cf"></i>Plan<i style="background:@colors[p.Plant]"></i>Actual</span></div>
+                                @Html.Raw(chart(p))
+                            </div>
+                            <div class="pd-mix">
+                                @if (p.DayMix.Count > 0)
+                                {
+                                    foreach (var mix in p.DayMix)
+                                    {
+                                        <span>@mix.Name &middot; @n3(mix.MT) MT</span>
+                                    }
+                                }
+                                else if (!p.DayActual.HasValue)
+                                {
+                                    <span style="border:0;background:none;color:#64748b">Actual entries not posted for this date</span>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="pd-sec"><b>2</b> Grade, Size and Balance to Produce</div>
+                <div class="pd-3">
+                    @foreach (var p in Model.Plants)
+                    {
+                        <div class="pd-card">
+                            <div class="pd-card-h" style="background:@colors[p.Plant]"><span>@p.ItemTitle</span>@if (p.ItemActualIsManual) {<small>actual entered by Planning</small>} else {<small>actual from Bundling Section</small>}</div>
+                            <table class="pd-tbl">
+                                <thead><tr><th>Item</th><th>Total plan</th><th>Actual</th><th>Balance</th></tr></thead>
+                                <tbody>
+                                    @foreach (var it in p.Items)
+                                    {
+                                        <tr>
+                                            <td>@it.ItemName</td>
+                                            <td>@n0(it.PlanMT)</td>
+                                            <td>@n3(it.ActualMT)</td>
+                                            <td class="@(it.Balance < 0 ? "over" : "bal")">@(it.Balance < 0 ? "+" + n3(-it.Balance) : n3(it.Balance))</td>
+                                        </tr>
+                                    }
+                                    @if (p.Items.Count == 0)
+                                    {
+                                        <tr><td colspan="4" style="text-align:center;color:#64748b">No grade / size plan entered</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+
+                <div class="pd-bottom">
+                    <div>
+                        <div class="pd-sec"><b>3</b> Attainment &amp; Daily Performance</div>
+                        <div class="pd-3" style="grid-template-columns:repeat(3,1fr)">
+                            @foreach (var p in Model.Plants)
+                            {
+                                <div class="pd-card">
+                                    <div class="pd-card-h" style="background:@colors[p.Plant]"><span>@p.Plant</span></div>
+                                    <div class="pd-att">
+                                        <div class="row1"><span>Plan attainment</span><b>@((p.PlanAttainment ?? 0m).ToString("0", inv))%</b></div>
+                                        <div class="pd-bar"><i style="width:@(Math.Min(100m, p.PlanAttainment ?? 0m).ToString("0", inv))%;background:@colors[p.Plant]"></i></div>
+                                        <small>@(n3(p.ActualToDate) + " / " + n0(p.CampaignPlan) + " MT")</small>
+                                        <div class="row1" style="margin-top:8px"><span>Schedule attainment</span><b>@((p.ScheduleAttainment ?? 0m).ToString("0", inv))%</b></div>
+                                        <div class="row1"><span>Shortfall to date</span><b>@(n3(p.Shortfall) + " MT")</b></div>
+                                        <small>
+                                            @if (!p.ActualToDate.HasValue)
+                                            {
+                                                @:Actual production has not been posted
+                                            }
+                                            else if (p.Shortfall > 0)
+                                            {
+                                                @(n0(p.DueToDate) + " MT due vs " + n3(p.ActualToDate) + " MT reported")
+                                            }
+                                            else
+                                            {
+                                                @("Ahead of schedule by " + n3(p.Ahead) + " MT")
+                                            }
+                                        </small>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div>
+                        <div class="pd-sec"><b>4</b> Management Action Summary</div>
+                        <div class="pd-card">
+                            @foreach (var p in Model.Plants)
+                            {
+                                <div class="pd-act" style="border-left:4px solid @colors[p.Plant]">
+                                    <b>@p.Plant</b>
+                                    <span class="st pd-badge @badge(p.Status)">@p.Status</span>
+                                    <span>@p.ActionText</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Page 2: daily production summary -->
+        <div class="pl-sheet">
+            <div class="pd-head">
+                <div class="pd-logo"><div class="box"><img src="@Url.Content("~/assets/images/logo.png")" alt="Solb Steel" /></div></div>
+                <div class="pd-unit">Production<br />Planning and<br />Control</div>
+                <div class="pd-title">
+                    <h1>Daily Production Summary</h1>
+                    <div class="s">@c.Name | Date wise planned vs actual</div>
+                </div>
+                <div class="pd-asof"><small>DATA AS OF</small><b>@Model.AsOf.ToString("dd-MMM-yyyy", inv)</b><i>Refreshed @DateTime.UtcNow.AddHours(3).ToString("dd-MMM-yyyy HH:mm", inv)</i></div>
+                <div class="pd-unitbox">ALL<br />QUANTITIES<br />IN MT</div>
+            </div>
+            <div class="pd-body">
+                <div class="pd-sec"><b>1</b> Daily Planned vs Actual</div>
+                <div class="pd-sum">
+                    @foreach (var p in Model.Plants)
+                    {
+                        decimal? variance = p.ActualToDate.HasValue ? p.ActualToDate.Value - p.CampaignPlan : (decimal?)null;
+                        <div style="border-top-color:@colors[p.Plant]"><div class="l">@p.Plant campaign plan</div><div class="v">@n0(p.CampaignPlan)</div><div class="s">@c.Name</div></div>
+                        <div style="border-top-color:@colors[p.Plant]"><div class="l">@p.Plant actual to date</div><div class="v">@n3(p.ActualToDate)</div><div class="s">@((p.PlanAttainment ?? 0m).ToString("0", inv))% achieved</div></div>
+                        <div style="border-top-color:@colors[p.Plant]"><div class="l">@p.Plant variance</div><div class="v" style="color:#c00000">@s3(variance)</div><div class="s">@(variance.HasValue ? "Actual minus plan" : "Actuals not posted")</div></div>
+                    }
+                </div>
+                <div class="pd-3">
+                    @foreach (var p in Model.Plants)
+                    {
+                        <div class="pd-card">
+                            <div class="pd-card-h" style="background:@colors[p.Plant]"><span>@p.Plant Daily Production</span></div>
+                            <table class="pd-tbl pd-day">
+                                <thead><tr><th>Date</th><th>Plan</th><th>Actual</th><th>Variance</th><th>Achieved</th></tr></thead>
+                                <tbody>
+                                    @foreach (var d in p.Days)
+                                    {
+                                        <tr style="@(d.Date == Model.AsOf ? "background:#fff8e6;font-weight:700" : "")">
+                                            <td>@d.Date.ToString("dd-MMM", inv)</td>
+                                            <td>@n0(d.Plan)</td>
+                                            <td>@(d.Actual.HasValue ? n3(d.Actual) : "-")</td>
+                                            <td style="color:@(d.Variance.HasValue && d.Variance.Value < 0 ? "#c00000" : "#00873c")">@(d.Variance.HasValue ? s3(d.Variance) : "-")</td>
+                                            <td>@(d.Achieved.HasValue ? d.Achieved.Value.ToString("0", inv) + "%" : (d.Actual.HasValue ? "0%" : "-"))</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+@Html.Partial("~/Views/Planning/_PlanPrint.cshtml")

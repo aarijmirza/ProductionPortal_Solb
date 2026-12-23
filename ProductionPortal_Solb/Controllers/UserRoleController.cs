@@ -112,7 +112,8 @@ namespace ProductionPortal_Solb.Controllers
                 { "MaterialStock", "add" }, { "Security", "KPIAdd" },
                 { "EhssMonthly", "EhssInput" }, { "SherMandate", "SherKpiInput" }, { "SecurityGate", "GateInput" },
                 { "MedicalClinic", "ClinicInput" }, { "FireEmergency", "FireInput" }, { "EhssDashboard", "EhssDashboard" },
-                { "HsePerformance", "HseInput" }
+                { "HsePerformance", "HseInput" },
+                { "ProductionPlanning", "ProductionDashboard" }, { "RawMaterialPlanning", "RawMaterialDashboard" }, { "CommercialDashboard", "CommercialDashboard" }
             });
 
         public static readonly IReadOnlyList<string> Operations = Array.AsReadOnly(new[] { "Detail", "Add", "Edit", "Delete" });
@@ -158,7 +159,8 @@ namespace ProductionPortal_Solb.Controllers
             { "RollingMillDelay", "Delay" }, { "CountermeasureReport", "Maintenance" },
             { "MaterialStock", "Stock" },
             { "EhssMonthly", "Security" }, { "SherMandate", "Security" }, { "SecurityGate", "Security" },
-            { "MedicalClinic", "Security" }, { "FireEmergency", "Security" }, { "HsePerformance", "Security" }
+            { "MedicalClinic", "Security" }, { "FireEmergency", "Security" }, { "HsePerformance", "Security" },
+            { "ProductionPlanning", "Planning" }, { "RawMaterialPlanning", "Planning" }, { "CommercialDashboard", "Planning" }
         };
 
         private static readonly IReadOnlyDictionary<string, string> DisplayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -177,7 +179,9 @@ namespace ProductionPortal_Solb.Controllers
             { "MaterialStock", "Material Stock" }, { "SupplyChain", "Supply Chain Report" },
             { "Consumption", "Consumptions" }, { "UtilityDailyReport", "Utility Dashboard" }, { "Security", "EHSS Detail" },
             { "EhssMonthly", "EHSS Monthly Report & Input" }, { "SherMandate", "SHER Mandate Dashboard & KPIs" },
-            { "SecurityGate", "Security & Gate Operations" }, { "HsePerformance", "HSE Performance Dashboard & Input" }, { "MedicalClinic", "Medical Clinic Monthly Report" },
+            { "SecurityGate", "Security & Gate Operations" }, { "HsePerformance", "HSE Performance Dashboard & Input" },
+            { "ProductionPlanning", "SMP / RM Production Plan Dashboard & Input" }, { "RawMaterialPlanning", "Raw Material Planning & Continuity" },
+            { "CommercialDashboard", "Commercial (Sales Operations) Dashboard & Input" }, { "MedicalClinic", "Medical Clinic Monthly Report" },
             { "FireEmergency", "Fire & Emergency Services Daily Log" }, { "EhssDashboard", "EHSS Dashboard (all EHSS reports)" }, { "OperationsKpi", "Operations KPI" },
             { "SlagByProduct", "Slag & By Products" }, { "HBIDRI", "DRI / HBI Analysis" },
             { "LimeReactivity", "Lime Reactivity Analysis" }, { "FerroAlloy", "Ferro Alloy Analysis" },
@@ -219,7 +223,8 @@ namespace ProductionPortal_Solb.Controllers
             SlagByProductList SlagByProductDetail SlagByProductPDF HBIDRIlist HBIDRIAnalysisDetail HBIDRIAnalysisPDF
             BilletBoardPDF Boardingdetails Chemistrydetails QCInspectionRM HeatChemistry castmillCertificate EhssReport EhssInput
             SherDashboard SherKpiInput SherKpiSetup SherInitiatives SherActions
-            GateDashboard GateInput EhssDashboard ClinicReport ClinicInput FireDashboard FireInput HseDashboard HseInput");
+            GateDashboard GateInput EhssDashboard ClinicReport ClinicInput FireDashboard FireInput HseDashboard HseInput
+            ProductionDashboard ProductionPlanInput ProductionPlanTargets RawMaterialDashboard RawMaterialInput CommercialDashboard CommercialInput");
 
         private static readonly HashSet<string> LookupActions = ActionSet(@"
             GetProductionByDate GetEquipmentByArea GetBoardingDetails GetChemistryByHeat GetMTCDetails
@@ -232,7 +237,7 @@ namespace ProductionPortal_Solb.Controllers
             AddShiftProduction stockadd");
 
         private static readonly HashSet<string> SharedSaveActions = ActionSet(@"
-            SaveDaily UploadExcel InsertMaintenanceAnalysis RMHourlyDischarge SaveHeader EhssSave SherKpiSave SherAssessmentSave SherCopyYear GateSave ClinicSave FireSave HseSave");
+            SaveDaily UploadExcel InsertMaintenanceAnalysis RMHourlyDischarge SaveHeader EhssSave SherKpiSave SherAssessmentSave SherCopyYear GateSave ClinicSave FireSave HseSave ProductionPlanSave RawMaterialSave CommercialSave");
 
         private static HashSet<string> ActionSet(string names) =>
             new HashSet<string>(names.Split((char[])null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
@@ -410,7 +415,11 @@ namespace ProductionPortal_Solb.Controllers
                 { "Security/GateDashboard", "SecurityGate" }, { "Security/GateInput", "SecurityGate" }, { "Security/GateSave", "SecurityGate" },
                 { "Security/ClinicReport", "MedicalClinic" }, { "Security/ClinicInput", "MedicalClinic" }, { "Security/ClinicSave", "MedicalClinic" },
                 { "Security/FireDashboard", "FireEmergency" }, { "Security/FireInput", "FireEmergency" }, { "Security/FireSave", "FireEmergency" },
-                { "Security/HseDashboard", "HsePerformance" }, { "Security/HseInput", "HsePerformance" }, { "Security/HseSave", "HsePerformance" }
+                { "Security/HseDashboard", "HsePerformance" }, { "Security/HseInput", "HsePerformance" }, { "Security/HseSave", "HsePerformance" },
+                { "Planning/ProductionDashboard", "ProductionPlanning" }, { "Planning/ProductionPlanInput", "ProductionPlanning" },
+                { "Planning/ProductionPlanTargets", "ProductionPlanning" }, { "Planning/ProductionPlanSave", "ProductionPlanning" },
+                { "Planning/RawMaterialDashboard", "RawMaterialPlanning" }, { "Planning/RawMaterialInput", "RawMaterialPlanning" }, { "Planning/RawMaterialSave", "RawMaterialPlanning" },
+                { "Planning/CommercialDashboard", "CommercialDashboard" }, { "Planning/CommercialInput", "CommercialDashboard" }, { "Planning/CommercialSave", "CommercialDashboard" }
             };
 
         private static string ResolveFormModule(string controller, string action, string defaultModule)

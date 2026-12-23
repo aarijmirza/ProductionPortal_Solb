@@ -1,0 +1,109 @@
+﻿K           Date       RowsPerDay  CastedTon                               SmpPlanInTable
+----------- ---------- ----------- --------------------------------------- ---------------------------------------
+A_SMP_DAILY 2026-12-08 1           73.8502                                 1400.0000
+A_SMP_DAILY 2026-12-09 1           1283.1980                               1820.0000
+A_SMP_DAILY 2026-12-10 1           2490.6520                               2240.0000
+A_SMP_DAILY 2026-12-11 1           1956.6080                               2240.0000
+A_SMP_DAILY 2026-12-12 1           2075.7890                               2240.0000
+A_SMP_DAILY 2026-12-13 1           2370.5410                               2240.0000
+A_SMP_DAILY 2026-12-14 1           2685.6310                               2240.0000
+A_SMP_DAILY 2026-12-15 1           2357.6860                               2240.0000
+A_SMP_DAILY 2026-12-16 1           2576.7300                               0.0000
+A_SMP_DAILY 2026-12-17 1           1364.2260                               1820.0000
+A_SMP_DAILY 2026-12-18 1           0.0000                                  2240.0000
+A_SMP_DAILY 2026-12-19 1           1211.4760                               2240.0000
+A_SMP_DAILY 2026-12-20 1           2644.4020                               2240.0000
+A_SMP_DAILY 2026-12-21 1           2457.9100                               2240.0000
+A_SMP_DAILY 2026-12-22 1           2594.6180                               2240.0000
+
+K                   Date       StatusID    N
+------------------- ---------- ----------- -----------
+
+K               Plant                                              StatusID    N           Theo                                    Act
+--------------- -------------------------------------------------- ----------- ----------- --------------------------------------- ---------------------------------------
+C_BUNDLE_PLANTS Rolling Mill 1                                     1           101         10386.000                               NULL
+C_BUNDLE_PLANTS Rolling Mill 1                                     3           2           190.000                                 NULL
+C_BUNDLE_PLANTS Rolling Mill 2                                     1           99          9201.038                                NULL
+C_BUNDLE_PLANTS Rolling Mill 2                                     3           5           297.507                                 NULL
+Warning: Null value is eliminated by an aggregate or other SET operation.
+
+K              D          Plant                                              Theo                                    Act                                     N
+-------------- ---------- -------------------------------------------------- --------------------------------------- --------------------------------------- -----------
+D_BUNDLE_DAILY 2026-12-12 Rolling Mill 1                                     1304.000                                NULL                                    14
+D_BUNDLE_DAILY 2026-12-13 Rolling Mill 1                                     690.000                                 NULL                                    7
+D_BUNDLE_DAILY 2026-12-14 Rolling Mill 1                                     462.000                                 NULL                                    9
+D_BUNDLE_DAILY 2026-12-15 Rolling Mill 1                                     856.000                                 NULL                                    7
+D_BUNDLE_DAILY 2026-12-16 Rolling Mill 1                                     756.000                                 NULL                                    6
+D_BUNDLE_DAILY 2026-12-17 Rolling Mill 1                                     898.000                                 NULL                                    8
+D_BUNDLE_DAILY 2026-12-18 Rolling Mill 1                                     856.000                                 NULL                                    8
+D_BUNDLE_DAILY 2026-12-19 Rolling Mill 1                                     1066.000                                NULL                                    10
+D_BUNDLE_DAILY 2026-12-20 Rolling Mill 1                                     1420.000                                NULL                                    12
+D_BUNDLE_DAILY 2026-12-21 Rolling Mill 1                                     1432.000                                NULL                                    12
+D_BUNDLE_DAILY 2026-12-22 Rolling Mill 1                                     646.000                                 NULL                                    8
+D_BUNDLE_DAILY 2026-12-13 Rolling Mill 2                                     9.396                                   NULL                                    2
+D_BUNDLE_DAILY 2026-12-14 Rolling Mill 2                                     124.854                                 NULL                                    6
+D_BUNDLE_DAILY 2026-12-15 Rolling Mill 2                                     578.035                                 NULL                                    9
+D_BUNDLE_DAILY 2026-12-16 Rolling Mill 2                                     924.403                                 NULL                                    8
+D_BUNDLE_DAILY 2026-12-17 Rolling Mill 2                                     965.814                                 NULL                                    11
+D_BUNDLE_DAILY 2026-12-18 Rolling Mill 2                                     984.670                                 NULL                                    10
+D_BUNDLE_DAILY 2026-12-19 Rolling Mill 2                                     1180.698                                NULL                                    13
+D_BUNDLE_DAILY 2026-12-20 Rolling Mill 2                                     904.244                                 NULL                                    8
+D_BUNDLE_DAILY 2026-12-21 Rolling Mill 2                                     1854.571                                NULL                                    17
+D_BUNDLE_DAILY 2026-12-22 Rolling Mill 2                                     1674.353                                NULL                                    15
+Warning: Null value is eliminated by an aggregate or other SET operation.
+
+K              Plant                                              Profile                                            Size                                               Theo                                    N
+-------------- -------------------------------------------------- -------------------------------------------------- -------------------------------------------------- --------------------------------------- -----------
+E_BUNDLE_SIZES Rolling Mill 1                                     RB                                                 10 mm                                              590.000                                 6
+E_BUNDLE_SIZES Rolling Mill 1                                     RB                                                 12 mm                                              3740.000                                34
+E_BUNDLE_SIZES Rolling Mill 1                                     RB                                                 14 mm                                              2948.000                                29
+E_BUNDLE_SIZES Rolling Mill 1                                     RB                                                 16 mm                                              1302.000                                13
+E_BUNDLE_SIZES Rolling Mill 1                                     RB                                                 20 mm                                              1806.000                                19
+E_BUNDLE_SIZES Rolling Mill 2                                     RC                                                 12 mm                                              113.032                                 5
+E_BUNDLE_SIZES Rolling Mill 2                                     RC                                                 16 mm                                              8.628                                   1
+E_BUNDLE_SIZES Rolling Mill 2                                     RC                                                 8 mm                                               85.436                                  5
+E_BUNDLE_SIZES Rolling Mill 2                                     WR                                                 5.5 mm                                             1519.512                                16
+E_BUNDLE_SIZES Rolling Mill 2                                     WR                                                 6.5 mm                                             1849.383                                18
+E_BUNDLE_SIZES Rolling Mill 2                                     WR                                                 7 mm                                               955.942                                 11
+E_BUNDLE_SIZES Rolling Mill 2                                     WR                                                 8 mm                                               4669.105                                43
+
+K                   N
+------------------- -----------
+F_BUNDLE_NULLWEIGHT 0
+
+K            Plant                                              TargetDate DailyProductionTarget
+------------ -------------------------------------------------- ---------- ---------------------------------------
+G_RM_TARGETS RM1                                                2026-12-12 1200.00
+G_RM_TARGETS RM1                                                2026-12-13 800.00
+G_RM_TARGETS RM1                                                2026-12-14 800.00
+G_RM_TARGETS RM1                                                2026-12-15 800.00
+G_RM_TARGETS RM1                                                2026-12-16 800.00
+G_RM_TARGETS RM1                                                2026-12-18 900.00
+G_RM_TARGETS RM1                                                2026-12-19 800.00
+G_RM_TARGETS RM1                                                2026-12-21 700.00
+G_RM_TARGETS RM1                                                2026-12-22 700.00
+G_RM_TARGETS RM2                                                2026-12-12 0.00
+G_RM_TARGETS RM2                                                2026-12-13 1000.00
+G_RM_TARGETS RM2                                                2026-12-14 1200.00
+G_RM_TARGETS RM2                                                2026-12-15 1600.00
+G_RM_TARGETS RM2                                                2026-12-16 900.00
+G_RM_TARGETS RM2                                                2026-12-17 900.00
+G_RM_TARGETS RM2                                                2026-12-18 900.00
+G_RM_TARGETS RM2                                                2026-12-21 1500.00
+G_RM_TARGETS RM2                                                2026-12-22 1500.00
+
+K      Plant      PlanTotal                               PlanDueTo22
+------ ---------- --------------------------------------- ---------------------------------------
+H_PLAN RM1        16670.000                               8000.000
+H_PLAN RM2        34330.000                               15000.000
+H_PLAN SMP        51000.000                               29680.000
+Warning: Null value is eliminated by an aggregate or other SET operation.
+
+K        ReportDate              DRI                                     HBI                                     Scrap                                   MTDDispatch                             StatusID
+-------- ----------------------- --------------------------------------- --------------------------------------- --------------------------------------- --------------------------------------- -----------
+I_SUPPLY 2026-12-23 00:00:00.000 23406.240                               113.030                                 3433.954                                20833.420                               1
+I_SUPPLY 2026-12-22 00:00:00.000 23406.240                               113.030                                 3433.954                                20833.420                               1
+I_SUPPLY 2026-12-21 00:00:00.000 29210.240                               165.030                                 3589.174                                19097.930                               1
+
+
+Completion time: 2026-12-23T10:32:38.7995845+03:00

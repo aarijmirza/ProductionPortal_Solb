@@ -12,16 +12,28 @@
             ? Model.MonthlyProductionData
             : new List<DAL.Models.BilletDischargingBLL>();
 
-    // Production Summary / Details sequence:
-    // 1) Date ascending
-    // 2) Discharging Sequence ascending within each date
-    // Records without a valid date are kept at the end.
+    // Production Summary / Details sequence - same method as the Shift Production Report:
+    // 1) Date ascending (records without a valid date at the end)
+    // 2) Shift: Morning -> Evening -> Night -> Long Morning -> Long Night
+    // 3) Discharging Sequence within each shift, then Heat No. as a stable fallback.
+    Func<string, int> ShiftProductionOrder = shiftName =>
+    {
+        string value = (shiftName ?? "").Trim().ToLower();
+        if (value == "morning") { return 1; }
+        if (value == "evening" || value == "afternoon") { return 2; }
+        if (value == "night") { return 3; }
+        if (value == "long morning") { return 4; }
+        if (value == "long night") { return 5; }
+        return 99;
+    };
+
     var data = Model != null && Model.DischargedHeats != null
         ? Model.DischargedHeats
             .OrderBy(x =>
                 x.Date == DateTime.MinValue
                     ? DateTime.MaxValue
                     : x.Date.Date)
+            .ThenBy(x => ShiftProductionOrder(x.Shift))
             .ThenBy(x => x.DischargingSequence)
             .ThenBy(x => x.HeatNo)
             .ToList()
@@ -232,8 +244,8 @@
     decimal totalDischarge = data.Sum(x => x.TotalBillet ?? 0);
     decimal totalRolled = data.Sum(x => x.TotalBillet ?? 0);
 
-    decimal totalCobble = data.Sum(x => Convert.ToDecimal(x.Cobble));
-    decimal totalHotOut = data.Sum(x => Convert.ToDecimal(x.HotOut));
+    decimal totalCobble = data.Sum(x => x.Cobble ?? 0);
+    decimal totalHotOut = data.Sum(x => x.HotOut ?? 0);
 
     decimal totalWeight = data.Sum(x => x.TotalWeight ?? 0);
     decimal totalBundles = data.Sum(x => x.TotalBundleProduced ?? 0);
@@ -2926,8 +2938,8 @@
                                     <td>@item.Size</td>
                                     <td>@item.TotalBillet</td>
                                     <td>@item.TotalBillet</td>
-                                    <td>@item.Cobble</td>
-                                    <td>@item.HotOut</td>
+                                    <td>@(item.Cobble ?? 0)</td>
+                                    <td>@(item.HotOut ?? 0)</td>
                                     <td>@itemTotalWeight.ToString("0.###")</td>
                                     <td>@item.TotalBundleProduced</td>
 

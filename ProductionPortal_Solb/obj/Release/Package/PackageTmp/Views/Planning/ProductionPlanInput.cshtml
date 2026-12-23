@@ -1,0 +1,219 @@
+﻿@model BAL.Repositories.PlanCampaign
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Production Plan - Input";
+    ViewBag.PlanPage = "ProductionPlanInput";
+    var inv = CultureInfo.InvariantCulture;
+    var campaigns = ViewBag.Campaigns as List<PlanCampaign> ?? new List<PlanCampaign>();
+    var daily = ViewBag.Daily as List<PlanDailyRow> ?? new List<PlanDailyRow>();
+    var items = ViewBag.Items as List<PlanItem> ?? new List<PlanItem>();
+    var planMap = string.Join(",", daily.Select(d => "\"" + d.Plant + "_" + d.Date.ToString("yyyyMMdd", inv) + "\":" + d.Plan.ToString("0.###", inv)));
+    Func<decimal?, string> v = x => x.HasValue ? x.Value.ToString("0.###", inv) : "";
+    var profiles = new[] { "RB", "WR", "RC", "PB" };
+}
+
+<div class="xp-contentbar pl-wrap">
+    @Html.Partial("~/Views/Planning/_PlanTheme.cshtml")
+
+    <form method="get" action="@Url.Action("ProductionPlanInput", "Planning")" class="pl-filter">
+        <div>
+            <label>Plan</label>
+            <select name="campaignId">
+                @foreach (var cc in campaigns)
+                {
+                    <option value="@cc.ID" selected="@(cc.ID == Model.ID ? "selected" : null)">@cc.Name</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="pl-btn">Open</button>
+        <a class="pl-btn pl-btn-light" href="@Url.Action("ProductionPlanInput", "Planning", new { newPlan = true })">+ New plan</a>
+        @if (Model.ID > 0)
+        {
+            <a class="pl-btn pl-btn-light" href="@Url.Action("ProductionDashboard", "Planning", new { campaignId = Model.ID })">Dashboard</a>
+        }
+    </form>
+
+    <p class="pl-note">
+        Enter the plan only. Actual production is read by the dashboard: SMP from <b>SMP Day Wise Production</b> (casted tons) and
+        RM1 / RM2 from <b>Bundling Section</b> (by plant, profile and size). SMP grade actuals are entered below.
+    </p>
+
+    <form method="post" action="@Url.Action("ProductionPlanSave", "Planning")" id="planForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="campaignId" value="@Model.ID" />
+
+        <div class="pl-card">
+            <div class="pl-card-h">@(Model.ID > 0 ? "Plan details" : "New plan")</div>
+            <div class="pl-card-b">
+                <div class="pl-grid">
+                    <div class="pl-field"><label>Plan name</label><input type="text" name="Name" maxlength="100" value="@Model.Name" required /></div>
+                    <div class="pl-field"><label>Start date</label><input type="date" name="StartDate" id="StartDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" required /></div>
+                    <div class="pl-field"><label>End date</label><input type="date" name="EndDate" id="EndDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" required /><small>At most 150 days.</small></div>
+                    <div class="pl-field"><label>Prepared by</label><input type="text" name="PreparedBy" maxlength="100" value="@Model.PreparedBy" /></div>
+                </div>
+                <div class="pl-field" style="margin-top:10px"><label>Remarks</label><textarea name="Remarks" rows="2">@Model.Remarks</textarea></div>
+            </div>
+        </div>
+
+        <div class="pl-card">
+            <div class="pl-card-h">
+                <span>Daily plan (MT)</span>
+                <span class="pl-noprint">
+                    <button type="button" class="pl-btn pl-btn-light" style="height:28px" onclick="loadTargets()">Load existing daily targets</button>
+                </span>
+            </div>
+            <div class="pl-card-b">
+                <div class="pl-filter" style="margin-bottom:10px">
+                    <div><label>Fill plant</label><select id="fillPlant"><option>SMP</option><option>RM1</option><option>RM2</option></select></div>
+                    <div><label>From</label><input type="date" id="fillFrom" /></div>
+                    <div><label>To</label><input type="date" id="fillTo" /></div>
+                    <div><label>MT per day</label><input type="number" min="0" step="0.001" id="fillValue" style="width:110px" /></div>
+                    <button type="button" class="pl-btn pl-btn-light" onclick="fillDays()">Fill</button>
+                    <span class="pl-note" style="margin:0 0 6px">"Load existing daily targets" fills empty days from SMP Day Wise Production plan and Rolling Mill daily targets.</span>
+                </div>
+                <div style="max-height:520px;overflow:auto">
+                    <table class="pl-table" id="dailyTable">
+                        <thead><tr><th>Date</th><th>Day</th><th>SMP</th><th>RM1</th><th>RM2</th></tr></thead>
+                        <tbody></tbody>
+                        <tfoot><tr><th colspan="2">Total</th><th id="tSMP"></th><th id="tRM1"></th><th id="tRM2"></th></tr></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="pl-card">
+            <div class="pl-card-h">
+                <span>Grade / size plan</span>
+                <button type="button" class="pl-btn pl-btn-light pl-noprint" style="height:28px" onclick="addItem()">+ Add line</button>
+            </div>
+            <div class="pl-card-b">
+                <p class="pl-note">SMP lines are grades (actual entered here). RM1 / RM2 lines are sizes: profile RB (rebar), WR (wire rod), RC (rebar in coil) or PB (plain bar) and size in mm - their actual comes from Bundling Section.</p>
+                <table class="pl-table" id="itemTable">
+                    <thead><tr><th style="width:90px">Plant</th><th>Grade / size name</th><th style="width:90px">Profile</th><th style="width:90px">Size (mm)</th><th style="width:130px">Total plan MT</th><th style="width:150px">SMP actual MT</th><th style="width:70px">Remove</th></tr></thead>
+                    <tbody>
+                        @for (int i = 0; i < items.Count; i++)
+                        {
+                            var it = items[i];
+                            <tr>
+                                <td>
+                                    <select class="pl-in" name="i@(i)_plant">
+                                        @foreach (var pc in PlanningRepository.PlantCodes)
+                                        {
+                                            <option value="@pc" selected="@(pc == it.Plant ? "selected" : null)">@pc</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><input class="pl-in" name="i@(i)_name" value="@it.ItemName" maxlength="100" /></td>
+                                <td>
+                                    <select class="pl-in" name="i@(i)_profile">
+                                        <option value=""></option>
+                                        @foreach (var pr in profiles)
+                                        {
+                                            <option value="@pr" selected="@(pr == it.Profile ? "selected" : null)">@pr</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><input class="pl-in" name="i@(i)_size" value="@it.Size" maxlength="20" /></td>
+                                <td><input class="pl-in num" type="number" min="0" step="0.001" name="i@(i)_plan" value="@v(it.PlanMT)" /></td>
+                                <td><input class="pl-in num" type="number" min="0" step="0.001" name="i@(i)_actual" value="@v(it.ManualActualMT)" /></td>
+                                <td style="text-align:center"><input type="checkbox" name="i@(i)_remove" value="1" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <input type="hidden" name="ItemCount" id="ItemCount" value="@items.Count" />
+            </div>
+        </div>
+
+        <div class="pl-save">
+            <button type="submit" class="pl-btn pl-btn-red">Save plan</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var plan = {@Html.Raw(planMap)};
+        var plants = ['SMP', 'RM1', 'RM2'];
+        var tbody = document.querySelector('#dailyTable tbody');
+        function ymd(d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+        function parse(v) { var p = (v || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; }
+        function keep() {
+            tbody.querySelectorAll('input').forEach(function (i) { plan[i.getAttribute('data-k')] = i.value === '' ? '' : +i.value; });
+        }
+        function build() {
+            keep();
+            var s = parse(document.getElementById('StartDate').value), e = parse(document.getElementById('EndDate').value);
+            tbody.innerHTML = '';
+            if (!s || !e || e < s) { total(); return; }
+            var days = 0;
+            for (var d = new Date(s); d <= e && days < 150; d.setDate(d.getDate() + 1), days++) {
+                var k = ymd(d), tr = document.createElement('tr');
+                var label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                var wd = d.toLocaleDateString('en-GB', { weekday: 'short' });
+                var html = '<td>' + label + '</td><td>' + wd + '</td>';
+                plants.forEach(function (p) {
+                    var key = p + '_' + k, val = plan[key];
+                    html += '<td><input class="pl-in num" type="number" min="0" step="0.001" data-k="' + key + '" name="p_' + key + '" value="' + (val === undefined || val === '' ? '' : val) + '"></td>';
+                });
+                tr.innerHTML = html;
+                tbody.appendChild(tr);
+            }
+            total();
+        }
+        function total() {
+            plants.forEach(function (p) {
+                var t = 0;
+                tbody.querySelectorAll('input[data-k^="' + p + '_"]').forEach(function (i) { t += +i.value || 0; });
+                document.getElementById('t' + p).textContent = t.toLocaleString('en-US', { maximumFractionDigits: 3 });
+            });
+        }
+        tbody.addEventListener('input', total);
+        document.getElementById('StartDate').addEventListener('change', build);
+        document.getElementById('EndDate').addEventListener('change', build);
+        window.fillDays = function () {
+            var p = document.getElementById('fillPlant').value, f = parse(document.getElementById('fillFrom').value), t = parse(document.getElementById('fillTo').value), v = document.getElementById('fillValue').value;
+            if (!f || !t || v === '') { return; }
+            tbody.querySelectorAll('input[data-k^="' + p + '_"]').forEach(function (i) {
+                var k = i.getAttribute('data-k').split('_')[1], d = new Date(+k.substr(0, 4), +k.substr(4, 2) - 1, +k.substr(6, 2));
+                if (d >= f && d <= t) { i.value = v; }
+            });
+            total();
+        };
+        window.loadTargets = function () {
+            var s = document.getElementById('StartDate').value, e = document.getElementById('EndDate').value;
+            fetch('@Url.Action("ProductionPlanTargets", "Planning")?start=' + s + '&end=' + e, { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (rows) {
+                    var n = 0;
+                    rows.forEach(function (r) {
+                        var i = tbody.querySelector('input[data-k="' + r.plant + '_' + r.date + '"]');
+                        if (i && i.value === '') { i.value = r.plan; n++; }
+                    });
+                    total();
+                    alertBox(n + ' empty day(s) filled from existing targets.');
+                })
+                .catch(function () { alertBox('Existing targets could not be loaded.'); });
+        };
+        function alertBox(text) {
+            var box = document.getElementById('planInfo');
+            if (!box) { box = document.createElement('div'); box.id = 'planInfo'; box.className = 'pl-msg pl-ok'; document.getElementById('dailyTable').parentNode.parentNode.insertBefore(box, document.getElementById('dailyTable').parentNode); }
+            box.textContent = text;
+        }
+        window.addItem = function () {
+            var count = document.getElementById('ItemCount'), i = +count.value;
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td><select class="pl-in" name="i' + i + '_plant"><option>SMP</option><option>RM1</option><option>RM2</option></select></td>'
+                + '<td><input class="pl-in" name="i' + i + '_name" maxlength="100"></td>'
+                + '<td><select class="pl-in" name="i' + i + '_profile"><option value=""></option><option>RB</option><option>WR</option><option>RC</option><option>PB</option></select></td>'
+                + '<td><input class="pl-in" name="i' + i + '_size" maxlength="20"></td>'
+                + '<td><input class="pl-in num" type="number" min="0" step="0.001" name="i' + i + '_plan"></td>'
+                + '<td><input class="pl-in num" type="number" min="0" step="0.001" name="i' + i + '_actual"></td>'
+                + '<td style="text-align:center"><input type="checkbox" name="i' + i + '_remove" value="1"></td>';
+            document.querySelector('#itemTable tbody').appendChild(tr);
+            count.value = i + 1;
+        };
+        build();
+    })();
+</script>

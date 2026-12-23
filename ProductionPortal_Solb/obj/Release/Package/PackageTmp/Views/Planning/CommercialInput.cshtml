@@ -1,0 +1,105 @@
+﻿@model BAL.Repositories.CommercialMonth
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Commercial - Monthly Input";
+    ViewBag.PlanPage = "CommercialInput";
+    var inv = CultureInfo.InvariantCulture;
+    var months = ViewBag.Months as List<int[]> ?? new List<int[]>();
+    Func<decimal?, string> v = x => x.HasValue ? x.Value.ToString("0.###", inv) : "";
+    string monthName = new DateTime(Model.Year, Model.Month, 1).ToString("MMMM yyyy", inv);
+    var groups = new[]
+    {
+        new { Title = "Orders booked (MT)", Fields = new[] {
+            new { N = "OrdersLcRebar", L = "LC - rebar", V = Model.OrdersLcRebar },
+            new { N = "OrdersLcWireRod", L = "LC - wire rod", V = Model.OrdersLcWireRod },
+            new { N = "OrdersCashRebar", L = "Cash - rebar", V = Model.OrdersCashRebar },
+            new { N = "OrdersCashWireRod", L = "Cash - wire rod", V = Model.OrdersCashWireRod } } },
+        new { Title = "Sales plan (MT)", Fields = new[] {
+            new { N = "PlanLcRebar", L = "LC - rebar", V = Model.PlanLcRebar },
+            new { N = "PlanLcWireRod", L = "LC - wire rod", V = Model.PlanLcWireRod },
+            new { N = "PlanCashRebar", L = "Cash - rebar", V = Model.PlanCashRebar },
+            new { N = "PlanCashWireRod", L = "Cash - wire rod (or cash total)", V = Model.PlanCashWireRod } } },
+        new { Title = "Reported collection (SAR)", Fields = new[] {
+            new { N = "CollectionCash", L = "Cash", V = Model.CollectionCash },
+            new { N = "CollectionSteefco", L = "Steefco", V = Model.CollectionSteefco },
+            new { N = "CollectionLc", L = "LC", V = Model.CollectionLc } } }
+    };
+}
+
+<div class="xp-contentbar pl-wrap">
+    @Html.Partial("~/Views/Planning/_PlanTheme.cshtml")
+
+    <form method="get" action="@Url.Action("CommercialInput", "Planning")" class="pl-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int yy = DateTime.UtcNow.AddHours(3).Year + 1; yy >= 2025; yy--)
+                {
+                    <option value="@yy" selected="@(yy == Model.Year ? "selected" : null)">@yy</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", inv))</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="pl-btn">Open</button>
+    </form>
+
+    <h3 style="font-weight:800;color:#1d2d44;margin:0 0 4px">Commercial figures - @monthName</h3>
+    <p class="pl-note">
+        @(Model.Exists ? "Last saved by " + (Model.UpdatedBy ?? "-") + (Model.UpdatedDate.HasValue ? " on " + Model.UpdatedDate.Value.ToString("dd-MMM-yyyy HH:mm", inv) : "") + "." : "No figures saved for this month yet.")
+        Totals, the gap to plan and the month's dispatch (from the Supply Chain daily report) are worked out on the dashboard.
+        @if (Model.DispatchMonth.HasValue)
+        {
+            <span class="pl-bound">Supply Chain</span> @(" dispatched " + Model.DispatchMonth.Value.ToString("#,##0", inv) + " MT this month (as of " + Model.DispatchAsOf.Value.ToString("dd-MMM", inv) + ").")
+        }
+    </p>
+
+    <form method="post" action="@Url.Action("CommercialSave", "Planning")">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="year" value="@Model.Year" />
+        <input type="hidden" name="month" value="@Model.Month" />
+        @foreach (var g in groups)
+        {
+            <div class="pl-card">
+                <div class="pl-card-h">@g.Title</div>
+                <div class="pl-card-b">
+                    <div class="pl-grid">
+                        @foreach (var f in g.Fields)
+                        {
+                            <div class="pl-field">
+                                <label for="@f.N">@f.L</label>
+                                <input type="number" min="0" step="0.001" id="@f.N" name="@f.N" value="@v(f.V)" />
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="pl-card">
+            <div class="pl-card-h">Remarks</div>
+            <div class="pl-card-b pl-field"><textarea name="Remarks" rows="3">@Model.Remarks</textarea></div>
+        </div>
+        <div class="pl-save">
+            <a href="@Url.Action("CommercialDashboard", "Planning", new { year = Model.Year, month = Model.Month })" class="pl-btn pl-btn-light">Dashboard</a>
+            <button type="submit" class="pl-btn pl-btn-red">Save @monthName</button>
+        </div>
+    </form>
+
+    @if (months.Count > 0)
+    {
+        <p class="pl-note">Months entered:
+            @foreach (var ym in months.Take(18))
+            {
+                <a href="@Url.Action("CommercialInput", "Planning", new { year = ym[0], month = ym[1] })" style="margin-right:8px">@(new DateTime(ym[0], ym[1], 1).ToString("MMM yyyy", inv))</a>
+            }
+        </p>
+    }
+</div>

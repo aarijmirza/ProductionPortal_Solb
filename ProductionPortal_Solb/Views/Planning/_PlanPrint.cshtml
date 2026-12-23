@@ -1,0 +1,48 @@
+﻿<script>
+    // Prints every .pl-sheet of the page on its own A4 landscape page: each sheet is copied into a hidden frame
+    // at a fixed design width and zoomed to fill the printable width and fit the page height.
+    function plPrint() {
+        var sheets = document.querySelectorAll('.pl-sheet');
+        if (!sheets.length) { window.print(); return; }
+        var head = '';
+        document.querySelectorAll('link[rel="stylesheet"]').forEach(function (l) { head += '<link rel="stylesheet" href="' + l.href + '">'; });
+        document.querySelectorAll('style').forEach(function (s) { head += '<style>' + s.textContent + '</style>'; });
+        head += '<style>@@page { size: A4 landscape; margin: 6mm; } html, body { margin: 0; padding: 0; background: #fff; }'
+              + ' * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }'
+              + ' .plp-page { width: 1600px; overflow: hidden; break-after: page; page-break-after: always; }'
+              + ' .plp-page:last-child { break-after: auto; page-break-after: auto; }'
+              + ' .plp-page .pl-sheet { margin: 0 !important; box-shadow: none !important; }'
+              + ' #plMeasure { position: absolute; left: 0; top: 0; width: 284mm; height: 196mm; visibility: hidden; }</style>';
+        var body = '<div id="plMeasure"></div>';
+        sheets.forEach(function (s) { body += '<div class="plp-page">' + s.outerHTML + '</div>'; });
+        var old = document.getElementById('plPrintFrame');
+        if (old) { old.parentNode.removeChild(old); }
+        var frame = document.createElement('iframe');
+        frame.id = 'plPrintFrame';
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:1600px;height:1200px;border:0;';
+        document.body.appendChild(frame);
+        var doc = frame.contentWindow.document;
+        doc.open();
+        doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + document.title + '</title>' + head + '</head><body>' + body + '</body></html>');
+        doc.close();
+        var printed = false;
+        function go() {
+            if (printed) { return; }
+            printed = true;
+            var box = doc.getElementById('plMeasure');
+            doc.querySelectorAll('.plp-page').forEach(function (p) {
+                p.style.zoom = 1;
+                var z = Math.min(box.offsetWidth / p.offsetWidth, box.offsetHeight / p.offsetHeight);
+                p.style.zoom = Math.min(1, z).toFixed(4);
+            });
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+        }
+        frame.onload = function () { setTimeout(go, 150); };
+        setTimeout(go, 2500);
+    }
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); plPrint(); }
+    });
+</script>

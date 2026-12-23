@@ -1,0 +1,159 @@
+﻿@model BAL.Repositories.RawMatYear
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Raw Material Planning - Input";
+    ViewBag.PlanPage = "RawMaterialInput";
+    var inv = CultureInfo.InvariantCulture;
+    var materials = ViewBag.Materials as List<RawMatMaterial> ?? new List<RawMatMaterial>();
+    Func<decimal?, string> v = x => x.HasValue ? x.Value.ToString("0.####", inv) : "";
+    int rows = materials.Count + 3;
+}
+
+<div class="xp-contentbar pl-wrap">
+    @Html.Partial("~/Views/Planning/_PlanTheme.cshtml")
+
+    <form method="get" action="@Url.Action("RawMaterialInput", "Planning")" class="pl-filter">
+        <div><label>Plan year</label><input type="number" name="year" value="@Model.Year" min="2020" max="2100" style="width:100px" /></div>
+        <button type="submit" class="pl-btn">Open</button>
+        <a class="pl-btn pl-btn-light" href="@Url.Action("RawMaterialDashboard", "Planning", new { year = Model.Year })">Dashboard</a>
+    </form>
+
+    <p class="pl-note">
+        Bound from the portal: <span class="pl-bound">Supply Chain</span> DRI, HBI and scrap stock (latest daily report) when "live stock" is ticked,
+        and <span class="pl-bound">SMP Day Wise</span> actual kg/t of the last 30 days for the column chosen per material.
+        Everything else is entered here.
+    </p>
+
+    <form method="post" action="@Url.Action("RawMaterialSave", "Planning")">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="year" value="@Model.Year" />
+
+        <div class="pl-card">
+            <div class="pl-card-h">@Model.Year production plan &amp; metallic mix</div>
+            <div class="pl-card-b">
+                <div class="pl-grid">
+                    <div class="pl-field"><label>Quarter shown on dashboard</label>
+                        <select name="SelectedQuarter">
+                            @for (int q = 1; q <= 4; q++)
+                            {
+                                <option value="@q" selected="@(q == Model.SelectedQuarter ? "selected" : null)">Q@(q)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="pl-field"><label>DRI %</label><input type="number" min="0" max="100" step="0.1" name="DriPct" value="@v(Model.DriPct)" /></div>
+                    <div class="pl-field"><label>HBI %</label><input type="number" min="0" max="100" step="0.1" name="HbiPct" value="@v(Model.HbiPct)" /></div>
+                    <div class="pl-field"><label>Scrap %</label><input type="number" min="0" max="100" step="0.1" name="ScrapPct" value="@v(Model.ScrapPct)" /><small>DRI + HBI + Scrap = 100%</small></div>
+                    <div class="pl-field"><label>Metallic yield %</label><input type="number" min="1" max="100" step="0.1" name="MetallicYieldPct" value="@v(Model.MetallicYieldPct)" /><small>Metallic kg/t = mix % &times; 1000 &divide; yield</small></div>
+                    <div class="pl-field"><label>Daily-use basis (days)</label><input type="number" min="1" max="366" name="DailyUseBasisDays" value="@Model.DailyUseBasisDays" /><small>Daily use = year requirement &divide; these days</small></div>
+                    <div class="pl-field"><label>Prepared by</label><input type="text" name="PreparedBy" maxlength="100" value="@Model.PreparedBy" /></div>
+                </div>
+                <div style="overflow-x:auto;margin-top:12px">
+                    <table class="pl-table" style="min-width:1000px">
+                        <thead><tr><th style="width:150px"></th>@for (int m = 1; m <= 12; m++) {<th>@(new DateTime(2000, m, 1).ToString("MMM", inv))</th>}<th>Total</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td><b>Production plan MT</b></td>
+                                @for (int m = 1; m <= 12; m++)
+                                {
+                                    <td><input class="pl-in num mt" type="number" min="0" step="1" name="mt@(m)" value="@v(Model.MonthMT[m - 1])" /></td>
+                                }
+                                <td class="r" id="mtTotal" style="font-weight:800">@Model.TotalMT.ToString("#,##0", inv)</td>
+                            </tr>
+                            <tr>
+                                <td><b>Production days</b></td>
+                                @for (int m = 1; m <= 12; m++)
+                                {
+                                    <td><input class="pl-in num" type="number" min="0" max="31" name="md@(m)" value="@Model.MonthDays[m - 1]" /></td>
+                                }
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="pl-card">
+            <div class="pl-card-h"><span>Material register</span><span style="font-size:11px;text-transform:none">Blank rows at the end add new materials &middot; untick "Active" to hide a material</span></div>
+            <div style="overflow-x:auto">
+                <table class="pl-table" style="min-width:1650px">
+                    <thead>
+                        <tr>
+                            <th>Active</th><th>Item code</th><th>Material</th><th>Group</th><th>UOM</th><th>Specific use kg/t</th><th>Metallic (mix)</th>
+                            <th>Stock (UOM)</th><th>Stock date</th><th>Live stock</th><th>On order (UOM)</th><th>Reorder cover days</th><th>Price SAR/UOM</th><th>Actual kg/t column</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < rows; i++)
+                        {
+                            var m = i < materials.Count ? materials[i] : new RawMatMaterial { Active = true, UOM = "MT" };
+                            string p = "m" + i + "_";
+                            <tr>
+                                <td style="text-align:center">
+                                    <input type="hidden" name="@(p)id" value="@m.ID" />
+                                    <input type="checkbox" name="@(p)active" value="1" @(m.Active ? "checked" : "") />
+                                </td>
+                                <td><input class="pl-in" name="@(p)code" value="@m.ItemCode" maxlength="30" style="width:110px" /></td>
+                                <td><input class="pl-in" name="@(p)name" value="@m.Material" maxlength="100" style="min-width:190px" /></td>
+                                <td>
+                                    <select class="pl-in" name="@(p)group" style="width:120px">
+                                        @foreach (var g in RawMaterialPlanRepository.Groups.Concat(m.Group != null && !RawMaterialPlanRepository.Groups.Contains(m.Group) ? new[] { m.Group } : new string[0]))
+                                        {
+                                            <option value="@g" selected="@(g == m.Group ? "selected" : null)">@g</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    <select class="pl-in" name="@(p)uom" style="width:64px">
+                                        <option value="MT" selected="@(m.UOM != "KG" ? "selected" : null)">MT</option>
+                                        <option value="KG" selected="@(m.UOM == "KG" ? "selected" : null)">KG</option>
+                                    </select>
+                                </td>
+                                <td><input class="pl-in num" type="number" min="0" step="0.0001" name="@(p)spec" value="@v(m.SpecificUse)" style="width:100px" /></td>
+                                <td>
+                                    <select class="pl-in" name="@(p)kind" style="width:90px">
+                                        <option value=""></option>
+                                        @foreach (var k in new[] { "DRI", "HBI", "SCRAP" })
+                                        {
+                                            <option value="@k" selected="@(k == m.MetallicKind ? "selected" : null)">@k</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><input class="pl-in num" type="number" min="0" step="0.001" name="@(p)stock" value="@v(m.StockQty)" style="width:110px" /></td>
+                                <td><input class="pl-in" type="date" name="@(p)sdate" value="@(m.StockDate.HasValue ? m.StockDate.Value.ToString("yyyy-MM-dd") : "")" style="width:140px" /></td>
+                                <td style="text-align:center"><input type="checkbox" name="@(p)live" value="1" @(m.UseLiveStock ? "checked" : "") title="Use DRI / HBI / scrap stock from the latest Supply Chain daily report" /></td>
+                                <td><input class="pl-in num" type="number" min="0" step="0.001" name="@(p)order" value="@v(m.OnOrderQty)" style="width:100px" /></td>
+                                <td><input class="pl-in num" type="number" min="0" step="0.1" name="@(p)rop" value="@v(m.ReorderCoverDays)" style="width:90px" /></td>
+                                <td><input class="pl-in num" type="number" min="0" step="0.01" name="@(p)price" value="@v(m.UnitPrice)" style="width:100px" /></td>
+                                <td>
+                                    <select class="pl-in" name="@(p)col" style="width:130px">
+                                        <option value=""></option>
+                                        @foreach (var col in RawMaterialPlanRepository.ActualColumns)
+                                        {
+                                            <option value="@col" selected="@(col == m.ActualColumn ? "selected" : null)">@col</option>
+                                        }
+                                    </select>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <input type="hidden" name="MaterialCount" value="@rows" />
+        </div>
+
+        <div class="pl-save">
+            <button type="submit" class="pl-btn pl-btn-red">Save @Model.Year plan &amp; materials</button>
+        </div>
+    </form>
+</div>
+<script>
+    document.querySelectorAll('input.mt').forEach(function (i) {
+        i.addEventListener('input', function () {
+            var t = 0;
+            document.querySelectorAll('input.mt').forEach(function (x) { t += +x.value || 0; });
+            document.getElementById('mtTotal').textContent = t.toLocaleString('en-US');
+        });
+    });
+</script>

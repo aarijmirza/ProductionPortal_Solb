@@ -265,7 +265,16 @@
                                     new { M = "SherMandate", C = "Security", A = "SherKpiInput", L = "SHER KPI MONTHLY INPUT", Add = false, Shift = false },
                                     new { M = "SecurityGate", C = "Security", A = "GateInput", L = "SECURITY & GATE INPUT", Add = false, Shift = false },
                                     new { M = "MedicalClinic", C = "Security", A = "ClinicInput", L = "MEDICAL CLINIC INPUT", Add = false, Shift = false },
-                                    new { M = "FireEmergency", C = "Security", A = "FireInput", L = "FIRE & EMERGENCY DAILY LOG", Add = false, Shift = false }
+                                    new { M = "FireEmergency", C = "Security", A = "FireInput", L = "FIRE & EMERGENCY DAILY LOG", Add = false, Shift = false },
+                                    new { M = "HsePerformance", C = "Security", A = "HseInput", L = "HSE PERFORMANCE INPUT", Add = false, Shift = false }
+                                } },
+                                new { Title = "PLANNING & CONTROL", Items = new[] {
+                                    new { M = "ProductionPlanning", C = "Planning", A = "ProductionDashboard", L = "SMP / RM PRODUCTION DASHBOARD", Add = false, Shift = false },
+                                    new { M = "ProductionPlanning", C = "Planning", A = "ProductionPlanInput", L = "PRODUCTION PLAN INPUT", Add = false, Shift = false },
+                                    new { M = "RawMaterialPlanning", C = "Planning", A = "RawMaterialDashboard", L = "RAW MATERIAL PLANNING", Add = false, Shift = false },
+                                    new { M = "RawMaterialPlanning", C = "Planning", A = "RawMaterialInput", L = "RAW MATERIAL PLAN INPUT", Add = false, Shift = false },
+                                    new { M = "CommercialDashboard", C = "Planning", A = "CommercialDashboard", L = "COMMERCIAL DASHBOARD", Add = false, Shift = false },
+                                    new { M = "CommercialDashboard", C = "Planning", A = "CommercialInput", L = "COMMERCIAL INPUT", Add = false, Shift = false }
                                 } },
                                 new { Title = "REPORTS", Items = new[] {
                                     new { M = "SMPReports", C = "SMPReports", A = "list", L = "SMP REPORTS", Add = false, Shift = false },
@@ -597,6 +606,25 @@
                                         <li><a href="@Url.Action("GateInput", "Security")">SECURITY &amp; GATE INPUT</a></li>
                                         <li><a href="@Url.Action("ClinicInput", "Security")">MEDICAL CLINIC INPUT</a></li>
                                         <li><a href="@Url.Action("FireInput", "Security")">FIRE &amp; EMERGENCY DAILY LOG</a></li>
+                                        <li><a href="@Url.Action("HseInput", "Security")">HSE PERFORMANCE INPUT</a></li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @* PLANNING & CONTROL - Administrator (other roles through form permissions) *@
+                            if (isAdmin)
+                            {
+                                <li>
+                                    <a href="javascript:void(0);">
+                                        <span>PLANNING &amp; CONTROL</span><i class="icon-arrow-right pull-right"></i>
+                                    </a>
+                                    <ul class="xp-vertical-submenu">
+                                        <li><a href="@Url.Action("ProductionDashboard", "Planning")">SMP / RM PRODUCTION DASHBOARD</a></li>
+                                        <li><a href="@Url.Action("ProductionPlanInput", "Planning")">PRODUCTION PLAN INPUT</a></li>
+                                        <li><a href="@Url.Action("RawMaterialDashboard", "Planning")">RAW MATERIAL PLANNING</a></li>
+                                        <li><a href="@Url.Action("RawMaterialInput", "Planning")">RAW MATERIAL PLAN INPUT</a></li>
+                                        <li><a href="@Url.Action("CommercialDashboard", "Planning")">COMMERCIAL DASHBOARD</a></li>
+                                        <li><a href="@Url.Action("CommercialInput", "Planning")">COMMERCIAL INPUT</a></li>
                                     </ul>
                                 </li>
                             }

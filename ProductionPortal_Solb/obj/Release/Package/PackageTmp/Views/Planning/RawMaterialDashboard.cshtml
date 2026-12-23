@@ -1,0 +1,259 @@
+﻿@model BAL.Repositories.RawMatReport
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Raw Material Planning & Continuity";
+    ViewBag.PlanPage = "RawMaterialDashboard";
+    var inv = CultureInfo.InvariantCulture;
+    var y = Model.Year;
+    Func<decimal?, string> n2 = v => v.HasValue ? v.Value.ToString("#,##0.00", inv) : "0.00";
+    Func<decimal?, string> n1 = v => v.HasValue ? v.Value.ToString("#,##0.0", inv) : "0.0";
+    Func<decimal?, string> n0 = v => v.HasValue ? v.Value.ToString("#,##0", inv) : "0";
+    int[] qm = Model.QuarterMonths;
+    decimal qProd = qm.Sum(m => y.MonthMT[m - 1]);
+    decimal qProc = qm.Sum(m => Model.MonthProcurementMT[m - 1]);
+    decimal maxMonth = Math.Max(1m, qm.Select(m => Model.MonthProcurementMT[m - 1]).DefaultIfEmpty(0m).Max());
+    decimal maxGroup = Math.Max(1m, Model.Groups.Select(g => g.MT).DefaultIfEmpty(0m).Max());
+    decimal maxQueue = Math.Max(1m, Model.Queue.Select(q => q.ToMT(q.Procurement)).DefaultIfEmpty(0m).Max());
+    Func<string, string> sev = s => s == "CRITICAL" ? "crit" : s == "HIGH" ? "high" : s == "MEDIUM" ? "med" : s == "LOW" ? "low" : "nod";
+    // Donut of the metallic mix
+    var donut = new System.Text.StringBuilder();
+    {
+        var parts = new[] { new { V = y.DriPct, C = "#1d2d44" }, new { V = y.HbiPct, C = "#245b80" }, new { V = y.ScrapPct, C = "#c00000" } };
+        double r = 46, len = 2 * Math.PI * r, offset = 0;
+        decimal total = Math.Max(1m, parts.Sum(p => p.V));
+        donut.Append("<svg viewBox=\"0 0 120 120\" width=\"128\" height=\"128\"><circle cx=\"60\" cy=\"60\" r=\"46\" fill=\"none\" stroke=\"#e5e9f0\" stroke-width=\"16\" />");
+        foreach (var p in parts)
+        {
+            double seg = len * (double)(p.V / total);
+            if (seg > 0)
+            {
+                donut.Append("<circle cx=\"60\" cy=\"60\" r=\"46\" fill=\"none\" stroke=\"" + p.C + "\" stroke-width=\"16\" stroke-dasharray=\"" + seg.ToString("0.##", inv) + " " + (len - seg).ToString("0.##", inv) + "\" stroke-dashoffset=\"" + (-offset).ToString("0.##", inv) + "\" transform=\"rotate(-90 60 60)\" />");
+            }
+            offset += seg;
+        }
+        donut.Append("<text x=\"60\" y=\"60\" text-anchor=\"middle\" font-size=\"17\" font-weight=\"800\" fill=\"#1d2d44\">" + y.DriPct.ToString("0.0", inv) + "%</text>");
+        donut.Append("<text x=\"60\" y=\"75\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"700\" fill=\"#64748b\">DRI share</text></svg>");
+    }
+}
+
+<style>
+    .rm { font-size: 13px; }
+    .pl-sheet { background: #fff; border: 1px solid #d5dbe6; box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-bottom: 18px; }
+    .rm-head { display: flex; align-items: center; gap: 18px; padding: 14px 20px; background: linear-gradient(100deg, #1d2d44 0%, #1d2d44 60%, #245b80 100%); color: #fff; border-bottom: 4px solid #c00000; }
+    .rm-head .box { background: #fff; border-radius: 6px; padding: 6px 10px; } .rm-head img { height: 46px; }
+    .rm-head small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 1.5px; color: #ff8a8a; }
+    .rm-head h1 { margin: 2px 0; font-size: 26px; font-weight: 900; color: #fff; text-transform: uppercase; }
+    .rm-head span { font-size: 12px; color: #cfd8e6; font-weight: 600; }
+    .rm-head .yr { margin-left: auto; text-align: right; font-size: 11px; font-weight: 800; } .rm-head .yr b { display: block; font-size: 24px; color: #fff; }
+    .rm-body { padding: 14px 16px 6px; }
+    .rm-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+    .rm-kpi { border: 1px solid #d5dbe6; border-top: 4px solid #1d2d44; border-radius: 4px; padding: 9px 12px; }
+    .rm-kpi .l { font-size: 10.5px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: .4px; }
+    .rm-kpi .v { font-size: 25px; font-weight: 900; color: #1d2d44; line-height: 1.15; } .rm-kpi .s { font-size: 11px; color: #64748b; }
+    .rm-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+    .rm-pan { border: 1px solid #d5dbe6; border-radius: 4px; overflow: hidden; }
+    .rm-pan-h { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #e5e9f0; }
+    .rm-pan-h b { background: #c00000; color: #fff; font-size: 10.5px; border-radius: 3px; padding: 2px 6px; }
+    .rm-pan-h div small { display: block; font-size: 9.5px; font-weight: 800; color: #c00000; letter-spacing: 1px; text-transform: uppercase; }
+    .rm-pan-h div span { font-size: 14px; font-weight: 800; color: #1d2d44; }
+    .rm-pan-b { padding: 10px 12px; }
+    .rm-q { border: 1px solid #d5dbe6; border-radius: 4px; padding: 8px 10px; }
+    .rm-q .t { display: flex; justify-content: space-between; font-weight: 800; color: #1d2d44; font-size: 13px; } .rm-q .t small { font-size: 9.5px; color: #c00000; }
+    .rm-q .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; } .rm-q .two b { display: block; font-size: 15px; color: #1d2d44; }
+    .rm-bar { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; font-size: 11.5px; margin: 5px 0; }
+    .rm-bar .tr { height: 9px; background: #e5e9f0; border-radius: 5px; overflow: hidden; } .rm-bar .tr i { display: block; height: 100%; background: #c00000; border-radius: 5px; }
+    .rm-bar .v { font-weight: 800; color: #1d2d44; text-align: right; } .rm-bar .v small { display: block; font-weight: 600; color: #64748b; font-size: 10px; }
+    .rm-mix { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+    .rm-mix ul { list-style: none; padding: 0; margin: 0; font-size: 12.5px; } .rm-mix li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid #edf1f6; font-weight: 700; color: #1d2d44; }
+    .rm-mix li i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
+    .rm-grp { display: grid; grid-template-columns: 90px 1fr 90px; gap: 8px; align-items: center; font-size: 11.5px; margin: 5px 0; font-weight: 700; color: #1d2d44; }
+    .rm-grp .tr { height: 8px; background: #e5e9f0; border-radius: 4px; overflow: hidden; } .rm-grp .tr i { display: block; height: 100%; background: #1d2d44; }
+    .rm-grp .v { text-align: right; }
+    .rm-tot { display: flex; justify-content: space-between; background: #1d2d44; color: #fff; font-weight: 800; padding: 6px 10px; margin-top: 6px; border-radius: 3px; font-size: 12px; }
+    .rm-que { display: grid; grid-template-columns: 22px 1fr 100px; gap: 8px; align-items: center; font-size: 11.5px; margin: 6px 0; font-weight: 700; color: #1d2d44; }
+    .rm-que b { background: #1d2d44; color: #fff; border-radius: 50%; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; }
+    .rm-que .tr { height: 6px; background: #e5e9f0; border-radius: 3px; overflow: hidden; margin-top: 3px; } .rm-que .tr i { display: block; height: 100%; background: #c00000; }
+    .rm-que .v { text-align: right; }
+    .rm-ins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+    .rm-ins div { border: 1px solid #d5dbe6; border-left: 5px solid #1d2d44; padding: 8px 12px; border-radius: 3px; font-size: 12px; color: #334155; }
+    .rm-ins div:nth-child(2) { border-left-color: #245b80; } .rm-ins div:nth-child(3) { border-left-color: #c00000; } .rm-ins div:nth-child(4) { border-left-color: #00873c; }
+    .rm-ins b { display: block; font-size: 10.5px; color: #1d2d44; letter-spacing: .6px; text-transform: uppercase; margin-bottom: 3px; }
+    .rm-reg-h { display: flex; justify-content: space-between; align-items: center; background: #1d2d44; color: #fff; padding: 7px 12px; border-radius: 4px 4px 0 0; }
+    .rm-reg-h span { font-weight: 800; font-size: 13px; text-transform: uppercase; } .rm-reg-h em { font-style: normal; background: #c00000; border-radius: 12px; padding: 2px 10px; font-size: 11px; font-weight: 800; }
+    .rm-reg { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .rm-reg th { background: #eef2f7; color: #1d2d44; font-size: 10.5px; padding: 6px 6px; border-bottom: 1px solid #d5dbe6; text-align: right; }
+    .rm-reg th.l, .rm-reg td.l { text-align: left; }
+    .rm-reg td { padding: 4px 6px; border-bottom: 1px solid #edf1f6; text-align: right; color: #1d2d44; }
+    .rm-reg td.c { text-align: center; }
+    .rm-reg td.l { white-space: nowrap; }
+    .rm-reg tr:nth-child(even) td { background: #fafbfd; }
+    .rm-sev { font-size: 10px; font-weight: 800; border-radius: 10px; padding: 2px 8px; display: inline-block; min-width: 64px; text-align: center; }
+    .rm-sev.crit { background: #c00000; color: #fff; } .rm-sev.high { background: #f59e0b; color: #fff; } .rm-sev.med { background: #fde68a; color: #7c4a03; } .rm-sev.low { background: #dcfce7; color: #166534; } .rm-sev.nod { background: #e5e7eb; color: #475569; }
+    .rm-act { font-weight: 800; font-size: 10.5px; }
+    .rm-live { color: #245b80; font-weight: 800; font-size: 9.5px; display: block; }
+    .rm-reco { display: flex; gap: 12px; align-items: center; background: #fdf2f2; border: 1px solid #f2b8b8; border-left: 6px solid #c00000; padding: 9px 14px; margin: 12px 0 8px; font-size: 13px; color: #1d2d44; }
+    .rm-reco b { color: #c00000; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; white-space: nowrap; }
+    .rm-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 10.5px; color: #475569; background: #fff8e6; border: 1px solid #f5d08a; padding: 6px 12px; margin-bottom: 10px; }
+    @@media (max-width: 1200px) { .rm-kpis, .rm-4, .rm-ins { grid-template-columns: 1fr 1fr; } }
+</style>
+
+<div class="xp-contentbar pl-wrap rm">
+    @Html.Partial("~/Views/Planning/_PlanTheme.cshtml")
+
+    <form method="get" action="@Url.Action("RawMaterialDashboard", "Planning")" class="pl-filter">
+        <div>
+            <label>Plan year</label>
+            <input type="number" name="year" value="@y.Year" min="2020" max="2100" style="width:100px" />
+        </div>
+        <div>
+            <label>Quarter</label>
+            <select name="quarter">
+                @for (int q = 1; q <= 4; q++)
+                {
+                    <option value="@q" selected="@(q == y.SelectedQuarter ? "selected" : null)">Q@(q)</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="pl-btn">Show</button>
+        <button type="button" class="pl-btn pl-btn-light" onclick="plPrint()"><i class="fa fa-print"></i> Print / PDF</button>
+        <a class="pl-btn pl-btn-light" href="@Url.Action("RawMaterialInput", "Planning", new { year = y.Year })">Edit plan &amp; materials</a>
+    </form>
+
+    @if (!y.Exists)
+    {
+        <div class="pl-msg pl-err">No raw material plan has been entered for @y.Year yet. <a href="@Url.Action("RawMaterialInput", "Planning", new { year = y.Year })">Enter it on the input page.</a></div>
+    }
+
+    <div class="pl-sheet">
+        <div class="rm-head">
+            <div class="box"><img src="@Url.Content("~/assets/images/logo.png")" alt="Solb Steel" /></div>
+            <div>
+                <small>RAW MATERIAL CONTROL</small>
+                <h1>Raw Material Planning &amp; Continuity</h1>
+                <span>Material Requirement, Budget and Continuity Planning</span>
+            </div>
+            <div class="yr">PLAN YEAR<b>@y.Year</b>Q@(y.SelectedQuarter) selected</div>
+        </div>
+        <div class="rm-body">
+            <div class="rm-kpis">
+                <div class="rm-kpi"><div class="l">Planned production</div><div class="v">@n0(Model.PlannedProduction) MT</div><div class="s">MT in selected year</div></div>
+                <div class="rm-kpi" style="border-top-color:#245b80"><div class="l">Procurement requirement</div><div class="v">@n2(Model.RequirementMT)</div><div class="s">Gross requirement &middot; MT equivalent</div></div>
+                <div class="rm-kpi" style="border-top-color:#00873c"><div class="l">Available stock</div><div class="v">@n2(Model.StockMT)</div><div class="s">Current stock &middot; MT equivalent@(Model.LiveStockDate.HasValue ? " \u00b7 metallics as of " + Model.LiveStockDate.Value.ToString("dd-MMM-yyyy", inv) : "")</div></div>
+                <div class="rm-kpi" style="border-top-color:#c00000"><div class="l">Procurement required</div><div class="v" style="color:#c00000">@n2(Model.ProcurementMT)</div><div class="s">Requirement + reorder buffer &middot; MT equivalent@(Model.BudgetSar.HasValue ? " \u00b7 budget SAR " + n0(Model.BudgetSar) : "")</div></div>
+            </div>
+
+            <div class="rm-4">
+                <div class="rm-pan">
+                    <div class="rm-pan-h"><b>01</b><div><small>Decision horizon</small><span>Quarterly production and procurement</span></div></div>
+                    <div class="rm-pan-b">
+                        <div class="rm-q">
+                            <div class="t">Q@(y.SelectedQuarter) &middot; @(new DateTime(y.Year, qm[0], 1).ToString("MMM", inv))-@(new DateTime(y.Year, qm[2], 1).ToString("MMM", inv)) <small>SELECTED QUARTER</small></div>
+                            <div class="two"><div>Production<b>@n0(qProd) MT</b></div><div>Procurement<b>@n2(qProc) MT</b></div></div>
+                            <div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase">Monthly procurement pressure</div>
+                            @foreach (var m in qm)
+                            {
+                                decimal v = Model.MonthProcurementMT[m - 1];
+                                <div class="rm-bar">
+                                    <span style="font-weight:800">@(new DateTime(y.Year, m, 1).ToString("MMM", inv))</span>
+                                    <span class="tr"><i style="width:@((v * 100m / maxMonth).ToString("0.#", inv))%"></i></span>
+                                    <span class="v">@n2(v) MT<small>@((y.MonthMT[m - 1] / 1000m).ToString("0.#", inv))K plan &middot; @(y.MonthDays[m - 1])d</small></span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="rm-pan">
+                    <div class="rm-pan-h"><b>02</b><div><small>Mix control</small><span>Metallic Charge Assumptions</span></div></div>
+                    <div class="rm-pan-b rm-mix">
+                        <ul>
+                            <li><span><i style="background:#1d2d44"></i>DRI</span><span>@y.DriPct.ToString("0.0", inv) %</span></li>
+                            <li><span><i style="background:#245b80"></i>HBI</span><span>@y.HbiPct.ToString("0.0", inv) %</span></li>
+                            <li><span><i style="background:#c00000"></i>Scrap</span><span>@y.ScrapPct.ToString("0.0", inv) %</span></li>
+                            <li><span>Metallic yield %</span><span>@y.MetallicYieldPct.ToString("0.0", inv)</span></li>
+                        </ul>
+                        <div>@Html.Raw(donut.ToString())</div>
+                    </div>
+                </div>
+                <div class="rm-pan">
+                    <div class="rm-pan-h"><b>03</b><div><small>Portfolio exposure</small><span>Procurement by material group</span></div></div>
+                    <div class="rm-pan-b">
+                        @foreach (var g in Model.Groups)
+                        {
+                            <div class="rm-grp"><span>@g.Group</span><span class="tr"><i style="width:@((g.MT * 100m / maxGroup).ToString("0.#", inv))%"></i></span><span class="v">@n2(g.MT) MT</span></div>
+                        }
+                        <div class="rm-tot"><span>Total</span><span>@n2(Model.ProcurementMT) MT</span></div>
+                    </div>
+                </div>
+                <div class="rm-pan">
+                    <div class="rm-pan-h"><b>04</b><div><small>Next-best actions</small><span>Priority purchase queue</span></div></div>
+                    <div class="rm-pan-b">
+                        @{ int rank = 0; }
+                        @foreach (var q in Model.Queue)
+                        {
+                            rank++;
+                            decimal v = q.ToMT(q.Procurement);
+                            <div class="rm-que"><b>@rank</b><span>@q.Material<span class="tr" style="display:block"><i style="width:@((v * 100m / maxQueue).ToString("0.#", inv))%"></i></span></span><span class="v">@n2(q.Procurement) @q.UOM</span></div>
+                        }
+                        @if (Model.Queue.Count == 0)
+                        {
+                            <div style="color:#64748b">Nothing to buy for this plan.</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="rm-ins">
+                <div><b>Production timing</b>@Model.TimingText</div>
+                <div><b>Metallic mix</b>@Model.MixText</div>
+                <div><b>Continuity action</b>@Model.ContinuityText</div>
+                <div><b>Data readiness</b>@Model.ReadinessText</div>
+            </div>
+
+            <div class="rm-reg-h"><span><b style="background:#c00000;border-radius:3px;padding:1px 6px;margin-right:6px">05</b>Material register &middot; continuity framework</span><em>@Model.Materials.Count materials in current view</em></div>
+            <table class="rm-reg">
+                <thead>
+                    <tr>
+                        <th class="l">#</th><th class="l">Item code</th><th class="l">Material</th><th class="l">Group</th><th class="l">UOM</th>
+                        <th>Specific use kg/Ton</th><th>Actual kg/Ton (30d)</th><th>Available stock</th><th>Daily use UOM/day</th><th>Stock output MT</th><th>Cover days</th>
+                        <th>Total requirement</th><th>On order</th><th>Procurement required</th><th>Continuity gap UOM</th><th>Reorder point</th><th style="text-align:center">Severity</th><th class="l">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ int no = 0; }
+                    @foreach (var m in Model.Materials)
+                    {
+                        no++;
+                        <tr>
+                            <td class="l">@no</td>
+                            <td class="l">@m.ItemCode</td>
+                            <td class="l" style="font-weight:700">@m.Material</td>
+                            <td class="l">@m.Group</td>
+                            <td class="l">@m.UOM</td>
+                            <td>@n2(m.Spec)</td>
+                            <td style="color:@(m.ActualSpec.HasValue && m.Spec > 0 && m.ActualSpec.Value > m.Spec * 1.1m ? "#c00000" : "#1d2d44")">@n2(m.ActualSpec)</td>
+                            <td>@n2(m.Stock) @if (m.StockSource == "Supply Chain") {<span class="rm-live">Supply Chain</span>}</td>
+                            <td>@n2(m.DailyUse)</td>
+                            <td>@n2(m.StockOutput)</td>
+                            <td>@n1(m.CoverDays)</td>
+                            <td>@n2(m.Requirement)</td>
+                            <td>@n2(m.OnOrderQty)</td>
+                            <td style="font-weight:700">@n2(m.Procurement)</td>
+                            <td style="color:@(m.ContinuityGap > 0 ? "#c00000" : "#1d2d44")">@n2(m.ContinuityGap)</td>
+                            <td>@n2(m.ReorderPoint)</td>
+                            <td class="c"><span class="rm-sev @sev(m.Severity)">@m.Severity</span></td>
+                            <td class="l rm-act" style="color:@(m.Severity == "CRITICAL" || m.Severity == "HIGH" ? "#c00000" : "#1d2d44")">@m.Action</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="rm-reco"><b>Management recommendation</b><span>@Model.Recommendation</span></div>
+            <div class="rm-foot">
+                <span>Daily use = requirement &divide; @y.DailyUseBasisDays days. Stock output = stock &divide; specific use. Cover days = stock &divide; daily use. Continuity gap = reorder point &minus; stock &minus; on order, minimum zero.</span>
+                <span>Actual kg/t: SMP Day Wise Production, last 30 days (@Model.ActualDays days)</span>
+            </div>
+        </div>
+    </div>
+</div>
+@Html.Partial("~/Views/Planning/_PlanPrint.cshtml")

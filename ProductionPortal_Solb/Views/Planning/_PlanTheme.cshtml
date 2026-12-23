@@ -1,0 +1,61 @@
+﻿@{
+    string active = ViewBag.PlanPage as string ?? "";
+}
+<style>
+    .pl-wrap { padding-top: 85px !important; padding-bottom: 50px; }
+    .pl-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; }
+    .pl-tabs a { padding: 8px 12px; font-weight: 700; font-size: 12.5px; color: #475569 !important; text-decoration: none !important; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+    .pl-tabs a.active { color: #c00000 !important; border-bottom-color: #c00000; }
+    .pl-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+    .pl-filter label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin: 0 0 3px; }
+    .pl-filter select, .pl-filter input { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600; }
+    .pl-btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #1d2d44; background: #1d2d44; color: #fff !important; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none !important; cursor: pointer; }
+    .pl-btn:hover { opacity: .92; }
+    .pl-btn-light { background: #fff; color: #1d2d44 !important; }
+    .pl-btn-red { background: #c00000; border-color: #c00000; }
+    .pl-msg { padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+    .pl-ok { background: #ecfdf3; border: 1px solid #86efac; color: #166534; }
+    .pl-err { background: #fdecec; border: 1px solid #f2a3a3; color: #9b1c1c; }
+    .pl-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
+    .pl-card-h { background: #1d2d44; border-bottom: 3px solid #c00000; color: #fff; font-weight: 800; padding: 9px 14px; font-size: 13px; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .pl-card-b { padding: 14px; }
+    .pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .pl-field label { display: block; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 3px; }
+    .pl-field input, .pl-field select, .pl-field textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; font-size: 14px; }
+    .pl-field input, .pl-field select { height: 36px; font-weight: 700; }
+    .pl-field small { display: block; color: #64748b; font-size: 11px; margin-top: 3px; }
+    .pl-in { width: 100%; min-width: 70px; height: 30px; border: 1px solid #cbd5e1; border-radius: 5px; padding: 0 6px; font-weight: 600; font-size: 13px; }
+    .pl-in.num { text-align: right; }
+    .pl-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .pl-table th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; color: #334155; padding: 7px 6px; border: 1px solid #e2e8f0; text-align: center; }
+    .pl-table td { padding: 4px 6px; border: 1px solid #edf2f7; }
+    .pl-table td.r { text-align: right; }
+    .pl-save { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex; justify-content: flex-end; gap: 8px; z-index: 2; }
+    .pl-note { color: #64748b; font-size: 12.5px; margin: 0 0 12px; }
+    .pl-bound { display: inline-block; font-size: 10px; font-weight: 800; color: #245b80; background: #e6f0f7; border-radius: 10px; padding: 1px 7px; margin-left: 4px; text-transform: uppercase; letter-spacing: .3px; }
+    @@media print {
+        @@page { size: A4 landscape; margin: 6mm; }
+        html, body, .xp-main, .xp-rightbar, .xp-contentbar { background: #fff !important; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        .xp-leftbar, .xp-topbar, .xp-footerbar, .xp-breadcrumbbar, #portalLoadBar { display: none !important; }
+        .xp-rightbar { margin: 0 !important; padding: 0 !important; }
+        .pl-wrap { padding: 0 !important; margin: 0 !important; }
+        .pl-tabs, .pl-filter, .pl-noprint, .pl-save { display: none !important; }
+    }
+</style>
+<div class="pl-tabs pl-noprint">
+    <a href="@Url.Action("ProductionDashboard", "Planning")" class="@(active == "ProductionDashboard" ? "active" : "")">Production Dashboard</a>
+    <a href="@Url.Action("ProductionPlanInput", "Planning")" class="@(active == "ProductionPlanInput" ? "active" : "")">Production Plan Input</a>
+    <a href="@Url.Action("RawMaterialDashboard", "Planning")" class="@(active == "RawMaterialDashboard" ? "active" : "")">Raw Material Planning</a>
+    <a href="@Url.Action("RawMaterialInput", "Planning")" class="@(active == "RawMaterialInput" ? "active" : "")">Raw Material Input</a>
+    <a href="@Url.Action("CommercialDashboard", "Planning")" class="@(active == "CommercialDashboard" ? "active" : "")">Commercial Dashboard</a>
+    <a href="@Url.Action("CommercialInput", "Planning")" class="@(active == "CommercialInput" ? "active" : "")">Commercial Input</a>
+</div>
+@if (TempData["PlanMessage"] != null)
+{
+    <div class="pl-msg pl-ok">@TempData["PlanMessage"]</div>
+}
+@if (TempData["PlanError"] != null)
+{
+    <div class="pl-msg pl-err">@TempData["PlanError"]</div>
+}

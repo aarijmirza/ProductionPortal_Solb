@@ -1,0 +1,696 @@
+﻿@model BAL.Repositories.HseReport
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "HSE Performance Dashboard";
+    ViewBag.HsePage = "Dashboard";
+    ViewBag.Year = Model.Year;
+    ViewBag.Month = Model.Month;
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    var t = Model.Target;
+    string commitment = t.CommitmentText;
+    int dash = commitment.IndexOfAny(new[] { '-', '\u2013', '\u2014' });
+    string sloganLeft = dash > 0 ? commitment.Substring(0, dash).Trim() : commitment;
+    string sloganRight = dash > 0 ? commitment.Substring(dash + 1).Trim() : "";
+    string daysText = Model.DaysWithoutLti.HasValue ? Model.DaysWithoutLti.Value.ToString("#,##0", CultureInfo.InvariantCulture) : "-";
+    Func<decimal?, string> targetMax = v => v.HasValue ? "Target \u2264 " + v.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
+    Func<decimal?, string> targetMin = v => v.HasValue ? "Target \u2265 " + v.Value.ToString("0.##", CultureInfo.InvariantCulture) + "%" : "";
+    Func<decimal?, string> ring = pct =>
+    {
+        decimal p = pct.HasValue ? Math.Max(0m, Math.Min(100m, pct.Value)) : 0m;
+        double length = 2 * Math.PI * 26;
+        double filled = length * (double)p / 100.0;
+        return filled.ToString("0.##", CultureInfo.InvariantCulture) + " " + length.ToString("0.##", CultureInfo.InvariantCulture);
+    };
+    var medical = Model.Value("MedicalExams");
+    string medicalText = HseReport.Number(medical) + (t.MedicalTarget.HasValue ? " / " + HseReport.Number(t.MedicalTarget) + "+" : "");
+    var auditFindings = Model.Value("AuditFindings");
+    var auditClosed = Model.Value("AuditFindingsClosed");
+    var lti = Model.Value("LostTimeInjuries");
+    var tri = Model.Value("RecordableInjuries");
+    var nearMiss = Model.Value("NearMisses");
+    var violations = Model.Value("SafetyViolations");
+    int commitYear = 2027;   // year shown on the safety commitment bar
+    var focusAreas = new[]
+    {
+        "Risk Assessment & Hazard Identification", "Permit to Work Compliance", "PPE Compliance",
+        "Toolbox Talks & Safety Awareness", "Corrective Action Tracking", "Emergency Preparedness"
+    };
+
+    // ---- Safety performance trend (server-side SVG): bars = days without LTI, line = PPE compliance % ----
+    var inv = CultureInfo.InvariantCulture;
+    var chart = new System.Text.StringBuilder();
+    {
+        double cw = 600, chh = 250, pl = 44, pr = 46, pt = 30, pb = 30;
+        double pw = cw - pl - pr, ph = chh - pt - pb;
+        var pts = Model.Trend;
+        int maxDays = pts.Where(p => p.DaysWithoutLti.HasValue).Select(p => p.DaysWithoutLti.Value).DefaultIfEmpty(0).Max();
+        double dMax = Math.Max(25, Math.Ceiling(maxDays * 1.15 / 25.0) * 25);
+        double ppeMin = 80;
+        var ppeVals = pts.Where(p => p.PpeCompliance.HasValue).Select(p => (double)p.PpeCompliance.Value).ToList();
+        if (ppeVals.Count > 0 && ppeVals.Min() < 80) { ppeMin = Math.Floor(ppeVals.Min() / 10) * 10; }
+        double ppeMax = 100;
+        chart.Append("<svg viewBox=\"0 0 " + cw.ToString(inv) + " " + chh.ToString(inv) + "\" width=\"100%\" preserveAspectRatio=\"xMidYMid meet\" style=\"display:block\">");
+        for (int g = 0; g <= 5; g++)
+        {
+            double y = pt + ph - ph * g / 5.0;
+            chart.Append("<line x1=\"" + pl.ToString(inv) + "\" x2=\"" + (pl + pw).ToString(inv) + "\" y1=\"" + y.ToString("0.#", inv) + "\" y2=\"" + y.ToString("0.#", inv) + "\" stroke=\"#e5e9f0\" />");
+            chart.Append("<text x=\"" + (pl - 6).ToString(inv) + "\" y=\"" + (y + 4).ToString("0.#", inv) + "\" font-size=\"11\" text-anchor=\"end\" fill=\"#475569\">" + (dMax * g / 5).ToString("0", inv) + "</text>");
+            chart.Append("<text x=\"" + (pl + pw + 6).ToString(inv) + "\" y=\"" + (y + 4).ToString("0.#", inv) + "\" font-size=\"11\" fill=\"#475569\">" + (ppeMin + (ppeMax - ppeMin) * g / 5).ToString("0", inv) + "%</text>");
+        }
+        double slot = pw / Math.Max(1, pts.Count);
+        var line = new List<string>();
+        for (int i = 0; i < pts.Count; i++)
+        {
+            double cx = pl + slot * i + slot / 2;
+            var dpt = pts[i];
+            if (dpt.DaysWithoutLti.HasValue)
+            {
+                double bh = ph * dpt.DaysWithoutLti.Value / dMax;
+                double bw = slot * 0.52;
+                chart.Append("<rect x=\"" + (cx - bw / 2).ToString("0.#", inv) + "\" y=\"" + (pt + ph - bh).ToString("0.#", inv) + "\" width=\"" + bw.ToString("0.#", inv) + "\" height=\"" + bh.ToString("0.#", inv) + "\" fill=\"#1d2d44\" rx=\"2\" />");
+                chart.Append("<text x=\"" + cx.ToString("0.#", inv) + "\" y=\"" + (pt + ph - bh - 6).ToString("0.#", inv) + "\" font-size=\"13\" font-weight=\"800\" text-anchor=\"middle\" fill=\"#1d2d44\">" + dpt.DaysWithoutLti.Value.ToString("#,##0", inv) + "</text>");
+            }
+            if (dpt.PpeCompliance.HasValue)
+            {
+                double v = Math.Max(ppeMin, Math.Min(ppeMax, (double)dpt.PpeCompliance.Value));
+                double py = pt + ph - ph * (v - ppeMin) / (ppeMax - ppeMin);
+                line.Add(cx.ToString("0.#", inv) + "," + py.ToString("0.#", inv));
+            }
+            chart.Append("<text x=\"" + cx.ToString("0.#", inv) + "\" y=\"" + (chh - 10).ToString(inv) + "\" font-size=\"12\" font-weight=\"700\" text-anchor=\"middle\" fill=\"#334155\">" + dpt.Month.ToString("MMM", inv) + "</text>");
+        }
+        if (line.Count > 1)
+        {
+            chart.Append("<polyline points=\"" + string.Join(" ", line) + "\" fill=\"none\" stroke=\"#c00000\" stroke-width=\"2.5\" />");
+        }
+        foreach (var lp in line)
+        {
+            var xy = lp.Split(',');
+            chart.Append("<circle cx=\"" + xy[0] + "\" cy=\"" + xy[1] + "\" r=\"4\" fill=\"#fff\" stroke=\"#c00000\" stroke-width=\"2\" />");
+        }
+        chart.Append("<rect x=\"" + (pl + 10).ToString(inv) + "\" y=\"8\" width=\"14\" height=\"10\" fill=\"#1d2d44\" /><text x=\"" + (pl + 28).ToString(inv) + "\" y=\"17\" font-size=\"11.5\" font-weight=\"700\" fill=\"#334155\">Days Without LTI</text>");
+        chart.Append("<line x1=\"" + (pl + 150).ToString(inv) + "\" x2=\"" + (pl + 172).ToString(inv) + "\" y1=\"13\" y2=\"13\" stroke=\"#c00000\" stroke-width=\"2.5\" /><circle cx=\"" + (pl + 161).ToString(inv) + "\" cy=\"13\" r=\"3.5\" fill=\"#fff\" stroke=\"#c00000\" stroke-width=\"2\" /><text x=\"" + (pl + 178).ToString(inv) + "\" y=\"17\" font-size=\"11.5\" font-weight=\"700\" fill=\"#334155\">PPE Compliance (%)</text>");
+        chart.Append("</svg>");
+    }
+
+    // ---- HSE performance vs targets ----
+    Func<bool?, string> verdict = ok => ok.HasValue ? (ok.Value ? "good" : "bad") : "";
+    var targetRows = new[]
+    {
+        new { Name = "Lost Time Injuries (LTI)", Target = "0", Actual = Model.Show("LostTimeInjuries"), State = verdict(lti.HasValue ? lti.Value == 0 : (bool?)null) },
+        new { Name = "Total Recordable Injuries", Target = "0", Actual = Model.Show("RecordableInjuries"), State = verdict(tri.HasValue ? tri.Value == 0 : (bool?)null) },
+        new { Name = "LTIFR", Target = t.LtifrTarget.HasValue ? "\u2264 " + t.LtifrTarget.Value.ToString("0.##", inv) : "-", Actual = HseReport.Rate(Model.Ltifr), State = HseReport.Status(Model.Ltifr, t.LtifrTarget, true) },
+        new { Name = "Near Miss Reports", Target = "Track", Actual = Model.Show("NearMisses"), State = nearMiss.HasValue ? "good" : "" },
+        new { Name = "Toolbox Talks", Target = "100%", Actual = HseReport.Pct(Model.ToolboxCompliance), State = HseReport.Status(Model.ToolboxCompliance, 100m, false) },
+        new { Name = "Safety Inspections", Target = "100%", Actual = HseReport.Pct(Model.InspectionCompliance), State = HseReport.Status(Model.InspectionCompliance, 100m, false) },
+        new { Name = "Corrective Actions Closed", Target = t.CapaTarget.HasValue ? HseReport.Pct(t.CapaTarget) : "-", Actual = HseReport.Pct(Model.CapaClosure), State = HseReport.Status(Model.CapaClosure, t.CapaTarget, false) },
+        new { Name = "PPE Compliance", Target = t.PpeTarget.HasValue ? HseReport.Pct(t.PpeTarget) : "-", Actual = HseReport.Pct(Model.Value("PpeCompliance")), State = HseReport.Status(Model.Value("PpeCompliance"), t.PpeTarget, false) }
+    };
+    var incidents = new[]
+    {
+        new { Name = "Near Misses", Key = "NearMisses", Icon = "fa fa-exclamation-circle", Color = "#245b80" },
+        new { Name = "Unsafe Conditions", Key = "UnsafeConditions", Icon = "fa fa-exclamation-triangle", Color = "#d4a000" },
+        new { Name = "First Aid Cases", Key = "FirstAidCases", Icon = "fa fa-medkit", Color = "#c00000" },
+        new { Name = "Lost Time Injuries", Key = "LostTimeInjuries", Icon = "fa fa-plus-square", Color = "#c00000" }
+    };
+}
+
+<style>
+    .hd-sheet { background: #fff; border: 1px solid #d5dbe6; box-shadow: 0 2px 10px rgba(0,0,0,.06); width: 100%; overflow: hidden; }
+    .hd-head { display: grid; grid-template-columns: auto 1fr auto; align-items: stretch; background: #1d2d44; color: #fff; }
+    .hd-logo { display: flex; align-items: center; gap: 18px; padding: 14px 22px; }
+    .hd-logo .box { background: #fff; border-radius: 10px; padding: 6px 12px; display: flex; align-items: center; }
+    .hd-logo img { height: 50px; }
+    .hd-logo .bar { width: 3px; align-self: stretch; background: rgba(255,255,255,.6); margin: 6px 0; }
+    .hd-title { padding: 14px 10px; display: flex; flex-direction: column; justify-content: center; }
+    .hd-title h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: .3px; color: #fff; line-height: 1.1; }
+    .hd-title h1 span { color: #ff5a5a; }
+    .hd-title .p { font-size: 13px; font-weight: 700; color: #cbd8f0; margin-top: 4px; letter-spacing: .4px; }
+    .hd-badge { background: #c00000; color: #fff; padding: 14px 34px 14px 46px; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); display: flex; align-items: center; gap: 14px; }
+    .hd-badge b { display: block; font-size: 22px; font-style: italic; font-weight: 900; line-height: 1.05; }
+    .hd-badge small { display: block; font-size: 13px; font-style: italic; font-weight: 800; }
+    .hd-badge i { font-size: 40px; }
+    .hd-banner { background: linear-gradient(180deg, #edf1f6 0%, #f8fafc 100%); padding: 14px 24px; display: flex; justify-content: center; align-items: center; gap: 14px; border-bottom: 1px solid #dbe4f0; }
+    .hd-banner .z { font-size: 38px; font-weight: 900; font-style: italic; color: #c00000; letter-spacing: .5px; text-transform: uppercase; }
+    .hd-banner .z i { color: #1d2d44; margin: 0 2px; }
+    .hd-banner .r { background: #1d2d44; color: #fff; font-size: 28px; font-weight: 900; font-style: italic; padding: 6px 26px; border-radius: 30px; text-transform: uppercase; box-shadow: 0 3px 0 #c00000; }
+    .hd-body { padding: 16px 20px 6px; }
+    .hd-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+    .hd-tile { border: 1px solid #d5dbe6; border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 14px; background: #fff; border-left: 6px solid #1d2d44; }
+    .hd-tile i { font-size: 30px; color: #1d2d44; width: 36px; text-align: center; }
+    .hd-tile .l { font-size: 11.5px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: .3px; }
+    .hd-tile .n { font-size: 30px; font-weight: 900; color: #1d2d44; line-height: 1.1; }
+    .hd-tile.green { border-left-color: #245b80; } .hd-tile.green i, .hd-tile.green .n { color: #245b80; }
+    .hd-tile.red { border-left-color: #c00000; } .hd-tile.red i, .hd-tile.red .n { color: #c00000; }
+    .hd-sec { border: 1px solid #d5dbe6; border-radius: 10px; overflow: hidden; margin-bottom: 16px; background: #fff; }
+    .hd-sec-h { color: #fff; font-size: 20px; font-weight: 800; padding: 8px 16px; display: flex; align-items: center; gap: 10px; }
+    .hd-sec-h i { font-size: 20px; }
+    .hd-sec.blue .hd-sec-h { background: #1d2d44; border-bottom: 3px solid #c00000; }
+    .hd-sec.green .hd-sec-h { background: #245b80; border-bottom: 3px solid #c00000; }
+    .hd-sec.orange .hd-sec-h { background: #c00000; border-bottom: 3px solid #1d2d44; }
+    .hd-sec.orange { border-color: #e8b4b4; }
+    .hd-sec.green { border-color: #b9cfe0; }
+    .hd-row2 { display: grid; grid-template-columns: 5fr 7fr; gap: 16px; }
+    .hd-cells { display: grid; }
+    .hd-cell { border-right: 1px solid #e3e8f0; padding: 10px 6px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 168px; }
+    .hd-cell:last-child { border-right: 0; }
+    .hd-cell .l { font-size: 12.5px; font-weight: 800; color: #1d2d44; min-height: 32px; display: flex; align-items: center; line-height: 1.15; }
+    .hd-cell .n { font-size: 30px; font-weight: 900; color: #1d2d44; margin: 6px 0 4px; line-height: 1.05; }
+    .hd-cell .ic { font-size: 30px; color: #1d2d44; margin: 4px 0; }
+    .hd-cell .s { font-size: 11.5px; font-weight: 800; color: #334155; margin-top: auto; }
+    .hd-cell.good .n { color: #00a046; }
+    .hd-cell.bad .n { color: #c00000; }
+    .hd-cell .ic.red { color: #c00000; }
+    .hd-cell .ic.gold { color: #d4a000; }
+    .hd-cell .ic.green { color: #1f8a3b; }
+    .hd-cell .ic.orange { color: #ef7d1a; }
+    .hd-sec.green .hd-cell .l { color: #245b80; }
+    .hd-sec.orange .hd-cell .l { color: #1d2d44; }
+    .hd-ring { position: relative; width: 72px; height: 72px; margin: 8px 0 4px; }
+    .hd-ring svg { transform: rotate(-90deg); }
+    .hd-ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 900; color: #245b80; }
+    .hd-commit { display: grid; grid-template-columns: 1fr auto; background: #1d2d44; color: #fff; margin-top: 2px; }
+    .hd-commit .c { padding: 14px 24px; }
+    .hd-commit h3 { margin: 0 0 10px; color: #fff; font-size: 24px; font-weight: 900; font-style: italic; }
+    .hd-commit h3 i { margin-right: 8px; color: #ff5a5a; }
+    .hd-commit ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 26px; }
+    .hd-commit li { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .hd-commit li i { color: #fff; background: #c00000; border-radius: 50%; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+    .hd-commit .y { background: #c00000; color: #fff; padding: 16px 36px 16px 60px; clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%); display: flex; flex-direction: column; justify-content: center; text-align: center; max-width: 420px; }
+    .hd-commit .y b { font-size: 26px; font-weight: 900; font-style: italic; line-height: 1.1; }
+    .hd-commit .y span { font-size: 18px; font-weight: 800; font-style: italic; border-bottom: 3px solid #fff; padding-bottom: 2px; align-self: center; }
+    .hd-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 10.5px; color: #64748b; padding: 8px 20px 10px; }
+    .hd-remarks { margin: 0 20px 12px; font-size: 13px; color: #334155; white-space: pre-line; border-left: 4px solid #c00000; background: #f8fafc; padding: 10px 14px; }
+    .hd-empty { background: #fff7e6; border: 1px solid #f5c26b; color: #8a5a00; padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+    .hd-row3 { display: grid; grid-template-columns: 5fr 3fr 4fr; gap: 16px; }
+    .hd-chart { padding: 6px 10px 4px; }
+    .hd-inc { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid #e3e8f0; height: 52px; }
+    .hd-inc:last-child { border-bottom: 0; }
+    .hd-inc i { font-size: 26px; width: 32px; text-align: center; }
+    .hd-inc span { flex: 1; font-size: 14px; font-weight: 700; color: #1d2d44; }
+    .hd-inc b { font-size: 28px; font-weight: 900; color: #1d2d44; min-width: 60px; text-align: right; border-left: 1px solid #e3e8f0; padding-left: 10px; }
+    .hd-tt { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .hd-tt th { background: #eef2f7; color: #1d2d44; font-weight: 800; padding: 7px 10px; text-align: left; border-bottom: 1px solid #d5dbe6; }
+    .hd-tt td { padding: 6px 10px; border-bottom: 1px solid #edf1f6; color: #1d2d44; font-weight: 600; }
+    .hd-tt th.c, .hd-tt td.c { text-align: center; }
+    .hd-ok { color: #00a046; font-size: 18px; }
+    .hd-no { color: #c00000; font-size: 18px; }
+    .hd-na { color: #94a3b8; font-weight: 800; }
+    .hd-row4 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
+    .hd-focus { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 10px 18px; gap: 18px; }
+    .hd-focus ul { list-style: none; margin: 0; padding: 0; }
+    .hd-focus li { font-size: 14px; font-weight: 700; color: #1d2d44; padding: 3px 0; display: flex; align-items: center; gap: 10px; }
+    .hd-focus li i { color: #00a046; font-size: 17px; }
+    .hd-together { border-left: 3px solid #1d2d44; padding: 4px 0 4px 20px; font-style: italic; font-weight: 900; color: #1d2d44; line-height: 1.1; }
+    .hd-together .a { font-size: 30px; }
+    .hd-together .a span { color: #c00000; font-size: 36px; }
+    .hd-together .b { font-size: 21px; border-bottom: 3px solid #c00000; padding-bottom: 4px; display: inline-block; }
+    .hd-pledge { background: linear-gradient(110deg, #1d2d44 0%, #1d2d44 55%, #245b80 100%); color: #fff; position: relative; overflow: hidden; display: grid; grid-template-columns: 1.2fr 1fr; }
+    .hd-pledge .hd-sec-h { background: transparent; border-bottom: 0; }
+    .hd-pledge p { margin: 0; padding: 0 18px 14px; font-size: 16px; font-weight: 600; line-height: 1.45; color: #fff; }
+    .hd-pledge .art { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 10px; padding: 10px 14px 0; }
+    .hd-pledge .art .crew { font-size: 74px; color: rgba(255,255,255,.22); line-height: 1; }
+    .hd-pledge .art .vest { background: #c00000; color: #fff; font-weight: 900; font-size: 20px; text-align: center; line-height: 1.05; padding: 12px 18px; border-radius: 10px 10px 0 0; border: 3px solid #fff; border-bottom: 0; box-shadow: 0 0 0 4px rgba(192,0,0,.25); }
+    .hd-pledge .art .vest i { display: block; font-size: 30px; margin-bottom: 6px; }
+    /* Compact copy used by the one-page print frame (same as the print rules below) */
+    .hd-print .hd-sheet { border: 0; break-inside: avoid; page-break-inside: avoid; }
+    .hd-print .hd-logo { padding: 8px 18px; }.hd-print .hd-logo img { height: 42px; }
+    .hd-print .hd-title { padding: 8px 10px; }.hd-print .hd-title h1 { font-size: 30px; }
+    .hd-print .hd-badge { padding: 8px 30px 8px 44px; }.hd-print .hd-badge b { font-size: 20px; }.hd-print .hd-badge i { font-size: 32px; }
+    .hd-print .hd-banner { padding: 6px 20px; }.hd-print .hd-banner .z { font-size: 30px; }.hd-print .hd-banner .r { font-size: 22px; padding: 4px 22px; }
+    .hd-print .hd-body { padding: 10px 16px 0; }
+    .hd-print .hd-strip { margin-bottom: 10px; gap: 10px; }
+    .hd-print .hd-tile { padding: 7px 14px; }.hd-print .hd-tile i { font-size: 24px; }.hd-print .hd-tile .n { font-size: 26px; }
+    .hd-print .hd-sec { margin-bottom: 10px; }
+    .hd-print .hd-sec-h { font-size: 17px; padding: 5px 14px; }
+    .hd-print .hd-cell { min-height: 116px; padding: 5px 4px 7px; }
+    .hd-print .hd-cell .l { min-height: 28px; font-size: 12px; }
+    .hd-print .hd-cell .n { font-size: 26px; margin: 2px 0; }
+    .hd-print .hd-cell .ic { font-size: 22px; margin: 2px 0; }
+    .hd-print .hd-ring { width: 60px; height: 60px; margin: 2px 0; }
+    .hd-print .hd-ring svg { width: 60px; height: 60px; }
+    .hd-print .hd-ring b { font-size: 15px; }
+    .hd-print .hd-chart { padding: 2px 8px 0; }
+    .hd-print .hd-chart svg { max-height: 215px; }
+    .hd-print .hd-inc { height: 41px; }.hd-print .hd-inc i { font-size: 22px; }.hd-print .hd-inc b { font-size: 24px; }
+    .hd-print .hd-tt th { padding: 4px 10px; }.hd-print .hd-tt td { padding: 3px 10px; }
+    .hd-print .hd-commit .c { padding: 8px 20px; }.hd-print .hd-commit h3 { font-size: 20px; margin-bottom: 6px; }
+    .hd-print .hd-commit .y { padding: 8px 30px 8px 54px; }.hd-print .hd-commit .y b { font-size: 22px; }.hd-print .hd-commit .y span { font-size: 15px; }
+    .hd-print .hd-remarks { margin: 0 16px 8px; padding: 6px 12px; }
+    .hd-print .hd-row4 { margin-bottom: 8px; }
+    .hd-print .hd-focus { padding: 6px 16px; }.hd-print .hd-focus li { font-size: 13px; padding: 1px 0; }
+    .hd-print .hd-together .a { font-size: 26px; }.hd-print .hd-together .a span { font-size: 30px; }.hd-print .hd-together .b { font-size: 18px; }
+    .hd-print .hd-pledge p { font-size: 14px; padding-bottom: 8px; }.hd-print .hd-pledge .art .crew { font-size: 60px; }.hd-print .hd-pledge .art .vest { font-size: 17px; padding: 8px 14px; }
+    .hd-print .hd-foot { padding: 5px 16px 6px; }
+    @@media (max-width: 1200px) { .hd-row4, .hd-pledge, .hd-focus { grid-template-columns: 1fr; } }
+    @@media (max-width: 1200px) { .hd-row3 { grid-template-columns: 1fr; } }
+    @@media (max-width: 1200px) {
+        .hd-strip { grid-template-columns: repeat(2, 1fr); }
+        .hd-row2 { grid-template-columns: 1fr; }
+        .hd-cells { grid-template-columns: repeat(3, 1fr) !important; }
+        .hd-head { grid-template-columns: 1fr; }
+        .hd-badge, .hd-commit .y { clip-path: none; }
+        .hd-commit { grid-template-columns: 1fr; }
+    }
+    @@media print {
+        .hd-sheet { box-shadow: none; }
+        .hd-strip { grid-template-columns: repeat(5, 1fr) !important; }
+        .hd-row2 { grid-template-columns: 5fr 7fr !important; }
+        .hd-row3 { grid-template-columns: 5fr 3fr 4fr !important; }
+        .hd-row4 { grid-template-columns: 1fr 1fr !important; }
+        .hd-pledge { grid-template-columns: 1.2fr 1fr !important; }
+        .hd-focus { grid-template-columns: 1fr auto !important; }
+        .hd-cells.c6 { grid-template-columns: repeat(6, 1fr) !important; }
+        .hd-cells.c9 { grid-template-columns: repeat(9, 1fr) !important; }
+        .hd-head { grid-template-columns: auto 1fr auto !important; }
+        .hd-commit { grid-template-columns: 1fr auto !important; }
+        .hd-badge { clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%) !important; }
+        .hd-commit .y { clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%) !important; }
+        /* One A4 landscape page: compact spacing and a smaller zoom */
+        .hs-wrap { width: 1630px !important; zoom: .645 !important; }
+        .hd-sheet { border: 0; break-inside: avoid; page-break-inside: avoid; }
+        .hd-logo { padding: 8px 18px; } .hd-logo img { height: 42px; }
+        .hd-title { padding: 8px 10px; } .hd-title h1 { font-size: 30px; }
+        .hd-badge { padding: 8px 30px 8px 44px; } .hd-badge b { font-size: 20px; } .hd-badge i { font-size: 32px; }
+        .hd-banner { padding: 6px 20px; } .hd-banner .z { font-size: 30px; } .hd-banner .r { font-size: 22px; padding: 4px 22px; }
+        .hd-body { padding: 10px 16px 0; }
+        .hd-strip { margin-bottom: 10px; gap: 10px; }
+        .hd-tile { padding: 7px 14px; } .hd-tile i { font-size: 24px; } .hd-tile .n { font-size: 26px; }
+        .hd-sec { margin-bottom: 10px; }
+        .hd-sec-h { font-size: 17px; padding: 5px 14px; }
+        .hd-cell { min-height: 116px; padding: 5px 4px 7px; }
+        .hd-cell .l { min-height: 28px; font-size: 12px; }
+        .hd-cell .n { font-size: 26px; margin: 2px 0; }
+        .hd-cell .ic { font-size: 22px; margin: 2px 0; }
+        .hd-ring { width: 60px; height: 60px; margin: 2px 0; }
+        .hd-ring svg { width: 60px; height: 60px; }
+        .hd-ring b { font-size: 15px; }
+        .hd-chart { padding: 2px 8px 0; }
+        .hd-chart svg { max-height: 215px; }
+        .hd-inc { height: 41px; } .hd-inc i { font-size: 22px; } .hd-inc b { font-size: 24px; }
+        .hd-tt th { padding: 4px 10px; } .hd-tt td { padding: 3px 10px; }
+        .hd-commit .c { padding: 8px 20px; } .hd-commit h3 { font-size: 20px; margin-bottom: 6px; }
+        .hd-commit .y { padding: 8px 30px 8px 54px; } .hd-commit .y b { font-size: 22px; } .hd-commit .y span { font-size: 15px; }
+        .hd-remarks { margin: 0 16px 8px; padding: 6px 12px; }
+        .hd-row4 { margin-bottom: 8px; }
+        .hd-focus { padding: 6px 16px; } .hd-focus li { font-size: 13px; padding: 1px 0; }
+        .hd-together .a { font-size: 26px; } .hd-together .a span { font-size: 30px; } .hd-together .b { font-size: 18px; }
+        .hd-pledge p { font-size: 14px; padding-bottom: 8px; } .hd-pledge .art .crew { font-size: 60px; } .hd-pledge .art .vest { font-size: 17px; padding: 8px 14px; }
+        .hd-foot { padding: 5px 16px 6px; }
+    }
+</style>
+
+<div class="xp-contentbar hs-wrap">
+    @Html.Partial("~/Views/Security/Hse/_HseNav.cshtml")
+
+    <form method="get" action="@Url.Action("HseDashboard", "Security")" class="hs-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int y = thisYear + 1; y >= 2025; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture))</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Show</label>
+            <select name="mode">
+                <option value="MONTH" selected="@(Model.Mode == "MONTH" ? "selected" : null)">Selected month</option>
+                <option value="YTD" selected="@(Model.Mode == "YTD" ? "selected" : null)">Year to date</option>
+            </select>
+        </div>
+        <button type="submit" class="hs-btn">Show</button>
+        <button type="button" class="hs-btn hs-btn-light" onclick="hsePrint()"><i class="fa fa-print"></i> Print / PDF</button>
+    </form>
+
+    @if (!Model.HasData)
+    {
+        <div class="hd-empty">
+            No HSE figures have been entered for @Model.PeriodText yet.
+            <a href="@Url.Action("HseInput", "Security", new { year = Model.Year, month = Model.Month })">Enter them on the Monthly Input page.</a>
+        </div>
+    }
+
+    <div class="hd-sheet">
+        <div class="hd-head">
+            <div class="hd-logo">
+                <div class="box"><img src="@Url.Content("~/assets/images/logo.png")" alt="Solb Steel" /></div>
+                <div class="bar"></div>
+            </div>
+            <div class="hd-title">
+                <h1>HSE Performance Dashboard <span>@Model.Year</span></h1>
+                <div class="p">@Model.PeriodText</div>
+            </div>
+            <div class="hd-badge">
+                <div>
+                    <b>Safety First</b>
+                    <small>Always. Everywhere.</small>
+                </div>
+                <i class="fa fa-shield"></i>
+            </div>
+        </div>
+
+        <div class="hd-banner">
+            <div class="z">@sloganLeft</div>
+            @if (sloganRight.Length > 0)
+            {
+                <div class="r">@sloganRight</div>
+            }
+        </div>
+
+        <div class="hd-body">
+            <!-- 1. Top KPI strip -->
+            <div class="hd-strip">
+                <div class="hd-tile">
+                    <i class="fa fa-users"></i>
+                    <div><div class="l">Total Manpower</div><div class="n">@Model.Show("Manpower")</div></div>
+                </div>
+                <div class="hd-tile">
+                    <i class="fa fa-clock-o"></i>
+                    <div><div class="l">Total Manhours</div><div class="n">@Model.Show("TotalManhours")</div></div>
+                </div>
+                <div class="hd-tile green">
+                    <i class="fa fa-check-circle"></i>
+                    <div><div class="l">Safe Manhours</div><div class="n">@Model.Show("SafeManhours")</div></div>
+                </div>
+                <div class="hd-tile green">
+                    <i class="fa fa-calendar-check-o"></i>
+                    <div><div class="l">Days Without LTI</div><div class="n">@daysText</div></div>
+                </div>
+                <div class="hd-tile @((Model.Value("NcrOpen") ?? 0) > 0 ? "red" : "")">
+                    <i class="fa fa-file-text-o"></i>
+                    <div><div class="l">NCR Open</div><div class="n">@Model.Show("NcrOpen")</div></div>
+                </div>
+            </div>
+
+            <div class="hd-row2">
+                <!-- 2. HSE Performance KPIs -->
+                <div class="hd-sec blue">
+                    <div class="hd-sec-h"><i class="fa fa-line-chart"></i> HSE Performance KPIs</div>
+                    <div class="hd-cells c6" style="grid-template-columns: repeat(6, 1fr);">
+                        <div class="hd-cell @HseReport.Status(Model.Ltifr, t.LtifrTarget, true)">
+                            <div class="l">LTIFR</div>
+                            <div class="n">@HseReport.Rate(Model.Ltifr)</div>
+                            <i class="fa fa-user ic"></i>
+                            <div class="s">@targetMax(t.LtifrTarget)</div>
+                        </div>
+                        <div class="hd-cell @HseReport.Status(Model.Trifr, t.TrifrTarget, true)">
+                            <div class="l">TRIFR</div>
+                            <div class="n">@HseReport.Rate(Model.Trifr)</div>
+                            <i class="fa fa-users ic"></i>
+                            <div class="s">@targetMax(t.TrifrTarget)</div>
+                        </div>
+                        <div class="hd-cell @(tri.HasValue ? (tri.Value > 0 ? "bad" : "good") : "")">
+                            <div class="l">Total Recordable Injuries</div>
+                            <div class="n">@Model.Show("RecordableInjuries")</div>
+                            <i class="fa fa-medkit ic red"></i>
+                        </div>
+                        <div class="hd-cell @(lti.HasValue ? (lti.Value > 0 ? "bad" : "good") : "")">
+                            <div class="l">Lost Time Injuries</div>
+                            <div class="n">@Model.Show("LostTimeInjuries")</div>
+                            <i class="fa fa-bed ic"></i>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Days Without LTI</div>
+                            <div class="n">@daysText</div>
+                            <i class="fa fa-calendar-check-o ic"></i>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Workforce Strength</div>
+                            <div class="n">@Model.Show("Manpower")</div>
+                            <i class="fa fa-id-badge ic"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Safety Activities -->
+                <div class="hd-sec green">
+                    <div class="hd-sec-h"><i class="fa fa-check-square"></i> Safety Activities</div>
+                    <div class="hd-cells c9" style="grid-template-columns: repeat(9, 1fr);">
+                        <div class="hd-cell">
+                            <div class="l">Safety Campaigns</div>
+                            <i class="fa fa-bullhorn ic"></i>
+                            <div class="n">@Model.Show("SafetyCampaigns")</div>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Toolbox Talks</div>
+                            <i class="fa fa-comments ic"></i>
+                            <div class="n">@Model.Show("ToolboxTalks")</div>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Safety Inspections</div>
+                            <i class="fa fa-clipboard ic"></i>
+                            <div class="n">@Model.Show("SafetyInspections")</div>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Safety Observations</div>
+                            <i class="fa fa-eye ic"></i>
+                            <div class="n">@Model.Show("SafetyObservations")</div>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Near Misses</div>
+                            <i class="fa fa-exclamation-triangle ic red"></i>
+                            <div class="n">@Model.Show("NearMisses")</div>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Safety Walkthroughs</div>
+                            <i class="fa fa-street-view ic"></i>
+                            <div class="n">@Model.Show("SafetyWalkthroughs")</div>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">CAPA Closure %</div>
+                            <div class="hd-ring">
+                                <svg width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="26" fill="none" stroke="#e5e7eb" stroke-width="9" /><circle cx="36" cy="36" r="26" fill="none" stroke="#245b80" stroke-width="9" stroke-dasharray="@ring(Model.CapaClosure)" /></svg>
+                                <b>@HseReport.Pct(Model.CapaClosure)</b>
+                            </div>
+                            <div class="s">@Model.Show("CapaClosed") of @Model.Show("CapaRaised")</div>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Incident Investigation Closure %</div>
+                            <div class="hd-ring">
+                                <svg width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="26" fill="none" stroke="#e5e7eb" stroke-width="9" /><circle cx="36" cy="36" r="26" fill="none" stroke="#245b80" stroke-width="9" stroke-dasharray="@ring(Model.InvestigationClosure)" /></svg>
+                                <b>@HseReport.Pct(Model.InvestigationClosure)</b>
+                            </div>
+                            <div class="s">@Model.Show("InvestigationsClosed") of @Model.Show("IncidentsReported")</div>
+                        </div>
+                        <div class="hd-cell">
+                            <div class="l">Quarterly SCORE Based Inspection</div>
+                            <i class="fa fa-trophy ic gold"></i>
+                            <div class="n">@(Model.ScoreQuarter ?? "-")</div>
+                            <div class="s">@Model.ScoreStatus</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. EHSS Performance -->
+            <div class="hd-sec orange">
+                <div class="hd-sec-h"><i class="fa fa-bar-chart"></i> EHSS Performance</div>
+                <div class="hd-cells c6" style="grid-template-columns: repeat(6, 1fr);">
+                    <div class="hd-cell @HseReport.Status(Model.Value("PpeCompliance"), t.PpeTarget, false)">
+                        <div class="l">PPE Compliance</div>
+                        <i class="fa fa-shield ic gold"></i>
+                        <div class="n">@HseReport.Pct(Model.Value("PpeCompliance"))</div>
+                        <div class="s">@targetMin(t.PpeTarget)</div>
+                    </div>
+                    <div class="hd-cell @HseReport.Status(Model.Value("TrainingCompliance"), t.TrainingTarget, false)">
+                        <div class="l">Training Compliance</div>
+                        <i class="fa fa-graduation-cap ic"></i>
+                        <div class="n">@HseReport.Pct(Model.Value("TrainingCompliance"))</div>
+                        <div class="s">@targetMin(t.TrainingTarget)</div>
+                    </div>
+                    <div class="hd-cell">
+                        <div class="l">Emergency Drills</div>
+                        <i class="fa fa-bell ic red"></i>
+                        <div class="n">@Model.Show("EmergencyDrills")</div>
+                    </div>
+                    <div class="hd-cell @HseReport.Status(medical, t.MedicalTarget, false)">
+                        <div class="l">Medical Examinations</div>
+                        <i class="fa fa-stethoscope ic"></i>
+                        <div class="n">@medicalText</div>
+                    </div>
+                    <div class="hd-cell @(violations.HasValue && violations.Value > 0 ? "bad" : "")">
+                        <div class="l">Safety Violations Issued</div>
+                        <i class="fa fa-exclamation-triangle ic red"></i>
+                        <div class="n">@Model.Show("SafetyViolations")</div>
+                    </div>
+                    <div class="hd-cell @(Model.AuditClosure.HasValue ? (Model.AuditClosure.Value >= 100 ? "good" : "") : "")">
+                        <div class="l">Audit Findings &amp; Closure</div>
+                        <i class="fa fa-check-square-o ic"></i>
+                        <div class="n">@HseReport.Pct(Model.AuditClosure)</div>
+                        <div class="s">@(auditFindings.HasValue ? HseReport.Number(auditClosed) + " of " + HseReport.Number(auditFindings) + " closed" : "")</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trends, incident classification and targets -->
+            <div class="hd-row3">
+                <div class="hd-sec blue">
+                    <div class="hd-sec-h"><i class="fa fa-bar-chart"></i> Safety Performance Trend</div>
+                    <div class="hd-chart">@Html.Raw(chart.ToString())</div>
+                </div>
+                <div class="hd-sec blue">
+                    <div class="hd-sec-h"><i class="fa fa-list-alt"></i> Incident Classification</div>
+                    @foreach (var inc in incidents)
+                    {
+                        <div class="hd-inc">
+                            <i class="@inc.Icon" style="color:@inc.Color"></i>
+                            <span>@inc.Name</span>
+                            <b>@Model.Show(inc.Key)</b>
+                        </div>
+                    }
+                </div>
+                <div class="hd-sec blue">
+                    <div class="hd-sec-h"><i class="fa fa-bullseye"></i> HSE Performance vs Targets</div>
+                    <table class="hd-tt">
+                        <thead>
+                            <tr><th>Indicator</th><th class="c">Target</th><th class="c">Actual</th><th class="c">Status</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in targetRows)
+                            {
+                                <tr>
+                                    <td>@row.Name</td>
+                                    <td class="c">@row.Target</td>
+                                    <td class="c">@row.Actual</td>
+                                    <td class="c">
+                                        @if (row.State == "good")
+                                        {
+                                            <i class="fa fa-check-circle hd-ok"></i>
+                                        }
+                                        else if (row.State == "bad")
+                                        {
+                                            <i class="fa fa-times-circle hd-no"></i>
+                                        }
+                                        else
+                                        {
+                                            <span class="hd-na">-</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Key focus areas and commitment -->
+            <div class="hd-row4">
+                <div class="hd-sec blue" style="margin-bottom:0">
+                    <div class="hd-sec-h"><i class="fa fa-cog"></i> Our Key Focus Areas</div>
+                    <div class="hd-focus">
+                        <ul>
+                            @foreach (var area in focusAreas)
+                            {
+                                <li><i class="fa fa-check-circle"></i> @area</li>
+                            }
+                        </ul>
+                        <div class="hd-together">
+                            <div class="a">Together</div>
+                            <div class="a">for a <span>Zero</span></div>
+                            <div class="b">Harm Workplace</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="hd-sec hd-pledge" style="margin-bottom:0">
+                    <div>
+                        <div class="hd-sec-h"><i class="fa fa-handshake-o"></i> Our Commitment</div>
+                        <p>A safe workplace is a shared responsibility. Let's keep working safely, looking out for one another, and preventing incidents.</p>
+                    </div>
+                    <div class="art">
+                        <i class="fa fa-users crew"></i>
+                        <div class="vest"><i class="fa fa-shield"></i>SAFETY<br />FIRST</div>
+                        <i class="fa fa-user crew"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Remarks))
+        {
+            <div class="hd-remarks">@Model.Remarks</div>
+        }
+
+        <!-- 5. Commitment -->
+        <div class="hd-commit">
+            <div class="c">
+                <h3><i class="fa fa-star"></i>@commitYear Safety Commitment</h3>
+                <ul>
+                    <li><i class="fa fa-check"></i> Identify Risks</li>
+                    <li><i class="fa fa-check"></i> Control Hazards</li>
+                    <li><i class="fa fa-check"></i> Prevent Incidents</li>
+                    <li><i class="fa fa-check"></i> Work Safe</li>
+                    <li><i class="fa fa-check"></i> Go Home Safe</li>
+                </ul>
+            </div>
+            <div class="y">
+                <b>@(sloganLeft + (sloganRight.Length > 0 ? " \u2013" : ""))</b>
+                @if (sloganRight.Length > 0)
+                {
+                    <span>@sloganRight</span>
+                }
+            </div>
+        </div>
+
+        <div class="hd-foot">
+            <span></span>
+            <span>Source: EHSS HSE monthly input &middot; Months with data: @Model.MonthsWithData</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Prints only the dashboard sheet on one A4 landscape page: the sheet is copied into a hidden frame
+    // at a fixed design width and zoomed so it fills the printable width and fits the page height.
+    function hsePrint() {
+        var sheet = document.querySelector('.hd-sheet');
+        if (!sheet) { window.print(); return; }
+        var head = '';
+        document.querySelectorAll('link[rel="stylesheet"]').forEach(function (l) { head += '<link rel="stylesheet" href="' + l.href + '">'; });
+        document.querySelectorAll('style').forEach(function (s) { head += '<style>' + s.textContent + '</style>'; });
+        head += '<style>@@page { size: A4 landscape; margin: 6mm; } html, body { margin: 0; padding: 0; background: #fff; }'
+              + ' * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }'
+              + ' #hdRoot { width: 1600px; } #hdRoot .hd-sheet { border: 0; box-shadow: none; }'
+              + ' #hdMeasure { position: absolute; left: 0; top: 0; width: 284mm; height: 196mm; visibility: hidden; }</style>';
+        var old = document.getElementById('hdPrintFrame');
+        if (old) { old.parentNode.removeChild(old); }
+        var frame = document.createElement('iframe');
+        frame.id = 'hdPrintFrame';
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:1600px;height:1200px;border:0;';
+        document.body.appendChild(frame);
+        var doc = frame.contentWindow.document;
+        doc.open();
+        doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + document.title + '</title>' + head + '</head><body>'
+            + '<div id="hdMeasure"></div><div id="hdRoot" class="hd-print">' + sheet.outerHTML + '</div></body></html>');
+        doc.close();
+        var printed = false;
+        function go() {
+            if (printed) { return; }
+            printed = true;
+            var root = doc.getElementById('hdRoot');
+            var box = doc.getElementById('hdMeasure');
+            root.style.zoom = 1;
+            var z = Math.min(box.offsetWidth / root.offsetWidth, box.offsetHeight / root.offsetHeight);
+            root.style.zoom = Math.min(1, z).toFixed(4);
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+        }
+        frame.onload = function () { setTimeout(go, 150); };
+        setTimeout(go, 2500);
+    }
+    // Ctrl+P on this page uses the same one-page print.
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); hsePrint(); }
+    });
+</script>

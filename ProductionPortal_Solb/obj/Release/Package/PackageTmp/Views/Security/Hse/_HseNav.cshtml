@@ -1,0 +1,41 @@
+﻿@{
+    string active = ViewBag.HsePage as string ?? "";
+    int navYear = ViewBag.Year is int ? (int)ViewBag.Year : DateTime.UtcNow.AddHours(3).Year;
+    int navMonth = ViewBag.Month is int ? (int)ViewBag.Month : DateTime.UtcNow.AddHours(3).Month;
+}
+<style>
+    .hs-wrap { padding-top: 85px !important; padding-bottom: 50px; }
+    .hs-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; }
+    .hs-tabs a { padding: 8px 14px; font-weight: 700; font-size: 13px; color: #475569 !important; text-decoration: none !important; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+    .hs-tabs a.active { color: #c00000 !important; border-bottom-color: #c00000; }
+    .hs-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+    .hs-filter label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin: 0 0 3px; }
+    .hs-filter select { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600; }
+    .hs-btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #1d2d44; background: #1d2d44; color: #fff !important; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; text-decoration: none !important; cursor: pointer; }
+    .hs-btn:hover { opacity: .92; }
+    .hs-btn-light { background: #fff; color: #1d2d44 !important; }
+    .hs-msg { padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+    .hs-ok { background: #ecfdf3; border: 1px solid #86efac; color: #166534; }
+    .hs-err { background: #fdecec; border: 1px solid #f2a3a3; color: #9b1c1c; }
+    @@media print {
+        @@page { size: A4 landscape; margin: 6mm; }
+        html, body, .xp-main, .xp-rightbar, .xp-contentbar { background: #fff !important; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        .xp-leftbar, .xp-topbar, .xp-footerbar, .xp-breadcrumbbar, #portalLoadBar { display: none !important; }
+        .xp-rightbar { margin: 0 !important; padding: 0 !important; }
+        .hs-wrap { padding: 0 !important; margin: 0 !important; width: 1500px !important; max-width: none !important; zoom: .71; }
+        .hs-tabs, .hs-filter, .hs-noprint, .hi-save, .hd-empty { display: none !important; }
+    }
+</style>
+<div class="hs-tabs hs-noprint">
+    <a href="@Url.Action("HseDashboard", "Security", new { year = navYear, month = navMonth })" class="@(active == "Dashboard" ? "active" : "")">Dashboard</a>
+    <a href="@Url.Action("HseInput", "Security", new { year = navYear, month = navMonth })" class="@(active == "Input" ? "active" : "")">Monthly Input</a>
+</div>
+@if (TempData["HseMessage"] != null)
+{
+    <div class="hs-msg hs-ok">@TempData["HseMessage"]</div>
+}
+@if (TempData["HseError"] != null)
+{
+    <div class="hs-msg hs-err">@TempData["HseError"]</div>
+}

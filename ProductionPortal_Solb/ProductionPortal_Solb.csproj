@@ -629,6 +629,7 @@
     <Compile Include="Controllers\RollingMillController.cs" />
     <Compile Include="Controllers\ScrapyardController.cs" />
     <Compile Include="Controllers\SecurityController.cs" />
+    <Compile Include="Controllers\PlanningController.cs" />
     <Compile Include="Controllers\StockController.cs" />
     <Compile Include="Controllers\SupplyChainController.cs" />
     <Compile Include="Controllers\UserController.cs" />
@@ -2643,6 +2644,15 @@
     <Content Include="Views\Security\Gate\GateDashboard.cshtml" />
     <Content Include="Views\Security\Gate\GateInput.cshtml" />
     <Content Include="Views\Security\Hse\_HseNav.cshtml" />
+    <Content Include="Views\Planning\_PlanTheme.cshtml" />
+    <Content Include="Views\Planning\_PlanPrint.cshtml" />
+    <Content Include="Views\Planning\PlanningSetupMissing.cshtml" />
+    <Content Include="Views\Planning\ProductionDashboard.cshtml" />
+    <Content Include="Views\Planning\ProductionPlanInput.cshtml" />
+    <Content Include="Views\Planning\RawMaterialDashboard.cshtml" />
+    <Content Include="Views\Planning\RawMaterialInput.cshtml" />
+    <Content Include="Views\Planning\CommercialDashboard.cshtml" />
+    <Content Include="Views\Planning\CommercialInput.cshtml" />
     <Content Include="Views\Security\Hse\HseSetupMissing.cshtml" />
     <Content Include="Views\Security\Hse\HseDashboard.cshtml" />
     <Content Include="Views\Security\Hse\HseInput.cshtml" />

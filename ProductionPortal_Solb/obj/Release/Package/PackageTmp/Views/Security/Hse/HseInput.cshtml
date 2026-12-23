@@ -1,0 +1,220 @@
+﻿@model BAL.Repositories.HseMonth
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "HSE Performance - Input";
+    ViewBag.HsePage = "Input";
+    ViewBag.Year = Model.Year;
+    ViewBag.Month = Model.Month;
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    string monthName = new DateTime(Model.Year, Model.Month, 1).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    var months = ViewBag.YearMonths as List<HseMonth> ?? new List<HseMonth>();
+    var target = ViewBag.HseTarget as HseTarget ?? new HseTarget { Year = Model.Year };
+    var groups = new[]
+    {
+        new { Key = "Workforce", Title = "Workforce, man-hours & NCR" },
+        new { Key = "Injuries", Title = "Injuries" },
+        new { Key = "Activities", Title = "Safety activities" },
+        new { Key = "Ehss", Title = "EHSS performance" }
+    };
+    Func<decimal?, string> inputValue = v => v.HasValue ? v.Value.ToString("0.##", CultureInfo.InvariantCulture) : "";
+    var targetFields = new[]
+    {
+        new { Name = "T_RateBaseHours", Label = "LTIFR / TRIFR per man-hours", Value = target.RateBaseHours, Hint = "e.g. 1000000 or 200000" },
+        new { Name = "T_LtifrTarget", Label = "LTIFR target (max)", Value = target.LtifrTarget, Hint = "" },
+        new { Name = "T_TrifrTarget", Label = "TRIFR target (max)", Value = target.TrifrTarget, Hint = "" },
+        new { Name = "T_PpeTarget", Label = "PPE compliance target %", Value = target.PpeTarget, Hint = "" },
+        new { Name = "T_TrainingTarget", Label = "Training compliance target %", Value = target.TrainingTarget, Hint = "" },
+        new { Name = "T_CapaTarget", Label = "CAPA closure target %", Value = target.CapaTarget, Hint = "" },
+        new { Name = "T_InvestigationTarget", Label = "Investigation closure target %", Value = target.InvestigationTarget, Hint = "" },
+        new { Name = "T_MedicalTarget", Label = "Medical examinations target (year)", Value = target.MedicalTarget, Hint = "" }
+    };
+}
+
+<style>
+    .hi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
+    .hi-title { background: #1d2d44; border-bottom: 3px solid #c00000; color: #fff; font-weight: 800; padding: 9px 14px; font-size: 13px; text-transform: uppercase; }
+    .hi-body { padding: 14px; }
+    .hi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+    .hi-field label { display: block; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 3px; }
+    .hi-field input, .hi-field textarea, .hi-field select { width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 9px; font-size: 14px; }
+    .hi-field input, .hi-field select { font-weight: 700; height: 36px; }
+    .hi-field small { display: block; color: #64748b; font-size: 11px; margin-top: 3px; }
+    .hi-save { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex; justify-content: flex-end; gap: 8px; z-index: 2; }
+    .hi-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .hi-table th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; color: #475569; padding: 7px 6px; border: 1px solid #e2e8f0; text-align: center; }
+    .hi-table td { padding: 6px; border: 1px solid #edf2f7; text-align: center; }
+    .hi-table td.l, .hi-table th.l { text-align: left; }
+    .hi-sel { background: #eef4fb; }
+</style>
+
+<div class="xp-contentbar hs-wrap">
+    @Html.Partial("~/Views/Security/Hse/_HseNav.cshtml")
+
+    <form method="get" action="@Url.Action("HseInput", "Security")" class="hs-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int y = thisYear + 1; y >= 2025; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture))</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="hs-btn">Open</button>
+    </form>
+
+    <h3 style="font-weight:800;color:#1d2d44;margin:0 0 4px">HSE Performance - @monthName</h3>
+    <p style="color:#64748b;margin-bottom:14px">
+        @(Model.Exists ? "Last saved by " + (Model.UpdatedBy ?? "-") + (Model.UpdatedDate.HasValue ? " on " + Model.UpdatedDate.Value.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture) : "") + "." : "No figures saved for this month yet.")
+        Enter the figures for this month only. Leave a box empty if it was not recorded.
+        LTIFR, TRIFR and the closure percentages are calculated on the dashboard.
+    </p>
+
+    <form method="post" action="@Url.Action("HseSave", "Security")">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="year" value="@Model.Year" />
+        <input type="hidden" name="month" value="@Model.Month" />
+
+        @foreach (var group in groups)
+        {
+            <div class="hi-card">
+                <div class="hi-title">@group.Title</div>
+                <div class="hi-body">
+                    <div class="hi-grid">
+                        @foreach (var field in HsePerformanceRepository.Fields.Where(f => f.Group == group.Key))
+                        {
+                            <div class="hi-field">
+                                <label for="@field.Key">@field.Label</label>
+                                <input type="number" min="0" max="@(field.Percent ? "100" : null)" step="@(field.Percent || field.Key.EndsWith("Manhours") ? "0.01" : "1")"
+                                       id="@field.Key" name="@field.Key" value="@inputValue(Model.Get(field.Key))" />
+                                @if (!string.IsNullOrEmpty(field.Hint))
+                                {
+                                    <small>@field.Hint</small>
+                                }
+                            </div>
+                        }
+                        @if (group.Key == "Workforce")
+                        {
+                            <div class="hi-field">
+                                <label for="LastLtiDate">Last LTI date (if any)</label>
+                                <input type="date" id="LastLtiDate" name="LastLtiDate" value="@(Model.LastLtiDate.HasValue ? Model.LastLtiDate.Value.ToString("yyyy-MM-dd") : "")" />
+                                <small>Days without LTI are counted from this date.</small>
+                            </div>
+                        }
+                        @if (group.Key == "Activities")
+                        {
+                            <div class="hi-field">
+                                <label for="ScoreInspection">Quarterly SCORE based inspection</label>
+                                <select id="ScoreInspection" name="ScoreInspection">
+                                    <option value="">- not entered -</option>
+                                    @foreach (var status in HsePerformanceRepository.ScoreStatuses)
+                                    {
+                                        <option value="@status" selected="@(string.Equals(Model.ScoreInspection, status, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@status</option>
+                                    }
+                                </select>
+                                <small>Quarter is taken from this month (Q@((Model.Month - 1) / 3 + 1)).</small>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="hi-card">
+            <div class="hi-title">@Model.Year targets &amp; commitment (whole year)</div>
+            <div class="hi-body">
+                <div class="hi-grid">
+                    @foreach (var tf in targetFields)
+                    {
+                        <div class="hi-field">
+                            <label for="@tf.Name">@tf.Label</label>
+                            <input type="number" min="0" step="0.01" id="@tf.Name" name="@tf.Name" value="@inputValue(tf.Value)" />
+                            @if (tf.Hint.Length > 0)
+                            {
+                                <small>@tf.Hint</small>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="hi-field" style="margin-top:12px">
+                    <label for="T_Commitment">Commitment slogan</label>
+                    <input type="text" id="T_Commitment" name="T_Commitment" maxlength="200" style="font-weight:600" value="@target.CommitmentText" />
+                </div>
+            </div>
+        </div>
+
+        <div class="hi-card">
+            <div class="hi-title">Remarks</div>
+            <div class="hi-body">
+                <div class="hi-field">
+                    <label for="Remarks">Remarks (optional)</label>
+                    <textarea id="Remarks" name="Remarks" rows="3">@Model.Remarks</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="hi-save">
+            <a href="@Url.Action("HseDashboard", "Security", new { year = Model.Year, month = Model.Month })" class="hs-btn hs-btn-light">Dashboard</a>
+            <button type="submit" class="hs-btn">Save @monthName</button>
+        </div>
+    </form>
+
+    <div class="hi-card" style="margin-top:10px">
+        <div class="hi-title">@Model.Year - months entered</div>
+        <div style="overflow-x:auto">
+            <table class="hi-table" style="min-width:1150px">
+                <thead>
+                    <tr>
+                        <th class="l">Figure</th>
+                        @for (int m = 1; m <= 12; m++)
+                        {
+                            <th class="@(m == Model.Month ? "hi-sel" : "")">
+                                <a href="@Url.Action("HseInput", "Security", new { year = Model.Year, month = m })">@(new DateTime(2000, m, 1).ToString("MMM", CultureInfo.InvariantCulture))</a>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var field in HsePerformanceRepository.Fields)
+                    {
+                        <tr>
+                            <td class="l">@field.Label</td>
+                            @for (int m = 1; m <= 12; m++)
+                            {
+                                var row = months.FirstOrDefault(x => x.Month == m);
+                                var v = row == null ? null : row.Get(field.Key);
+                                <td class="@(m == Model.Month ? "hi-sel" : "")">@(v.HasValue ? HseReport.Number(v) : "")</td>
+                            }
+                        </tr>
+                    }
+                    <tr>
+                        <td class="l">Last LTI date</td>
+                        @for (int m = 1; m <= 12; m++)
+                        {
+                            var row = months.FirstOrDefault(x => x.Month == m);
+                            <td class="@(m == Model.Month ? "hi-sel" : "")">@(row != null && row.LastLtiDate.HasValue ? row.LastLtiDate.Value.ToString("dd-MMM", CultureInfo.InvariantCulture) : "")</td>
+                        }
+                    </tr>
+                    <tr>
+                        <td class="l">Quarterly SCORE inspection</td>
+                        @for (int m = 1; m <= 12; m++)
+                        {
+                            var row = months.FirstOrDefault(x => x.Month == m);
+                            <td class="@(m == Model.Month ? "hi-sel" : "")">@(row == null ? "" : row.ScoreInspection)</td>
+                        }
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
