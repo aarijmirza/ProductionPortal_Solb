@@ -2335,6 +2335,7 @@
     <Content Include="Views\_ViewStart.cshtml" />
     <Content Include="Views\Shared\Error.cshtml" />
     <Content Include="Views\Shared\_Layout.cshtml" />
+    <Content Include="Views\Shared\_ReportExport.cshtml" />
     <Content Include="Views\Home\Index.cshtml" />
     <Content Include="Views\Home\Forms.cshtml" />
   </ItemGroup>
@@ -2654,6 +2655,10 @@
     <Content Include="Views\Planning\CommercialDashboard.cshtml" />
     <Content Include="Views\Planning\CommercialInput.cshtml" />
     <Content Include="Views\Security\Hse\HseSetupMissing.cshtml" />
+    <Content Include="Views\Security\Env\_EnvNav.cshtml" />
+    <Content Include="Views\Security\Env\EnvDashboard.cshtml" />
+    <Content Include="Views\Security\Env\EnvInput.cshtml" />
+    <Content Include="Views\Security\Env\EnvSetupMissing.cshtml" />
     <Content Include="Views\Security\Hse\HseDashboard.cshtml" />
     <Content Include="Views\Security\Hse\HseInput.cshtml" />
     <Content Include="Views\Quality\HBIDRIAnalysis\HBIDRIlist.cshtml" />
@@ -2670,6 +2675,7 @@
     <Content Include="Views\SMPReports\list.cshtml" />
     <Content Include="Views\SMPReports\DailySummary.cshtml" />
     <Content Include="Views\SMPReports\IntegratedReport.cshtml" />
+    <Content Include="Views\SMPReports\CombinedSummary.cshtml" />
     <Content Include="Views\SMPReports\ProductionSummary.cshtml" />
     <Content Include="Views\RMReports\list.cshtml" />
     <Content Include="Views\OperationsKpi\Index.cshtml" />

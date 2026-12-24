@@ -883,10 +883,16 @@ namespace ProductionPortal_Solb.Controllers
         [HttpGet]
         public ActionResult CCMDailyHeatSummary(
             DateTime? fromDate,
-            DateTime? toDate)
+            DateTime? toDate,
+            DateTime? from = null,
+            DateTime? to = null)
         {
             try
             {
+                // SMP Reports list sends from / to
+                fromDate = fromDate ?? from;
+                toDate = toDate ?? to;
+
                 DateTime startDate =
                     fromDate ?? DateTime.Today;
 
@@ -932,6 +938,15 @@ namespace ProductionPortal_Solb.Controllers
                         };
                 }
 
+
+                if (model.CCM != null)
+                {
+                    // StatusID 3 = deleted heat
+                    model.CCM =
+                        model.CCM
+                            .Where(x => x.StatusID != 3)
+                            .ToList();
+                }
 
                 model.FromDate =
                     startDate.Date;

@@ -64,7 +64,10 @@
     <Compile Include="Repositories\SherMandateRepository.cs" />
     <Compile Include="Repositories\SecurityGateRepository.cs" />
     <Compile Include="Repositories\HsePerformanceRepository.cs" />
+    <Compile Include="Repositories\EnvironmentRepository.cs" />
     <Compile Include="Repositories\PlanningRepository.cs" />
+    <Compile Include="Repositories\SmpAvailabilityRepository.cs" />
+    <Compile Include="Repositories\SmpDailyReportsRepository.cs" />
     <Compile Include="Repositories\RawMaterialPlanRepository.cs" />
     <Compile Include="Repositories\ClinicMonthlyRepository.cs" />
     <Compile Include="Repositories\FireDailyRepository.cs" />

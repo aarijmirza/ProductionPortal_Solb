@@ -3,9 +3,10 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
     var cards = new[]
     {
-        new { Icon = "HSE", Title = "HSE Performance Dashboard", Action = "HseDashboard", Input = "HseInput", InputText = "Monthly Input" },
-        new { Icon = "EHSS", Title = "EHSS Monthly Performance Report", Action = "EhssReport", Input = "EhssInput", InputText = "Monthly Input" },
-        new { Icon = "SHER", Title = "SHER Mandate Dashboard", Action = "SherDashboard", Input = "SherKpiInput", InputText = "KPI Input" },
+       new { Icon = "EHSS", Title = "EHSS Mandate Dashboard", Action = "SherDashboard", Input = "SherKpiInput", InputText = "KPI Input" },
+       new { Icon = "ENV", Title = "Environment Dashboard", Action = "ENVDashboard", Input = "ENVInput", InputText = "Excel Upload" },
+        new { Icon = "SPD", Title = "Safety Performance Dashboard", Action = "HseDashboard", Input = "HseInput", InputText = "Monthly Input" },
+        //new { Icon = "EHSS", Title = "EHSS Monthly Performance Report", Action = "EhssReport", Input = "EhssInput", InputText = "Monthly Input" },
         new { Icon = "S&G", Title = "Security & Gate Operations Dashboard", Action = "GateDashboard", Input = "GateInput", InputText = "Monthly Input" },
         new { Icon = "MED", Title = "Medical Clinic Monthly Report", Action = "ClinicReport", Input = "ClinicInput", InputText = "Monthly Input" },
         new { Icon = "FIRE", Title = "Fire & Emergency Services Dashboard", Action = "FireDashboard", Input = "FireInput", InputText = "Daily Log" }

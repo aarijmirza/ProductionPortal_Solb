@@ -1,0 +1,230 @@
+@*
+    Excel / PDF export for the SMP report pages.
+    Use:  @Html.Partial("~/Views/Shared/_ReportExport.cshtml", null, new ViewDataDictionary { { "ExportName", "EAF_Heat_Summary" }, { "Orientation", "landscape" } })
+    Open the report with ?export=excel or ?export=pdf to download straight away.
+    Tables with class "export-only" (hidden) are used for Excel instead of the page tables.
+*@
+@{
+    var exportName = Convert.ToString(ViewData["ExportName"]);
+    if (string.IsNullOrWhiteSpace(exportName)) { exportName = "SMP_Report"; }
+    var excelUrl = Convert.ToString(ViewData["ExcelUrl"]);
+    var orientation = Convert.ToString(ViewData["Orientation"]);
+    if (orientation != "portrait") { orientation = "landscape"; }
+}
+<style>
+    .report-export-bar {
+        position: fixed;
+        top: 8px;
+        right: 10px;
+        z-index: 9999;
+        display: flex;
+        gap: 6px;
+        font-family: Calibri, Arial, sans-serif;
+    }
+
+        .report-export-bar button {
+            border: none;
+            border-radius: 4px;
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #fff;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(0,0,0,.25);
+        }
+
+        .report-export-bar .btn-xls { background: #1f7a3a; }
+        .report-export-bar .btn-pdf { background: #8b1a1a; }
+        .report-export-bar button[disabled] { opacity: .6; cursor: wait; }
+
+    .report-export-msg {
+        position: fixed;
+        top: 46px;
+        right: 10px;
+        z-index: 9999;
+        background: #333;
+        color: #fff;
+        padding: 6px 12px;
+        border-radius: 4px;
+        font: 12px Calibri, Arial, sans-serif;
+        display: none;
+    }
+
+    @@media print {
+        .report-export-bar, .report-export-msg { display: none !important; }
+    }
+</style>
+
+<div class="report-export-bar no-print" data-html2canvas-ignore="true">
+    <button type="button" class="btn-xls" id="reportExportExcel">&#8681; Excel</button>
+    <button type="button" class="btn-pdf" id="reportExportPdf">&#8681; PDF</button>
+</div>
+<div class="report-export-msg no-print" id="reportExportMsg" data-html2canvas-ignore="true"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+    (function () {
+        var baseName = "@exportName";
+        var orientation = "@orientation";
+        var excelUrl = "@excelUrl";
+
+        function msg(text, keep) {
+            var el = document.getElementById("reportExportMsg");
+            el.textContent = text;
+            el.style.display = text ? "block" : "none";
+            if (text && !keep) { setTimeout(function () { el.style.display = "none"; }, 2500); }
+        }
+
+        function fileName(ext) {
+            var q = new URLSearchParams(window.location.search);
+            var from = q.get("from") || q.get("fromDate") || "";
+            var to = q.get("to") || q.get("toDate") || "";
+            var part = from ? from + (to && to !== from ? "_to_" + to : "") : new Date().toISOString().substring(0, 10);
+            return baseName + "_" + part + "." + ext;
+        }
+
+        function root() {
+            return document.querySelector(".sheet") || document.body;
+        }
+
+        function cleanText(el) {
+            return (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        }
+
+        /* ---------------- EXCEL ---------------- */
+        /* "Heats" + "13" in two divs must not become "Heats13" in Excel */
+        function flattenCells(r) {
+            Array.prototype.forEach.call(r.querySelectorAll("td, th"), function (cell) {
+                if (cell.querySelector("table")) { return; }
+                var parts = [];
+                var walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, null, false);
+                while (walker.nextNode()) {
+                    var v = walker.currentNode.nodeValue.replace(/\s+/g, " ").trim();
+                    if (v) { parts.push(v); }
+                }
+                cell.textContent = parts.join(" ");
+            });
+        }
+
+        function exportExcel() {
+            // formatted Excel made on the server
+            if (excelUrl) {
+                var q = new URLSearchParams(window.location.search);
+                q.delete("export");
+                q.delete("download");
+                window.location.href = excelUrl + (q.toString() ? "?" + q.toString() : "");
+                msg("Excel downloaded.");
+                return;
+            }
+
+            var r = root().cloneNode(true);
+            flattenCells(r);
+
+            if (!window.XLSX) {
+                exportExcelHtml(r);
+                return;
+            }
+
+            var only = r.querySelectorAll("table.export-only");
+            var items = only.length
+                ? Array.prototype.slice.call(r.querySelectorAll(".export-title, table.export-only"))
+                : Array.prototype.slice.call(r.querySelectorAll("table, .section-title, .notes, .no-data, .footer-note"));
+
+            var ws = null;
+
+            function addRows(rows) {
+                if (!ws) { ws = XLSX.utils.aoa_to_sheet(rows); }
+                else { XLSX.utils.sheet_add_aoa(ws, rows, { origin: -1 }); }
+            }
+
+            items.forEach(function (el) {
+                if (el.closest(".no-print")) { return; }
+                // a table inside another exported table is written with its parent
+                if (el.tagName === "TABLE" && el.parentElement && el.parentElement.closest("table")) { return; }
+
+                if (el.tagName === "TABLE") {
+                    if (!cleanText(el)) { return; }
+                    if (!ws) { ws = XLSX.utils.table_to_sheet(el, { raw: false }); }
+                    else { XLSX.utils.sheet_add_dom(ws, el, { origin: -1, raw: false }); }
+                    addRows([[""]]);
+                } else {
+                    var t = cleanText(el);
+                    if (t) { addRows([[t]]); }
+                }
+            });
+
+            if (!ws) { msg("Nothing to export."); return; }
+
+            // column widths from the content
+            var range = XLSX.utils.decode_range(ws["!ref"]);
+            var cols = [];
+            for (var c = range.s.c; c <= range.e.c; c++) {
+                var w = 8;
+                for (var rr = range.s.r; rr <= range.e.r; rr++) {
+                    var cell = ws[XLSX.utils.encode_cell({ r: rr, c: c })];
+                    if (cell && cell.v != null) {
+                        var len = String(cell.w || cell.v).length;
+                        if (len > w && len < 60) { w = len; }
+                    }
+                }
+                cols.push({ wch: w + 2 });
+            }
+            ws["!cols"] = cols;
+
+            var wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Report");
+            XLSX.writeFile(wb, fileName("xlsx"));
+            msg("Excel downloaded.");
+        }
+
+        /* no internet for the library: Excel still opens an HTML table file */
+        function exportExcelHtml(r) {
+            var html = "<html><head><meta charset='utf-8'></head><body>" + r.innerHTML + "</body></html>";
+            var blob = new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel" });
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = fileName("xls");
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            msg("Excel downloaded.");
+        }
+
+        /* ---------------- PDF ---------------- */
+        function exportPdf() {
+            if (!window.html2pdf) {
+                window.print();
+                return;
+            }
+
+            var btn = document.getElementById("reportExportPdf");
+            btn.disabled = true;
+            msg("Preparing PDF...", true);
+
+            html2pdf()
+                .set({
+                    margin: [5, 5, 5, 5],
+                    filename: fileName("pdf"),
+                    image: { type: "jpeg", quality: 0.95 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+                    jsPDF: { unit: "mm", format: "a4", orientation: orientation },
+                    pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".section", ".kpi"] }
+                })
+                .from(root())
+                .save()
+                .then(function () { btn.disabled = false; msg("PDF downloaded."); })
+                .catch(function () { btn.disabled = false; msg(""); window.print(); });
+        }
+
+        document.getElementById("reportExportExcel").addEventListener("click", exportExcel);
+        document.getElementById("reportExportPdf").addEventListener("click", exportPdf);
+
+        // opened from the SMP Reports list with ?export=excel / ?export=pdf
+        window.addEventListener("load", function () {
+            var exp = (new URLSearchParams(window.location.search).get("export") || "").toLowerCase();
+            if (exp === "excel") { setTimeout(exportExcel, 300); }
+            if (exp === "pdf") { setTimeout(exportPdf, 600); }
+        });
+    })();
+</script>

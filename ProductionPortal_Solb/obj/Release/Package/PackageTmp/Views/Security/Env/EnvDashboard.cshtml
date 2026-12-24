@@ -1,0 +1,415 @@
+@model BAL.Repositories.EnvReport
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Environment Dashboard";
+    ViewBag.EnvPage = "Dashboard";
+    ViewBag.Year = Model.Year;
+    ViewBag.Month = Model.Month;
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    var inv = CultureInfo.InvariantCulture;
+    var fields = EnvironmentRepository.Fields;
+    Func<string, EnvField> F = key => fields.First(f => f.Key == key);
+    string monthName = new DateTime(Model.Year, Model.Month, 1).ToString("MMMM yyyy", inv);
+    string periodText = Model.Mode == "YTD"
+        ? "Year to date: January - " + monthName
+        : "Month: " + monthName;
+    string bridgeText = "Jan - " + new DateTime(2000, Model.Month, 1).ToString("MMM", inv) + " " + Model.Year;
+    bool anyData = Model.Months.Any(m => m.Exists);
+
+    // crude steel month by month, building the year-to-date total
+    var buildUp = new EnvBridge { Start = null };
+    foreach (var m in Model.Months.Where(x => x.Month <= Model.Month && x.A("CrudeSteel").HasValue).OrderBy(x => x.Month))
+    {
+        buildUp.Steps.Add(new KeyValuePair<string, decimal>(new DateTime(2000, m.Month, 1).ToString("MMM", inv), m.A("CrudeSteel").Value));
+    }
+    buildUp.End = buildUp.Steps.Count > 0 ? buildUp.Steps.Sum(s => s.Value) : (decimal?)null;
+
+    // by-products: generated -> sold -> balance (year to date)
+    var genYtd = EnvironmentRepository.Aggregate(F("ByProductGeneration"), Model.Months.Where(x => x.Month <= Model.Month), false);
+    var salesYtd = EnvironmentRepository.Aggregate(F("ByProductSales"), Model.Months.Where(x => x.Month <= Model.Month), false);
+    var byProduct = new EnvBridge { Start = genYtd };
+    if (genYtd.HasValue || salesYtd.HasValue)
+    {
+        byProduct.Start = genYtd ?? 0m;
+        byProduct.Steps.Add(new KeyValuePair<string, decimal>("Sold", -(salesYtd ?? 0m)));
+        byProduct.End = (genYtd ?? 0m) - (salesYtd ?? 0m);
+    }
+}
+@functions {
+    static string N(double v)
+    {
+        return v.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    static string Fmt(double v, int digits)
+    {
+        double a = Math.Abs(v);
+        if (digits == 0 && a >= 100000) return (v / 1000).ToString("#,##0", CultureInfo.InvariantCulture) + "k";
+        if (digits == 0 && a >= 10000) return (v / 1000).ToString("#,##0.#", CultureInfo.InvariantCulture) + "k";
+        return v.ToString(digits > 0 ? "#,##0." + new string('0', digits) : "#,##0", CultureInfo.InvariantCulture);
+    }
+
+    static double Nice(double range)
+    {
+        if (range <= 0) return 1;
+        double exp = Math.Pow(10, Math.Floor(Math.Log10(range)));
+        double f = range / exp;
+        double nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+        return nf * exp;
+    }
+
+    /*  Waterfall (bridge) chart.
+        start bar -> floating step bars -> end bar.
+        better: 1 = going up is good, -1 = going down is good, 0 = neutral  */
+    static string Waterfall(EnvBridge b, string startLabel, string endLabel, int digits, int better, double w = 600, double h = 260)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append("<svg viewBox=\"0 0 " + N(w) + " " + N(h) + "\" width=\"100%\" preserveAspectRatio=\"xMidYMid meet\" style=\"display:block\">");
+
+        if (b == null || (b.Steps.Count == 0 && !b.Start.HasValue))
+        {
+            sb.Append("<text x=\"" + N(w / 2) + "\" y=\"" + N(h / 2) + "\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\" fill=\"#9ca3af\">No target and actual for this period</text></svg>");
+            return sb.ToString();
+        }
+
+        var bars = new List<Tuple<string, double, double, string, string>>(); // label, from, to, colour, value text
+        double run = 0;
+        if (b.Start.HasValue)
+        {
+            run = (double)b.Start.Value;
+            bars.Add(Tuple.Create(startLabel, 0.0, run, "#7e8082", Fmt(run, digits)));
+        }
+        foreach (var s in b.Steps)
+        {
+            double d = (double)s.Value;
+            string colour = better == 0 ? (d >= 0 ? "#d0577a" : "#96989b")
+                : ((d >= 0) == (better > 0) ? "#2f8f5b" : "#e0603a");
+            if (Math.Abs(d) < 1e-12) colour = "#9ca3af";
+            bars.Add(Tuple.Create(s.Key, run, run + d, colour, (d > 0 ? "+" : d < 0 ? "-" : "") + Fmt(Math.Abs(d), digits)));
+            run += d;
+        }
+        double end = b.End.HasValue ? (double)b.End.Value : run;
+        bars.Add(Tuple.Create(endLabel, 0.0, end, "#b50938", Fmt(end, digits)));
+
+        // axis: tons start at 0 when the steps are big enough; otherwise zoom on the levels so the steps are visible
+        var levels = new List<double>();
+        foreach (var t in bars) { if (t.Item2 != 0 || t.Item1 == startLabel) levels.Add(t.Item2); levels.Add(t.Item3); }
+        double max = levels.Max(), min = levels.Where(v => v != 0).DefaultIfEmpty(0).Min();
+        double spread = max - min;
+        double yMin = 0;
+        if (b.Start.HasValue && spread < max * 0.35)
+        {
+            double pad = Math.Max(spread * 0.8, Math.Abs(max) * 0.02);
+            yMin = Math.Max(0, min - pad);
+        }
+        double step = Nice((max - yMin) * 1.15 / 5);
+        if (yMin > 0) yMin = Math.Floor(yMin / step) * step;
+        double yMax = yMin + step * Math.Max(1, Math.Ceiling((max * 1.04 - yMin) / step + 0.25));
+
+        double pl = 54, pr = 10, pt = 16, pb = 30;
+        double pw = w - pl - pr, ph = h - pt - pb;
+        Func<double, double> Y = v => pt + ph - ph * (Math.Max(v, yMin) - yMin) / (yMax - yMin);
+
+        for (double g = yMin; g <= yMax + step / 2; g += step)
+        {
+            double y = Y(g);
+            sb.Append("<line x1=\"" + N(pl) + "\" x2=\"" + N(pl + pw) + "\" y1=\"" + N(y) + "\" y2=\"" + N(y) + "\" stroke=\"#ececee\" />");
+            sb.Append("<text x=\"" + N(pl - 6) + "\" y=\"" + N(y + 4) + "\" font-size=\"10.5\" text-anchor=\"end\" fill=\"#6b7280\">" + Fmt(g, step < 0.01 ? 3 : step < 1 ? 2 : step < 10 ? 1 : 0) + "</text>");
+        }
+        if (yMin > 0)
+            sb.Append("<text x=\"" + N(pl) + "\" y=\"" + N(h - 2) + "\" font-size=\"9\" fill=\"#9ca3af\">axis starts at " + Fmt(yMin, step < 1 ? 2 : 0) + "</text>");
+
+        double slot = pw / bars.Count;
+        double bw = Math.Min(38, slot * 0.66);
+        for (int i = 0; i < bars.Count; i++)
+        {
+            var t = bars[i];
+            double cx = pl + slot * i + slot / 2;
+            bool total = i == 0 && b.Start.HasValue || i == bars.Count - 1;
+            double from = total ? yMin : t.Item2;
+            double top = Y(Math.Max(from, t.Item3)), bottom = Y(Math.Min(from, t.Item3));
+            double hh = Math.Max(1.5, bottom - top);
+            sb.Append("<rect x=\"" + N(cx - bw / 2) + "\" y=\"" + N(top) + "\" width=\"" + N(bw) + "\" height=\"" + N(hh) + "\" rx=\"3\" fill=\"" + t.Item4 + "\"><title>" + t.Item1 + ": " + t.Item5 + "</title></rect>");
+
+            // connector to the next bar
+            if (i < bars.Count - 1)
+            {
+                double level = Y(t.Item3);
+                sb.Append("<line x1=\"" + N(cx + bw / 2) + "\" x2=\"" + N(cx + slot - bw / 2) + "\" y1=\"" + N(level) + "\" y2=\"" + N(level) + "\" stroke=\"#9ca3af\" stroke-dasharray=\"3 2\" />");
+            }
+
+            bool up = t.Item3 >= t.Item2 || total;
+            double ly = up ? top - 4 : bottom + 11;
+            sb.Append("<text x=\"" + N(cx) + "\" y=\"" + N(ly) + "\" font-size=\"" + (total ? "11.5" : "10") + "\" font-weight=\"800\" text-anchor=\"middle\" fill=\"" + (total ? "#1f2937" : t.Item4) + "\">" + t.Item5 + "</text>");
+            sb.Append("<text x=\"" + N(cx) + "\" y=\"" + N(h - pb + 15) + "\" font-size=\"11\" font-weight=\"" + (total ? "900" : "700") + "\" text-anchor=\"middle\" fill=\"" + (total ? "#b50938" : "#58595b") + "\">" + t.Item1 + "</text>");
+        }
+
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+}
+
+<style>
+    .ed-sheet { background: #fff; border: 1px solid #e3e4e6; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgba(60,60,60,.07); }
+    .ed-head { display: grid; grid-template-columns: auto 1fr auto; align-items: stretch; background: linear-gradient(120deg, #8a0629 0%, #b50938 55%, #cf1f4f 100%); color: #fff; }
+    .ed-logo { display: flex; align-items: center; gap: 18px; padding: 12px 22px; }
+    .ed-logo .box { background: #fff; border-radius: 10px; padding: 6px 12px; display: flex; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+    .ed-logo img { height: 48px; }
+    .ed-logo .bar { width: 3px; align-self: stretch; background: rgba(255,255,255,.55); margin: 6px 0; }
+    .ed-title { padding: 12px 10px; display: flex; flex-direction: column; justify-content: center; }
+    .ed-title h1 { margin: 0; font-size: 31px; font-weight: 900; color: #fff; line-height: 1.1; letter-spacing: .3px; }
+    .ed-title .p { font-size: 13px; font-weight: 700; color: #f6d5dc; margin-top: 4px; letter-spacing: .4px; }
+    .ed-badge { background: #7e8082; color: #fff; padding: 12px 30px 12px 48px; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); display: flex; align-items: center; gap: 14px; }
+    .ed-badge i { font-size: 38px; color: #fff; }
+    .ed-badge b { display: block; font-size: 20px; font-style: italic; font-weight: 900; line-height: 1.05; }
+    .ed-badge small { display: block; font-size: 12.5px; font-style: italic; font-weight: 800; color: #f1f1f2; }
+    .ed-strip { background: #f6f6f7; border-bottom: 1px solid #e3e4e6; padding: 8px 22px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-weight: 700; color: #58595b; }
+    .ed-strip .chip { background: #b50938; color: #fff; border-radius: 30px; padding: 3px 14px; font-size: 13px; }
+    .ed-strip .chip.d { background: #7e8082; }
+    .ed-body { padding: 14px 18px 6px; background: #fafafa; }
+    .ed-sec { border: 1px solid #e8d9de; border-radius: 12px; overflow: hidden; margin-bottom: 14px; background: #fff; box-shadow: 0 1px 4px rgba(94,11,34,.05); }
+    .ed-sec-h { color: #fff; font-size: 15.5px; font-weight: 800; padding: 8px 14px; display: flex; align-items: center; gap: 10px; background: linear-gradient(120deg, #9a072f 0%, #b50938 60%, #cc1a4a 100%); }
+    .ed-sec-h .ic { width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; background: rgba(255,255,255,.18); }
+    .ed-sec-h small { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #f6d5dc; }
+    .ed-sec.dark .ed-sec-h { background: linear-gradient(120deg, #5f6164 0%, #7e8082 60%, #96989b 100%); }
+    .ed-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
+    .ed-kpi { border: 1px solid #e8d9de; border-radius: 12px; padding: 12px 12px 10px; background: #fff; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; border-top: 5px solid #7e8082; box-shadow: 0 1px 4px rgba(94,11,34,.05); }
+    .ed-kpi.g-Intensity { border-top-color: #b50938; }
+    .ed-kpi.g-ByProduct { border-top-color: #96989b; }
+    .ed-kpi .ic { grid-row: span 2; width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 23px; color: #fff; background: linear-gradient(145deg, #a2a4a7 0%, #6b6d70 100%); box-shadow: 0 4px 10px rgba(80,82,85,.35), inset 0 0 0 3px rgba(255,255,255,.28); }
+    .ed-kpi.g-Intensity .ic { background: linear-gradient(145deg, #d42a5a 0%, #b50938 100%); box-shadow: 0 4px 10px rgba(181,9,56,.35), inset 0 0 0 3px rgba(255,255,255,.28); }
+    .ed-kpi.g-ByProduct .ic { background: linear-gradient(145deg, #b50938 0%, #7e8082 100%); box-shadow: 0 4px 10px rgba(126,128,130,.35), inset 0 0 0 3px rgba(255,255,255,.28); }
+    .ed-kpi .l { font-size: 11.5px; font-weight: 800; color: #6b7280; text-transform: uppercase; letter-spacing: .3px; line-height: 1.15; }
+    .ed-kpi .n { font-size: 25px; font-weight: 900; color: #1f2937; line-height: 1.05; }
+    .ed-kpi .n small { font-size: 11px; font-weight: 700; color: #6b7280; margin-left: 3px; }
+    .ed-kpi .t { grid-column: 1 / span 2; display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: #4b5563; border-top: 1px dashed #eadde1; padding-top: 6px; margin-top: 4px; }
+    .ed-kpi .meter { grid-column: 1 / span 2; height: 6px; background: #f3eaed; border-radius: 4px; overflow: hidden; }
+    .ed-kpi .meter span { display: block; height: 100%; background: #9ca3af; border-radius: 4px; }
+    .ed-kpi.good .meter span { background: #198754; }
+    .ed-kpi.bad .meter span { background: #c1121f; }
+    .ed-st { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 20px; background: #f3eaed; color: #4b5563; }
+    .ed-st.good { background: #dcfce7; color: #166534; }
+    .ed-st.bad { background: #fde2e2; color: #9b1c1c; }
+    .ed-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+    .ed-row2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; }
+    .ed-row4 { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+    .ed-row4 > div { border-right: 1px solid #ececee; border-bottom: 1px solid #ececee; padding-bottom: 6px; }
+    .ed-row4 > div:nth-child(2n) { border-right: 0; }
+    .ed-row4 > div:nth-last-child(-n+2) { border-bottom: 0; }
+    .ed-chart { padding: 6px 10px 4px; }
+    .ed-mini-h { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 0; font-weight: 800; color: #b50938; font-size: 13px; }
+    .ed-mini-h span { font-size: 11px; color: #6b7280; font-weight: 700; }
+    .ed-legend { display: flex; gap: 14px; flex-wrap: wrap; justify-content: flex-end; font-size: 11.5px; font-weight: 700; color: #4b5563; margin: 0 0 10px; }
+    .ed-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+    .ed-tt { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .ed-tt th { background: #f1f1f2; color: #58595b; font-weight: 800; padding: 5px 6px; text-align: center; border: 1px solid #eadde1; line-height: 1.15; }
+    .ed-tt th.grp { background: #b50938; color: #fff; }
+    .ed-tt th.g-Production { background: #7e8082; }
+    .ed-tt th small { display: block; font-weight: 700; opacity: .8; }
+    .ed-tt td { padding: 4px 6px; border: 1px solid #f3eaed; text-align: right; color: #1f2937; font-weight: 600; }
+    .ed-tt td.m { text-align: left; font-weight: 800; background: #f7f7f8; color: #58595b; }
+    .ed-tt td.tg { color: #6b7280; }
+    .ed-tt td.good { background: #ecfdf3; color: #166534; font-weight: 800; }
+    .ed-tt td.bad { background: #fdecec; color: #9b1c1c; font-weight: 800; }
+    .ed-tt tr.sel td { box-shadow: inset 0 2px 0 #b50938, inset 0 -2px 0 #b50938; }
+    .ed-tt tr.tot td { background: #f1f1f2; font-weight: 900; border-top: 2px solid #b50938; }
+    .ed-empty { background: #fff7e6; border: 1px solid #f5c26b; color: #8a5a00; padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+    .ed-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 10.5px; color: #6b7280; padding: 6px 18px 10px; }
+    @@media (max-width: 1300px) { .ed-kpis { grid-template-columns: repeat(3, 1fr); } .ed-row { grid-template-columns: 1fr 1fr; } .ed-row2 { grid-template-columns: 1fr; } }
+    @@media (max-width: 800px) { .ed-kpis, .ed-row, .ed-row4 { grid-template-columns: 1fr; } .ed-head { grid-template-columns: 1fr; } .ed-badge { clip-path: none; } }
+    @@media print {
+        .ed-kpis { grid-template-columns: repeat(5, 1fr) !important; }
+        .ed-row { grid-template-columns: 1fr 1fr 1fr !important; }
+        .ed-row2 { grid-template-columns: 1.6fr 1fr !important; }
+        .ed-row4 { grid-template-columns: 1fr 1fr !important; }
+        .ed-head { grid-template-columns: auto 1fr auto !important; }
+        .ed-badge { clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%) !important; }
+        .ed-sheet { border: 0; box-shadow: none; }
+        .ed-sec { break-inside: avoid; page-break-inside: avoid; }
+    }
+</style>
+
+<div class="xp-contentbar ev-wrap">
+    @Html.Partial("~/Views/Security/Env/_EnvNav.cshtml")
+
+    <form method="get" action="@Url.Action("ENVDashboard", "Security")" class="ev-filter">
+        <div>
+            <label>Year</label>
+            <select name="year">
+                @for (int y = thisYear + 1; y >= 2025; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Month</label>
+            <select name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == Model.Month ? "selected" : null)">@(new DateTime(2000, m, 1).ToString("MMMM", inv))</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>KPI cards show</label>
+            <select name="mode">
+                <option value="MONTH" selected="@(Model.Mode == "MONTH" ? "selected" : null)">Selected month</option>
+                <option value="YTD" selected="@(Model.Mode == "YTD" ? "selected" : null)">Year to date</option>
+            </select>
+        </div>
+        <button type="submit" class="ev-btn"><i class="fa fa-filter"></i> Show</button>
+        <button type="button" class="ev-btn ev-btn-light" onclick="window.print()"><i class="fa fa-print"></i> Print / PDF</button>
+    </form>
+
+    @if (!anyData)
+    {
+        <div class="ed-empty ev-noprint">No environment figures for @Model.Year yet. Use <b>Excel Upload &amp; Data List</b> to upload the Excel.</div>
+    }
+
+    <div class="ed-sheet">
+        <div class="ed-head">
+            <div class="ed-logo">
+                <div class="box"><img src="~/assets/images/logo.png" alt="Solb Steel" /></div>
+                <div class="bar"></div>
+            </div>
+            <div class="ed-title">
+                <h1>ENVIRONMENT PERFORMANCE DASHBOARD</h1>
+                <div class="p">EHSS &nbsp;|&nbsp; EMISSIONS &middot; ENERGY &middot; WATER &middot; BY-PRODUCTS &nbsp;|&nbsp; @Model.Year</div>
+            </div>
+            <div class="ed-badge">
+                <i class="fa fa-leaf"></i>
+                <div><b>SOLB STEEL</b><small>Responsible steel making</small></div>
+            </div>
+        </div>
+        <div class="ed-strip">
+            <span>KPI cards: <span class="chip">@periodText</span></span>
+            <span>Waterfalls: <span class="chip d">@bridgeText</span> &nbsp; Months with actuals: <span class="chip">@Model.MonthsWithActual of @Model.Month</span></span>
+        </div>
+
+        <div class="ed-body">
+            <!-- KPI cards -->
+            <div class="ed-kpis">
+                @foreach (var f in fields)
+                {
+                    var a = Model.Period(f.Key, false);
+                    var t = Model.Period(f.Key, true);
+                    string st = EnvReport.Status(f, a, t);
+                    var ach = EnvReport.Achievement(a, t);
+                    decimal meter = 0;
+                    if (ach.HasValue)
+                    {
+                        meter = f.Better < 0 && a.HasValue && a.Value > 0 && t.HasValue ? Math.Min(100m, t.Value / a.Value * 100m) : Math.Min(100m, ach.Value);
+                    }
+                    <div class="ed-kpi g-@f.Group @st">
+                        <i class="@f.Icon ic"></i>
+                        <div class="l">@f.Label</div>
+                        <div class="n">@EnvReport.Num(a, f.Digits)<small>@f.Unit</small></div>
+                        <div class="meter"><span style="width:@meter.ToString("0", inv)%"></span></div>
+                        <div class="t">
+                            <span>Target: <b>@EnvReport.Num(t, f.Digits)</b></span>
+                            @if (st == "good")
+                            {
+                                <span class="ed-st good"><i class="fa fa-check"></i> On target</span>
+                            }
+                            else if (st == "bad")
+                            {
+                                <span class="ed-st bad"><i class="fa fa-times"></i> Off target</span>
+                            }
+                            else if (ach.HasValue)
+                            {
+                                <span class="ed-st">@ach.Value.ToString("0.#", inv)%</span>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="ed-legend">
+                <span><i style="background:#7e8082"></i>Target (Jan - month)</span>
+                <span><i style="background:#2f8f5b"></i>Month better than target</span>
+                <span><i style="background:#e0603a"></i>Month worse than target</span>
+                <span><i style="background:#b50938"></i>Actual (Jan - month)</span>
+            </div>
+
+            <!-- Specific consumption & emission waterfalls -->
+            <div class="ed-sec">
+                <div class="ed-sec-h"><span class="ic"><i class="fa fa-leaf"></i></span> Specific Emissions &amp; Consumption per Ton of Crude Steel - Target to Actual <small>lower is better &middot; @bridgeText</small></div>
+                <div class="ed-row4">
+                    @foreach (var key in new[] { "GhgIntensity", "ParticulateIntensity", "EnergyIntensity", "WaterIntensity" })
+                    {
+                        var f = F(key);
+                        var br = Model.Bridge(key);
+                        <div>
+                            <div class="ed-mini-h" style="padding:10px 16px 0"><span style="color:#b50938;font-size:15px;font-weight:800"><i class="@f.Icon"></i> @f.Short</span><span>@f.Unit</span></div>
+                            <div class="ed-chart">@Html.Raw(Waterfall(br, "Target", "Actual", f.Digits, f.Better, 760, 330))</div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Year build-up + by-products -->
+            <div class="ed-row2">
+                <div class="ed-sec dark">
+                    <div class="ed-sec-h"><span class="ic"><i class="fa fa-industry"></i></span> Crude Steel - Month by Month to Year to Date (MT) <small>@bridgeText</small></div>
+                    <div class="ed-chart">@Html.Raw(Waterfall(buildUp, "", "YTD", 0, 0, 760, 260))</div>
+                </div>
+                <div class="ed-sec">
+                    <div class="ed-sec-h"><span class="ic"><i class="fa fa-recycle"></i></span> By Products - Generated, Sold, Balance (MT) <small>@bridgeText</small></div>
+                    <div class="ed-chart">@Html.Raw(Waterfall(byProduct, "Generated", "Balance", 0, 0, 460, 260))</div>
+                </div>
+            </div>
+
+            <!-- Monthly table (same layout as the Excel sheet) -->
+            <div class="ed-sec">
+                <div class="ed-sec-h"><span class="ic"><i class="fa fa-table"></i></span> Monthly Target vs Actual - @Model.Year</div>
+                <div style="overflow-x:auto">
+                    <table class="ed-tt">
+                        <tr>
+                            <th rowspan="2" class="grp">Month</th>
+                            @foreach (var f in fields)
+                            {
+                                <th colspan="2" class="grp g-@f.Group">@f.Short<small>@f.Unit</small></th>
+                            }
+                        </tr>
+                        <tr>
+                            @foreach (var f in fields)
+                            {
+                                <th>Target</th>
+                                <th>Actual</th>
+                            }
+                        </tr>
+                        @foreach (var m in Model.Months.OrderBy(x => x.Month))
+                        {
+                            bool inPeriod = Model.Mode == "YTD" ? m.Month <= Model.Month : m.Month == Model.Month;
+                            <tr class="@(inPeriod && Model.Mode == "MONTH" ? "sel" : "")">
+                                <td class="m">@(new DateTime(2000, m.Month, 1).ToString("MMMM", inv))</td>
+                                @foreach (var f in fields)
+                                {
+                                    <td class="tg">@EnvReport.Num(m.T(f.Key), f.Digits)</td>
+                                    <td class="@EnvReport.Status(f, m.A(f.Key), m.T(f.Key))">@EnvReport.Num(m.A(f.Key), f.Digits)</td>
+                                }
+                            </tr>
+                        }
+                        <tr class="tot">
+                            <td class="m">Total</td>
+                            @foreach (var f in fields)
+                            {
+                                var ta = Model.Year12(f.Key, false);
+                                var tt = Model.Year12(f.Key, true);
+                                <td class="tg">@EnvReport.Num(tt, f.Digits)</td>
+                                <td class="@EnvReport.Status(f, ta, tt)">@EnvReport.Num(ta, f.Digits)</td>
+                            }
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="ed-foot">
+            <span>Waterfalls use only months that have both target and actual. Tons are summed; per tcs values are weighted by crude steel, so the monthly steps add up exactly from Target to Actual.</span>
+            <span>@(string.IsNullOrEmpty(Model.LastUpdated) ? "" : "Last updated " + Model.LastUpdated)</span>
+        </div>
+    </div>
+</div>

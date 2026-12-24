@@ -1105,9 +1105,52 @@ namespace ProductionPortal_Solb.Controllers
                     "yyyy-MM-dd"
                 );
 
+            // Schedule / delay / available net time cards
+            ViewBag.Availability =
+                new SmpAvailabilityRepository().Get(
+                    selectedFromDate,
+                    selectedToDate
+                );
+
             return View(
                 "~/Views/Meltshop/Delay/list.cshtml",
                 data
+            );
+        }
+
+        // Saves the planned and unplanned delay minutes of one day for the SMP delay list cards.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult AddSMPAvailability(
+            DateTime date,
+            decimal? plannedDelay,
+            decimal? unplannedDelay)
+        {
+            if ((plannedDelay ?? 0) < 0 || (unplannedDelay ?? 0) < 0 ||
+                (plannedDelay ?? 0) + (unplannedDelay ?? 0) > SmpAvailability.MinutesPerDay)
+            {
+                TempData["AvailabilityError"] =
+                    "Planned and unplanned delay must be 0 or more and together not more than 1440 minutes.";
+            }
+            else
+            {
+                new SmpAvailabilityRepository().Save(
+                    date,
+                    plannedDelay,
+                    unplannedDelay,
+                    User.Identity.Name
+                );
+                TempData["AvailabilityMessage"] =
+                    "Delay minutes saved for " + date.ToString("dd-MMM-yyyy") + ".";
+            }
+
+            return RedirectToAction(
+                "SMPlist",
+                new
+                {
+                    fromDate = date.ToString("yyyy-MM-dd"),
+                    toDate = date.ToString("yyyy-MM-dd")
+                }
             );
         }
 

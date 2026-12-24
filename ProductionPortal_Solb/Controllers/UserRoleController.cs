@@ -112,7 +112,7 @@ namespace ProductionPortal_Solb.Controllers
                 { "MaterialStock", "add" }, { "Security", "KPIAdd" },
                 { "EhssMonthly", "EhssInput" }, { "SherMandate", "SherKpiInput" }, { "SecurityGate", "GateInput" },
                 { "MedicalClinic", "ClinicInput" }, { "FireEmergency", "FireInput" }, { "EhssDashboard", "EhssDashboard" },
-                { "HsePerformance", "HseInput" },
+                { "HsePerformance", "HseInput" }, { "EnvironmentPerformance", "ENVInput" },
                 { "ProductionPlanning", "ProductionDashboard" }, { "RawMaterialPlanning", "RawMaterialDashboard" }, { "CommercialDashboard", "CommercialDashboard" }
             });
 
@@ -146,7 +146,7 @@ namespace ProductionPortal_Solb.Controllers
 
         private static readonly HashSet<string> EhssModules = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "EhssMonthly", "SherMandate", "SecurityGate", "MedicalClinic", "FireEmergency", "EhssDashboard", "HsePerformance"
+            "EhssMonthly", "SherMandate", "SecurityGate", "MedicalClinic", "FireEmergency", "EhssDashboard", "HsePerformance", "EnvironmentPerformance"
         };
 
         private static readonly IReadOnlyDictionary<string, string> FormControllers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -159,7 +159,7 @@ namespace ProductionPortal_Solb.Controllers
             { "RollingMillDelay", "Delay" }, { "CountermeasureReport", "Maintenance" },
             { "MaterialStock", "Stock" },
             { "EhssMonthly", "Security" }, { "SherMandate", "Security" }, { "SecurityGate", "Security" },
-            { "MedicalClinic", "Security" }, { "FireEmergency", "Security" }, { "HsePerformance", "Security" },
+            { "MedicalClinic", "Security" }, { "FireEmergency", "Security" }, { "HsePerformance", "Security" }, { "EnvironmentPerformance", "Security" },
             { "ProductionPlanning", "Planning" }, { "RawMaterialPlanning", "Planning" }, { "CommercialDashboard", "Planning" }
         };
 
@@ -179,7 +179,7 @@ namespace ProductionPortal_Solb.Controllers
             { "MaterialStock", "Material Stock" }, { "SupplyChain", "Supply Chain Report" },
             { "Consumption", "Consumptions" }, { "UtilityDailyReport", "Utility Dashboard" }, { "Security", "EHSS Detail" },
             { "EhssMonthly", "EHSS Monthly Report & Input" }, { "SherMandate", "SHER Mandate Dashboard & KPIs" },
-            { "SecurityGate", "Security & Gate Operations" }, { "HsePerformance", "HSE Performance Dashboard & Input" },
+            { "SecurityGate", "Security & Gate Operations" }, { "HsePerformance", "HSE Performance Dashboard & Input" }, { "EnvironmentPerformance", "Environment Dashboard & Input" },
             { "ProductionPlanning", "SMP / RM Production Plan Dashboard & Input" }, { "RawMaterialPlanning", "Raw Material Planning & Continuity" },
             { "CommercialDashboard", "Commercial (Sales Operations) Dashboard & Input" }, { "MedicalClinic", "Medical Clinic Monthly Report" },
             { "FireEmergency", "Fire & Emergency Services Daily Log" }, { "EhssDashboard", "EHSS Dashboard (all EHSS reports)" }, { "OperationsKpi", "Operations KPI" },
@@ -213,7 +213,7 @@ namespace ProductionPortal_Solb.Controllers
         private static readonly HashSet<string> DetailActions = ActionSet(@"
             list index details detail dashboard FGReport BilletBoard EAFlist LFlist EAFdetails LFdetails
             DailyHeatSummary LFDailyHeatSummary SMPDelayReport CCMDailyHeatSummary CCMReportPDF CCMYeildPDF CCMYieldlist
-            DownloadAllPdf DownloadPdf DailySummary IntegratedReport ProductionSummary SMPDailyDashboard StatisticReport
+            DownloadAllPdf DownloadPdf DailySummary IntegratedReport CombinedSummary CombinedSummaryExcel ProductionSummary SMPDailyDashboard StatisticReport
             UtilityDailyReport GenerateDelayReportPDF SMPdelaydetails SMPdetails SMPlist countermeasurelist
             ExportFailureAnalysisExcel Download DailyProductionRM DownloadDailyPlantStatistics DownloadDailyProductionPDF
             DownloadSMPDailyReport DownloadSMPIntegratedPDF ReportingSection RMMonthlyPerformanceReport Safe
@@ -223,7 +223,7 @@ namespace ProductionPortal_Solb.Controllers
             SlagByProductList SlagByProductDetail SlagByProductPDF HBIDRIlist HBIDRIAnalysisDetail HBIDRIAnalysisPDF
             BilletBoardPDF Boardingdetails Chemistrydetails QCInspectionRM HeatChemistry castmillCertificate EhssReport EhssInput
             SherDashboard SherKpiInput SherKpiSetup SherInitiatives SherActions
-            GateDashboard GateInput EhssDashboard ClinicReport ClinicInput FireDashboard FireInput HseDashboard HseInput
+            GateDashboard GateInput EhssDashboard ClinicReport ClinicInput FireDashboard FireInput HseDashboard HseInput ENVDashboard ENVInput ENVTemplate
             ProductionDashboard ProductionPlanInput ProductionPlanTargets RawMaterialDashboard RawMaterialInput CommercialDashboard CommercialInput");
 
         private static readonly HashSet<string> LookupActions = ActionSet(@"
@@ -237,7 +237,7 @@ namespace ProductionPortal_Solb.Controllers
             AddShiftProduction stockadd");
 
         private static readonly HashSet<string> SharedSaveActions = ActionSet(@"
-            SaveDaily UploadExcel InsertMaintenanceAnalysis RMHourlyDischarge SaveHeader EhssSave SherKpiSave SherAssessmentSave SherCopyYear GateSave ClinicSave FireSave HseSave ProductionPlanSave RawMaterialSave CommercialSave");
+            SaveDaily UploadExcel InsertMaintenanceAnalysis RMHourlyDischarge SaveHeader EhssSave SherKpiSave SherAssessmentSave SherCopyYear GateSave ClinicSave FireSave HseSave ENVSave ENVUpload ProductionPlanSave RawMaterialSave CommercialSave");
 
         private static HashSet<string> ActionSet(string names) =>
             new HashSet<string>(names.Split((char[])null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
@@ -371,7 +371,8 @@ namespace ProductionPortal_Solb.Controllers
                 { "Security/GateDashboard", "EhssDashboard" },
                 { "Security/ClinicReport", "EhssDashboard" },
                 { "Security/FireDashboard", "EhssDashboard" },
-                { "Security/HseDashboard", "EhssDashboard" }
+                { "Security/HseDashboard", "EhssDashboard" },
+                { "Security/ENVDashboard", "EhssDashboard" }
             };
 
         private static readonly IReadOnlyDictionary<string, string[]> SharedAddActions =
@@ -416,6 +417,7 @@ namespace ProductionPortal_Solb.Controllers
                 { "Security/ClinicReport", "MedicalClinic" }, { "Security/ClinicInput", "MedicalClinic" }, { "Security/ClinicSave", "MedicalClinic" },
                 { "Security/FireDashboard", "FireEmergency" }, { "Security/FireInput", "FireEmergency" }, { "Security/FireSave", "FireEmergency" },
                 { "Security/HseDashboard", "HsePerformance" }, { "Security/HseInput", "HsePerformance" }, { "Security/HseSave", "HsePerformance" },
+                { "Security/ENVDashboard", "EnvironmentPerformance" }, { "Security/ENVInput", "EnvironmentPerformance" }, { "Security/ENVSave", "EnvironmentPerformance" }, { "Security/ENVUpload", "EnvironmentPerformance" }, { "Security/ENVTemplate", "EnvironmentPerformance" },
                 { "Planning/ProductionDashboard", "ProductionPlanning" }, { "Planning/ProductionPlanInput", "ProductionPlanning" },
                 { "Planning/ProductionPlanTargets", "ProductionPlanning" }, { "Planning/ProductionPlanSave", "ProductionPlanning" },
                 { "Planning/RawMaterialDashboard", "RawMaterialPlanning" }, { "Planning/RawMaterialInput", "RawMaterialPlanning" }, { "Planning/RawMaterialSave", "RawMaterialPlanning" },

@@ -86,6 +86,16 @@ namespace ProductionPortal_Solb.Controllers
                 ) ??
                 new List<ElectricArcFurnaceBLL>();
 
+            // keep only active heats (StatusID 3 = deleted) of the selected dates
+            list =
+                list
+                    .Where(x =>
+                        x.StatusID != 3 &&
+                        (!x.Date.HasValue ||
+                         (x.Date.Value.Date >= fromDate.Date &&
+                          x.Date.Value.Date <= toDate.Date)))
+                    .ToList();
+
             var vm =
                 new EAFReportVM
                 {
@@ -594,6 +604,16 @@ namespace ProductionPortal_Solb.Controllers
                     toExclusive
                 ) ??
                 new List<LaddleFurnaceBLL>();
+
+            // keep only active heats (StatusID 3 = deleted) of the selected dates
+            list =
+                list
+                    .Where(x =>
+                        x.StatusID != 3 &&
+                        (!x.Date.HasValue ||
+                         (x.Date.Value.Date >= fromDate.Date &&
+                          x.Date.Value.Date <= toDate.Date)))
+                    .ToList();
 
             var vm =
                 new LFReportVM

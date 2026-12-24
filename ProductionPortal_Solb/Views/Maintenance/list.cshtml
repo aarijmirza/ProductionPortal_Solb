@@ -774,6 +774,8 @@
                                         <tr>
                                             <th>Date</th>
                                             <th>Area</th>
+                                            <th>Start Time</th>
+                                            <th>End Time</th>
                                             <th>Total Duration</th>
                                             <th>Delay Type</th>
                                             <th>Agency</th>
@@ -814,6 +816,8 @@
                                                     </td>
 
                                                     <td>@item.Area</td>
+                                                    <td>@(item.StartTime.HasValue ? item.StartTime.Value.ToString(@"hh\:mm") : "")</td>
+                                                    <td>@(item.EndTime.HasValue ? item.EndTime.Value.ToString(@"hh\:mm") : "")</td>
                                                     <td>@item.TotalDuration</td>
                                                     <td>@item.DelayType</td>
                                                     <td>@item.AgencyName</td>

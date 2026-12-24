@@ -738,11 +738,64 @@
 
 <div class="xp-contentbar">
 
-    <div class="text-right no-print">
+    @{
+        // Date filter: the report is one day's record, so one date is sent as fromDate = toDate.
+        string scSelected = ViewBag.FromDate as string;
+        DateTime scBase;
+        if (!DateTime.TryParseExact(scSelected ?? "", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out scBase))
+        {
+            scBase = report.ReportDate.HasValue ? report.ReportDate.Value.Date : DateTime.Today;
+        }
+        string scDateValue = (string.IsNullOrEmpty(scSelected) && report.ReportDate.HasValue ? report.ReportDate.Value.Date : scBase).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        string scPrev = scBase.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        string scNext = scBase.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        bool scNoRecord = !string.IsNullOrEmpty(scSelected) && report.ID <= 0;
+        bool scOtherDate = !string.IsNullOrEmpty(scSelected) && report.ID > 0 && report.ReportDate.HasValue && report.ReportDate.Value.Date != scBase.Date;
+    }
+    <style>
+        .sc-filter { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(15,23,42,.05); }
+        .sc-filter form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0; }
+        .sc-filter label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin: 0 0 3px; }
+        .sc-filter input[type=date] { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600; }
+        .sc-filter .btn { height: 34px; display: inline-flex; align-items: center; gap: 6px; }
+        .sc-nodata { background: #fff7e6; border: 1px solid #f5c26b; color: #8a5a00; padding: 10px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 12px; }
+    </style>
+    <div class="sc-filter no-print">
+        <form method="get" action="@Url.Action("SupplyChainReport", "Reporting")" id="scFilter">
+            <div>
+                <label for="scDate">Report Date</label>
+                <input type="date" id="scDate" value="@scDateValue" max="@DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
+                <input type="hidden" name="fromDate" id="scFrom" value="@scDateValue" />
+                <input type="hidden" name="toDate" id="scTo" value="@scDateValue" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fa fa-filter"></i> Show</button>
+            <a class="btn btn-light btn-sm" title="Previous day" href="@Url.Action("SupplyChainReport", "Reporting", new { fromDate = scPrev, toDate = scPrev })"><i class="fa fa-chevron-left"></i></a>
+            <a class="btn btn-light btn-sm" title="Next day" href="@Url.Action("SupplyChainReport", "Reporting", new { fromDate = scNext, toDate = scNext })"><i class="fa fa-chevron-right"></i></a>
+            <a class="btn btn-secondary btn-sm" href="@Url.Action("SupplyChainReport", "Reporting")"><i class="fa fa-refresh"></i> Latest</a>
+        </form>
         <button type="button" class="btn btn-danger btn-sm" onclick="printSupplyChainReport()">
             <i class="fa-solid fa-print"></i> Print / Save PDF
         </button>
     </div>
+    @if (scNoRecord)
+    {
+        <div class="sc-nodata no-print">No supply chain report is entered for @scBase.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture). Please pick another date.</div>
+    }
+    @if (scOtherDate)
+    {
+        <div class="sc-nodata no-print">No report on @scBase.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture) - showing the report dated @report.ReportDate.Value.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture).</div>
+    }
+    <script>
+        (function () {
+            var d = document.getElementById("scDate");
+            function sync() {
+                document.getElementById("scFrom").value = d.value;
+                document.getElementById("scTo").value = d.value;
+            }
+            d.addEventListener("change", function () { sync(); if (d.value) document.getElementById("scFilter").submit(); });
+            sync();
+        })();
+    </script>
 
     <div class="supply-dashboard">
 

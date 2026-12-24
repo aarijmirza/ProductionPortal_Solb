@@ -19,6 +19,7 @@ namespace ProductionPortal_Solb.Controllers
         private readonly ClinicMonthlyRepository clinic = new ClinicMonthlyRepository();
         private readonly FireDailyRepository fire = new FireDailyRepository();
         private readonly HsePerformanceRepository hse = new HsePerformanceRepository();
+        private readonly EnvironmentRepository env = new EnvironmentRepository();
 
         // GET: Security
         public ActionResult KPIlist()
@@ -815,6 +816,392 @@ namespace ProductionPortal_Solb.Controllers
             TempData["HseMessage"] = "HSE performance figures saved for " +
                 new DateTime(y, m, 1).ToString("MMMM yyyy", culture) + ".";
             return RedirectToAction("HseInput", new { year = y, month = m });
+        }
+
+        // =========================================================
+        // ENVIRONMENT DASHBOARD (EHSS) - monthly Target / Actual
+        // =========================================================
+        [HttpGet]
+        public ActionResult ENVDashboard(int? year, int? month, string mode)
+        {
+            int y, m;
+            GatePeriod(year, month, out y, out m);
+            var report = env.GetReport(y, m, mode);
+            if (report.TablesMissing)
+                return View("~/Views/Security/Env/EnvSetupMissing.cshtml");
+            return View("~/Views/Security/Env/EnvDashboard.cshtml", report);
+        }
+
+        [HttpGet]
+        public ActionResult ENVInput(int? year)
+        {
+            int y, m;
+            GatePeriod(year, null, out y, out m);
+            var report = env.GetReport(y, m, "YTD");
+            if (report.TablesMissing)
+                return View("~/Views/Security/Env/EnvSetupMissing.cshtml");
+            report.Portal = env.GetPortalActuals(y);
+            try { report.Uploads = env.GetUploads(y); }
+            catch (System.Data.SqlClient.SqlException ex) when (EnvironmentRepository.IsMissingTable(ex)) { report.UploadLogMissing = true; }
+            return View("~/Views/Security/Env/EnvInput.cshtml", report);
+        }
+
+        // ---------- Environment: Excel upload (same layout as Env_dashboard.xlsx) ----------
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult ENVUpload(int year, HttpPostedFileBase file)
+        {
+            int y, m;
+            GatePeriod(year, null, out y, out m);
+
+            if (file == null || file.ContentLength == 0)
+            {
+                TempData["EnvError"] = "Please choose the Excel file to upload.";
+                return RedirectToAction("ENVInput", new { year = y });
+            }
+
+            string fileName = System.IO.Path.GetFileName(file.FileName ?? "");
+            if (!fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["EnvError"] = "Only .xlsx files can be uploaded (Excel 2007 or newer). Please save the file as .xlsx and try again.";
+                return RedirectToAction("ENVInput", new { year = y });
+            }
+            if (file.ContentLength > 5 * 1024 * 1024)
+            {
+                TempData["EnvError"] = "The file is larger than 5 MB.";
+                return RedirectToAction("ENVInput", new { year = y });
+            }
+
+            List<EnvMonth> months;
+            List<string> problems;
+            int values;
+            try
+            {
+                months = ReadEnvironmentExcel(file.InputStream, out problems, out values);
+            }
+            catch (Exception ex)
+            {
+                TempData["EnvError"] = "The file could not be read: " + ex.Message;
+                return RedirectToAction("ENVInput", new { year = y });
+            }
+
+            if (problems.Count > 0)
+            {
+                TempData["EnvError"] = "Nothing was saved. Please correct the file: " + string.Join("; ", problems.Take(15)) +
+                                       (problems.Count > 15 ? " ..." : "");
+                return RedirectToAction("ENVInput", new { year = y });
+            }
+
+            if (values == 0)
+            {
+                TempData["EnvError"] = "The file has no figures in it - nothing was saved.";
+                return RedirectToAction("ENVInput", new { year = y });
+            }
+
+            // empty cells, missing columns and remarks: keep what is already saved (an upload never deletes data)
+            var existing = env.GetYear(y);
+            foreach (var month in months)
+            {
+                var old = existing.First(x => x.Month == month.Month);
+                month.Remarks = old.Remarks;
+                foreach (var f in EnvironmentRepository.Fields)
+                {
+                    decimal? t, a;
+                    if (!month.Target.TryGetValue(f.Key, out t) || !t.HasValue) month.Target[f.Key] = old.T(f.Key);
+                    if (!month.Actual.TryGetValue(f.Key, out a) || !a.HasValue) month.Actual[f.Key] = old.A(f.Key);
+                }
+            }
+
+            env.SaveYear(y, months, User.Identity.Name);
+
+            try { env.LogUpload(y, fileName, months.Count, values, User.Identity.Name); }
+            catch (System.Data.SqlClient.SqlException) { /* log table not created yet - data is saved */ }
+
+            TempData["EnvMessage"] = "Excel uploaded for " + y + ": " + months.Count + " month(s), " + values + " value(s) saved.";
+            return RedirectToAction("ENVInput", new { year = y });
+        }
+
+        /* Empty template (or the year's figures) in the same layout as Env_dashboard.xlsx */
+        [HttpGet]
+        public ActionResult ENVTemplate(int? year)
+        {
+            int y, m;
+            GatePeriod(year, null, out y, out m);
+            var report = env.GetReport(y, m, "YTD");
+            var months = report.TablesMissing ? new List<EnvMonth>() : report.Months;
+
+            using (var package = new OfficeOpenXml.ExcelPackage())
+            {
+                var ws = package.Workbook.Worksheets.Add("Environment " + y);
+                var fields = EnvironmentRepository.Fields;
+                var maroon = System.Drawing.Color.FromArgb(125, 16, 47);
+                var light = System.Drawing.Color.FromArgb(242, 242, 242);
+
+                ws.Cells[1, 1, 2, 1].Merge = true;
+                ws.Cells[1, 1].Value = "Month";
+                for (int i = 0; i < fields.Count; i++)
+                {
+                    int c = 2 + i * 2;
+                    ws.Cells[1, c, 1, c + 1].Merge = true;
+                    ws.Cells[1, c].Value = fields[i].Label + " (" + fields[i].Unit + ")";
+                    ws.Cells[2, c].Value = "Target";
+                    ws.Cells[2, c + 1].Value = "Actual";
+                    ws.Column(c).Width = 13;
+                    ws.Column(c + 1).Width = 13;
+                }
+                ws.Column(1).Width = 13;
+                int lastCol = 1 + fields.Count * 2;
+
+                for (int month = 1; month <= 12; month++)
+                {
+                    int r = 2 + month;
+                    ws.Cells[r, 1].Value = new DateTime(2000, month, 1).ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture);
+                    var data = months.FirstOrDefault(x => x.Month == month);
+                    for (int i = 0; i < fields.Count; i++)
+                    {
+                        int c = 2 + i * 2;
+                        if (data != null)
+                        {
+                            var t = data.T(fields[i].Key);
+                            var a = data.A(fields[i].Key);
+                            if (t.HasValue) ws.Cells[r, c].Value = t.Value;
+                            if (a.HasValue) ws.Cells[r, c + 1].Value = a.Value;
+                        }
+                        string fmt = fields[i].Digits > 0 ? "#,##0.000" : "#,##0";
+                        ws.Cells[r, c, r, c + 1].Style.Numberformat.Format = fmt;
+                    }
+                }
+
+                ws.Cells[15, 1].Value = "Total";
+                for (int i = 0; i < fields.Count; i++)
+                {
+                    int c = 2 + i * 2;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        string col = OfficeOpenXml.ExcelCellAddress.GetColumnLetter(c + k);
+                        if (fields[i].Specific)
+                        {
+                            // weighted by crude steel (B = target, C = actual)
+                            string w = k == 0 ? "B" : "C";
+                            ws.Cells[15, c + k].Formula = "IFERROR(SUMPRODUCT(" + col + "3:" + col + "14," + w + "3:" + w + "14)/SUMIFS(" + w + "3:" + w + "14," + col + "3:" + col + "14,\"<>\"),AVERAGE(" + col + "3:" + col + "14))";
+                            ws.Cells[15, c + k].Style.Numberformat.Format = "#,##0.000";
+                        }
+                        else
+                        {
+                            ws.Cells[15, c + k].Formula = "SUM(" + col + "3:" + col + "14)";
+                            ws.Cells[15, c + k].Style.Numberformat.Format = "#,##0";
+                        }
+                    }
+                }
+
+                var head = ws.Cells[1, 1, 2, lastCol];
+                head.Style.Font.Bold = true;
+                head.Style.Font.Color.SetColor(System.Drawing.Color.White);
+                head.Style.Fill.PatternType = OfficeOpenXml.Style.ExcelFillStyle.Solid;
+                head.Style.Fill.BackgroundColor.SetColor(maroon);
+                head.Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
+                head.Style.VerticalAlignment = OfficeOpenXml.Style.ExcelVerticalAlignment.Center;
+                head.Style.WrapText = true;
+                ws.Row(1).Height = 32;
+
+                var total = ws.Cells[15, 1, 15, lastCol];
+                total.Style.Font.Bold = true;
+                total.Style.Fill.PatternType = OfficeOpenXml.Style.ExcelFillStyle.Solid;
+                total.Style.Fill.BackgroundColor.SetColor(light);
+                ws.Cells[3, 1, 15, 1].Style.Font.Bold = true;
+
+                var all = ws.Cells[1, 1, 15, lastCol];
+                all.Style.Border.Top.Style = OfficeOpenXml.Style.ExcelBorderStyle.Thin;
+                all.Style.Border.Bottom.Style = OfficeOpenXml.Style.ExcelBorderStyle.Thin;
+                all.Style.Border.Left.Style = OfficeOpenXml.Style.ExcelBorderStyle.Thin;
+                all.Style.Border.Right.Style = OfficeOpenXml.Style.ExcelBorderStyle.Thin;
+                ws.View.FreezePanes(3, 2);
+
+                return File(package.GetAsByteArray(),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "Environment_Data_" + y + ".xlsx");
+            }
+        }
+
+        /* Reads the sheet: row with "Month" + parameter names, next row Target / Actual, then one row per month. */
+        private static List<EnvMonth> ReadEnvironmentExcel(System.IO.Stream stream, out List<string> problems, out int valueCount)
+        {
+            problems = new List<string>();
+            valueCount = 0;
+            var result = new List<EnvMonth>();
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+            using (var package = new OfficeOpenXml.ExcelPackage(stream))
+            {
+                var ws = package.Workbook.Worksheets.FirstOrDefault();
+                if (ws == null || ws.Dimension == null)
+                {
+                    problems.Add("the file has no sheet with data");
+                    return result;
+                }
+                try { OfficeOpenXml.CalculationExtension.Calculate(package.Workbook); } catch { /* keep the stored values */ }
+
+                int lastRow = ws.Dimension.End.Row, lastCol = ws.Dimension.End.Column;
+                Func<int, int, string> text = (r, c) => Convert.ToString(ws.Cells[r, c].Value, inv)?.Trim() ?? "";
+
+                // header row: first row whose first column says "Month"
+                int head = 0;
+                for (int r = 1; r <= Math.Min(lastRow, 20) && head == 0; r++)
+                    for (int c = 1; c <= Math.Min(lastCol, 3); c++)
+                        if (text(r, c).Equals("Month", StringComparison.OrdinalIgnoreCase)) { head = r; break; }
+                if (head == 0)
+                {
+                    problems.Add("no header row with \"Month\" was found - please use the template");
+                    return result;
+                }
+                int monthCol = 1;
+                for (int c = 1; c <= Math.Min(lastCol, 3); c++)
+                    if (text(head, c).Equals("Month", StringComparison.OrdinalIgnoreCase)) { monthCol = c; break; }
+
+                // parameter columns
+                var targetCol = new Dictionary<string, int>();
+                var actualCol = new Dictionary<string, int>();
+                for (int c = monthCol + 1; c <= lastCol; c++)
+                {
+                    string h = text(head, c).ToLowerInvariant();
+                    if (h.Length == 0) continue;
+                    string key =
+                        h.Contains("crude") ? "CrudeSteel" :
+                        h.Contains("purchase") ? "PurchasedBillets" :
+                        h.Contains("rebar") ? "Rebars" :
+                        h.Contains("wire") ? "Wirerods" :
+                        h.Contains("ghg") || h.Contains("co2") ? "GhgIntensity" :
+                        h.Contains("particulate") ? "ParticulateIntensity" :
+                        h.Contains("energy") ? "EnergyIntensity" :
+                        h.Contains("water") ? "WaterIntensity" :
+                        h.Contains("generation") ? "ByProductGeneration" :
+                        h.Contains("sales") ? "ByProductSales" : null;
+                    if (key == null || targetCol.ContainsKey(key)) continue;
+
+                    // the row below says Target / Actual; default: first column target, next actual
+                    string s1 = text(head + 1, c).ToLowerInvariant(), s2 = text(head + 1, c + 1).ToLowerInvariant();
+                    if (s1.StartsWith("actual") && s2.StartsWith("target")) { actualCol[key] = c; targetCol[key] = c + 1; }
+                    else { targetCol[key] = c; actualCol[key] = c + 1; }
+                }
+
+                var missing = EnvironmentRepository.Fields.Where(f => !targetCol.ContainsKey(f.Key)).Select(f => f.Label).ToList();
+                if (missing.Count == EnvironmentRepository.Fields.Count)
+                {
+                    problems.Add("none of the parameter columns were found - please use the template");
+                    return result;
+                }
+
+                for (int r = head + 1; r <= lastRow; r++)
+                {
+                    string label = text(r, monthCol);
+                    if (label.Length == 0) continue;
+                    int month = 0;
+                    DateTime parsed;
+                    if (ws.Cells[r, monthCol].Value is DateTime) month = ((DateTime)ws.Cells[r, monthCol].Value).Month;
+                    else if (int.TryParse(label, out month) && month >= 1 && month <= 12) { }
+                    else
+                    {
+                        month = 0;
+                        string l3 = label.Length >= 3 ? label.Substring(0, 3) : label;
+                        for (int k = 1; k <= 12; k++)
+                            if (new DateTime(2000, k, 1).ToString("MMM", inv).Equals(l3, StringComparison.OrdinalIgnoreCase)) { month = k; break; }
+                        if (month == 0 && DateTime.TryParse(label, inv, System.Globalization.DateTimeStyles.None, out parsed)) month = parsed.Month;
+                    }
+                    if (month < 1 || month > 12) continue;            // Total, Target/Actual row, notes
+                    if (result.Any(x => x.Month == month))
+                    {
+                        problems.Add(new DateTime(2000, month, 1).ToString("MMMM", inv) + " is in the sheet twice");
+                        continue;
+                    }
+
+                    var item = new EnvMonth { Month = month };
+                    foreach (var f in EnvironmentRepository.Fields)
+                    {
+                        if (!targetCol.ContainsKey(f.Key)) continue;     // column not in the file: leave as it is
+                        foreach (var isTarget in new[] { true, false })
+                        {
+                            int c = isTarget ? targetCol[f.Key] : actualCol[f.Key];
+                            object raw = ws.Cells[r, c].Value;
+                            decimal? value = null;
+                            if (raw != null && Convert.ToString(raw, inv).Trim().Length > 0)
+                            {
+                                decimal d;
+                                string sv = Convert.ToString(raw, inv).Trim().Replace(",", "");
+                                if (raw is double || raw is decimal || raw is int || raw is long)
+                                    value = Convert.ToDecimal(raw, inv);
+                                else if (sv == "-" ) value = null;
+                                else if (decimal.TryParse(sv, System.Globalization.NumberStyles.Number, inv, out d)) value = d;
+                                else
+                                {
+                                    problems.Add(ws.Cells[r, c].Address + " (" + new DateTime(2000, month, 1).ToString("MMM", inv) + " " + f.Short + ") is not a number: \"" + sv + "\"");
+                                    continue;
+                                }
+                                if (value.HasValue && value.Value < 0)
+                                {
+                                    problems.Add(ws.Cells[r, c].Address + " (" + new DateTime(2000, month, 1).ToString("MMM", inv) + " " + f.Short + ") is minus");
+                                    continue;
+                                }
+                                if (value.HasValue) { value = Math.Round(value.Value, 4); valueCount++; }
+                            }
+                            if (isTarget) item.Target[f.Key] = value; else item.Actual[f.Key] = value;
+                        }
+                    }
+                    result.Add(item);
+                }
+
+                if (result.Count == 0)
+                    problems.Add("no month rows (January ... December) were found");
+            }
+            return result;
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult ENVSave(int year)
+        {
+            int y, m;
+            GatePeriod(year, null, out y, out m);
+            var form = Request.Unvalidated.Form;
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            var invalid = new List<string>();
+            var months = new List<EnvMonth>();
+
+            for (int month = 1; month <= 12; month++)
+            {
+                var item = new EnvMonth { Month = month, Remarks = form["R_" + month] };
+                string monthName = new DateTime(2000, month, 1).ToString("MMM", culture);
+                foreach (var field in EnvironmentRepository.Fields)
+                {
+                    foreach (var target in new[] { true, false })
+                    {
+                        string name = (target ? "T_" : "A_") + field.Key + "_" + month;
+                        var text = (form[name] ?? "").Trim().Replace(",", "");
+                        decimal? value = null;
+                        if (text.Length > 0)
+                        {
+                            decimal parsed;
+                            if (decimal.TryParse(text, System.Globalization.NumberStyles.Number, culture, out parsed) && parsed >= 0 && parsed < 100000000000000m)
+                                value = Math.Round(parsed, 4);
+                            else
+                                invalid.Add(monthName + " " + field.Short + (target ? " target" : " actual"));
+                        }
+                        if (target) item.Target[field.Key] = value;
+                        else item.Actual[field.Key] = value;
+                    }
+                }
+                months.Add(item);
+            }
+
+            if (invalid.Count > 0)
+            {
+                TempData["EnvError"] = "Please correct: " + string.Join(", ", invalid.Take(12)) +
+                    (invalid.Count > 12 ? " ..." : "") + ". Numbers must be 0 or more.";
+                return RedirectToAction("ENVInput", new { year = y });
+            }
+
+            env.SaveYear(y, months, User.Identity.Name);
+            TempData["EnvMessage"] = "Environment figures saved for " + y + ".";
+            return RedirectToAction("ENVInput", new { year = y });
         }
 
         private static DateTime? GetPeriod(int? year, int? month)

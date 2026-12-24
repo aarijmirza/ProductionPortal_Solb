@@ -1,0 +1,309 @@
+@using System.Globalization
+@using System.Linq
+@using System.Collections.Generic
+@model BAL.Repositories.SmpCombinedSummaryVM
+@{
+    Layout = null;
+    var m = Model ?? new BAL.Repositories.SmpCombinedSummaryVM { FromDate = DateTime.Today.AddDays(-1), ToDate = DateTime.Today.AddDays(-1) };
+    var dateText = m.FromDate.Date == m.ToDate.Date
+        ? m.FromDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)
+        : m.FromDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) + "  to  " + m.ToDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+    int sectionNo = 0;
+}
+@functions {
+    private static string F(decimal? value, int digits)
+    {
+        if (!value.HasValue) return "-";
+        return Math.Round(value.Value, digits).ToString(digits > 0 ? "#,##0." + new string('0', digits) : "#,##0", CultureInfo.InvariantCulture);
+    }
+}
+@helper LineCells(BAL.Repositories.SmpSummaryLine l, bool showGroup)
+{
+    if (l == null)
+    {
+        <td class="grp"></td><td></td><td></td><td></td><td></td><td></td>
+    }
+    else
+    {
+        <td class="grp">@(showGroup ? l.Group : "")</td>
+        <td class="par">@l.Parameter <span class="unit">@(string.IsNullOrEmpty(l.Unit) ? "" : "[" + l.Unit + "]")</span></td>
+        <td class="num">@(l.AverageOnly ? "-" : F(l.Total, l.Digits))</td>
+        <td class="num">@F(l.PerHeat, l.AverageOnly ? l.Digits : Math.Max(l.Digits, 1))</td>
+        <td class="num">@(l.PerTon.HasValue ? F(l.PerTon, 2) : "-")</td>
+        <td class="unit-col">@(l.PerTon.HasValue ? l.PerTonUnit : "")</td>
+    }
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>SMP Combined Summary Report</title>
+    <link rel="shortcut icon" href="~/assets/images/favicon.png">
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: Calibri, Arial, sans-serif;
+            font-size: 12px;
+            margin: 0;
+            color: #000;
+            background: #fff;
+        }
+
+        .sheet {
+            max-width: 1400px;
+            margin: 10px auto;
+            border: 1px solid #000;
+            padding: 6px;
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+
+        th, td {
+            border: 1px solid #000;
+            padding: 3px 5px;
+            vertical-align: middle;
+        }
+
+        .no-border td, .no-border th { border: none !important; }
+        .center { text-align: center; }
+        .right { text-align: right; }
+        .bold { font-weight: bold; }
+
+        .header-title { font-size: 28px; font-weight: bold; }
+        .sub-header { font-size: 19px; font-weight: bold; }
+        .logo-cell img { max-height: 80px; margin-top: 6px; }
+
+        .info td { font-size: 13px; }
+        .info .lbl { font-weight: bold; background: #f2f2f2; white-space: nowrap; width: 1px; }
+
+        .overview td { text-align: center; padding: 6px 4px; }
+        .overview .ov-label { font-size: 11px; color: #555; text-transform: uppercase; }
+        .overview .ov-value { font-size: 20px; font-weight: bold; color: #8b1a1a; }
+
+        .section { margin-top: 10px; page-break-inside: avoid; }
+
+        .section-title {
+            background: #8b1a1a;
+            color: #fff;
+            font-weight: bold;
+            font-size: 14px;
+            letter-spacing: .3px;
+            padding: 4px 8px;
+            border: 1px solid #000;
+        }
+
+            .section-title .basis {
+                float: right;
+                font-weight: normal;
+                font-size: 11px;
+                opacity: .9;
+                margin-top: 2px;
+            }
+
+        .kpis td { text-align: center; width: 1%; background: #faf6f6; }
+        .kpis .k-label { font-size: 10.5px; color: #555; }
+        .kpis .k-value { font-size: 16px; font-weight: bold; }
+        .kpis .k-unit { font-size: 10.5px; color: #555; font-weight: normal; }
+
+        .lines th {
+            background: #f2f2f2;
+            font-size: 11px;
+            text-align: center;
+        }
+
+        .lines td { font-size: 11.5px; }
+        .lines .grp { font-weight: bold; color: #8b1a1a; white-space: nowrap; width: 9%; }
+        .lines .par { white-space: nowrap; }
+        .lines .num { text-align: right; width: 8%; }
+        .lines .unit { color: #666; font-size: 10.5px; }
+        .lines .unit-col { color: #666; font-size: 10.5px; width: 4%; white-space: nowrap; }
+        .lines .split { border-left: 3px double #000; }
+
+        .no-data {
+            border: 1px solid #000;
+            border-top: none;
+            padding: 10px;
+            text-align: center;
+            color: #777;
+        }
+
+        .notes {
+            border: 1px solid #000;
+            border-top: none;
+            padding: 4px 8px;
+            background: #fde2e2;
+            color: #8b0000;
+            font-size: 11px;
+        }
+
+        .footer-note { margin-top: 8px; font-size: 10.5px; color: #555; }
+
+        .toolbar { max-width: 1400px; margin: 10px auto 0 auto; text-align: right; }
+
+            .toolbar button {
+                background: #8b1a1a;
+                color: #fff;
+                border: none;
+                border-radius: 4px;
+                padding: 7px 16px;
+                font-weight: bold;
+                cursor: pointer;
+            }
+
+        @@media print {
+            .no-print { display: none !important; }
+            .sheet { margin: 0; border: none; max-width: none; }
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+            @@page {
+                size: A4 landscape;
+                margin: 7mm;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar no-print">
+        <button type="button" onclick="window.print()">Print / Save PDF</button>
+    </div>
+
+    <div class="sheet">
+        <!-- LOGO + TITLES -->
+        <table class="no-border">
+            <tr>
+                <td class="logo-cell" style="width:160px;">
+                    <img src="~/assets/images/logo.png" />
+                </td>
+                <td class="center">
+                    <div class="header-title">SOLB STEEL COMPANY</div>
+                    <div class="sub-header">STEEL MAKING PLANT</div>
+                    <div class="sub-header">COMBINED SUMMARY REPORT &ndash; SCRAPYARD / EAF / LF / CCM</div>
+                </td>
+                <td style="width:160px;"></td>
+            </tr>
+        </table>
+
+        <table class="info" style="margin-top:8px;">
+            <tr>
+                <td class="lbl">Report Date</td>
+                <td>@dateText</td>
+                <td class="lbl">Printed On</td>
+                <td>@DateTime.Now.ToString("dd-MM-yyyy HH:mm", CultureInfo.InvariantCulture)</td>
+            </tr>
+        </table>
+
+        <!-- OVERVIEW -->
+        <table class="overview" style="margin-top:6px;">
+            <tr>
+                @foreach (var s in m.Sections)
+                {
+                    <td>
+                        <div class="ov-label">@s.Code Heats</div>
+                        <div class="ov-value">@s.Heats</div>
+                    </td>
+                }
+            </tr>
+        </table>
+
+        @foreach (var s in m.Sections)
+        {
+            sectionNo++;
+            <div class="section">
+                <div class="section-title">
+                    @sectionNo. @s.Title
+                    @if (!string.IsNullOrEmpty(s.TonBasis))
+                    {
+                        <span class="basis">Specific consumption @s.TonBasis</span>
+                    }
+                </div>
+
+                @if (!s.HasData)
+                {
+                    <div class="no-data">No @s.Code entry for this date.</div>
+                }
+                else
+                {
+                    <table class="kpis">
+                        <tr>
+                            @foreach (var k in s.Kpis)
+                            {
+                                <td>
+                                    <div class="k-label">@k.Label</div>
+                                    <div class="k-value">@k.Value <span class="k-unit">@k.Unit</span></div>
+                                </td>
+                            }
+                        </tr>
+                    </table>
+
+                    var half = (s.Lines.Count + 1) / 2;
+                    var left = s.Lines.Take(half).ToList();
+                    var right = s.Lines.Skip(half).ToList();
+
+                    <table class="lines">
+                        <tr>
+                            <th>Group</th>
+                            <th>Parameter</th>
+                            <th>Total</th>
+                            <th>Avg / Heat</th>
+                            <th colspan="2">Specific</th>
+                            <th class="split">Group</th>
+                            <th>Parameter</th>
+                            <th>Total</th>
+                            <th>Avg / Heat</th>
+                            <th colspan="2">Specific</th>
+                        </tr>
+                        @for (int i = 0; i < half; i++)
+                        {
+                            var l = left[i];
+                            var r = i < right.Count ? right[i] : null;
+                            bool showL = i == 0 || left[i - 1].Group != l.Group;
+                            bool showR = r != null && (i == 0 || right[i - 1].Group != r.Group);
+                            <tr>
+                                @LineCells(l, showL)
+                                @if (r == null)
+                                {
+                                    <td class="grp split"></td><td></td><td></td><td></td><td></td><td></td>
+                                }
+                                else
+                                {
+                                    <td class="grp split">@(showR ? r.Group : "")</td>
+                                    <td class="par">@r.Parameter <span class="unit">@(string.IsNullOrEmpty(r.Unit) ? "" : "[" + r.Unit + "]")</span></td>
+                                    <td class="num">@(r.AverageOnly ? "-" : F(r.Total, r.Digits))</td>
+                                    <td class="num">@F(r.PerHeat, r.AverageOnly ? r.Digits : Math.Max(r.Digits, 1))</td>
+                                    <td class="num">@(r.PerTon.HasValue ? F(r.PerTon, 2) : "-")</td>
+                                    <td class="unit-col">@(r.PerTon.HasValue ? r.PerTonUnit : "")</td>
+                                }
+                            </tr>
+                        }
+                    </table>
+
+                    if (s.Notes.Any())
+                    {
+                        <div class="notes">
+                            @foreach (var n in s.Notes)
+                            {
+                                <div>&#9888; @n</div>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        }
+
+        <div class="footer-note">
+            Totals are for all heats of the selected date(s). Avg / Heat = Total &divide; heats. Specific: EAF per t tapped, LF per t liquid steel.
+            Yield, times and temperatures are averages of the heats that have a value. Deleted heats are not counted.
+        </div>
+    </div>
+
+    @if (m.Download)
+    {
+        <script>
+            window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });
+        </script>
+    }
+    @Html.Partial("~/Views/Shared/_ReportExport.cshtml", null, new ViewDataDictionary { { "ExportName", "SMP_Combined_Summary" }, { "Orientation", "landscape" }, { "ExcelUrl", Url.Action("CombinedSummaryExcel", "SMPReports") } })
+</body>
+</html>

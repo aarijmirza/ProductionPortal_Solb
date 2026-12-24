@@ -1,7 +1,26 @@
 ﻿@using System.Globalization
-
+@using System.Linq
+@using System.Collections.Generic
+@model BAL.Repositories.SmpIntegratedReportVM
 @{
     Layout = null;
+    var m = Model ?? new BAL.Repositories.SmpIntegratedReportVM { FromDate = DateTime.Today.AddDays(-1), ToDate = DateTime.Today.AddDays(-1) };
+    var dateText = m.FromDate.Date == m.ToDate.Date
+        ? m.FromDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)
+        : m.FromDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) + "  to  " + m.ToDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+}
+@functions {
+    private static string N(decimal? value, int digits)
+    {
+        if (!value.HasValue) return "";
+        return Math.Round(value.Value, digits).ToString("#,##0" + (digits > 0 ? "." + new string('0', digits) : ""), CultureInfo.InvariantCulture);
+    }
+
+    private static decimal? Avg(IEnumerable<decimal?> values)
+    {
+        var list = values.Where(v => v.HasValue && v.Value > 0).Select(v => v.Value).ToList();
+        return list.Count > 0 ? list.Average() : (decimal?)null;
+    }
 }
 
 <!DOCTYPE html>
@@ -118,7 +137,29 @@
             font-size: 9px;
         }
 
+        .check-row td {
+            background-color: #fde2e2;
+        }
+
+        .check-box {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            background: #fde2e2;
+            border: 1px solid #c00000;
+            vertical-align: middle;
+        }
+
         @@media print {
+            .no-print {
+                display: none !important;
+            }
+
+            @@page {
+                size: A4 landscape;
+                margin: 6mm;
+            }
+
             body {
                 margin: 0;
             }
@@ -131,6 +172,10 @@
     </style>
 </head>
 <body>
+    <div class="no-print" style="text-align:right; margin:10px 10px 0 10px;">
+        <button type="button" class="btn btn-success btn-sm" onclick="window.print()">Print / Download PDF</button>
+    </div>
+
     <div class="sheet">
         <!-- LOGO + TITLES -->
         <table class="no-border">
@@ -138,42 +183,131 @@
                 <td class="logo-cell" style="width: 90px;">
                     <img src="~/assets/images/logo.png" />
                 </td>
-
                 <td class="center">
                     <div class="header-title">SOLB STEEL COMPANY</div>
                     <div class="sub-header">STEEL MAKING PLANT</div>
                     <div class="sub-header">DAILY INTEGRATED REPORT</div>
                 </td>
+
+                <!-- same width as the logo, keeps the heading in the centre -->
+                <td style="width:90px;"></td>
             </tr>
         </table>
 
-        <table style="margin-top:40px;">
+        <table class="no-border" style="margin-top:14px;">
             <tr>
-                <td colspan="28" class="section-title">PRODUCTION DESCRIPTION</td>
+                <td class="bold" style="width:1px; white-space:nowrap; font-size:13px;">Date :</td>
+                <td style="font-size:13px;">@dateText</td>
+                <td class="right" style="font-size:12px;">
+                    EAF Heats: <b>@m.EafHeats</b> &nbsp;|&nbsp; CCM Heats: <b>@m.CcmHeats</b>
+                </td>
+            </tr>
+        </table>
+
+        <table style="margin-top:8px;">
+            <tr>
+                <td colspan="21" class="section-title">PRODUCTION DESCRIPTION</td>
             </tr>
             <tr class="center small bold">
-                <td rowspan="2">Heat #</td>
-                <td rowspan="2">Steel Grade</td>
-                <td rowspan="2">Total Charge</td>
-                <td rowspan="2">Power On</td>
-                <td rowspan="2">Tap to Tap</td>
-                <td rowspan="2">Turn Around</td>
-                <td rowspan="2">Tapping Weight</td>
-                <td rowspan="2">EAF Yeild</td>
-                <td rowspan="2">Total Delay</td>
-                <td rowspan="2">EAF Productivity</td>
-                <td rowspan="2">Casting Time</td>
-                <td rowspan="2">Running Strand</td>
-                <td rowspan="2">Restranding</td>
-                <td rowspan="2">CCM Prodcutivity</td>
-                <td rowspan="2">Prime Billet</td>
-                <td rowspan="2">Short Billet</td>
-                <td rowspan="2">Total Casted</td>
-                <td rowspan="2">CCM Yeild</td>
-                <td rowspan="2">SMP Yeild</td>
+                <td>Date</td>
+                <td>Heat #</td>
+                <td>Steel Grade</td>
+                <td>Total Charge (T)</td>
+                <td>Power On (Min)</td>
+                <td>Tap to Tap (Min)</td>
+                <td>Turn Around (Min)</td>
+                <td>Tapping Weight (T)</td>
+                <td>EAF Yeild (%)</td>
+                <td>Total Delay (Min)</td>
+                <td>EAF Productivity (TPH)</td>
+                <td>Casting Time (Min)</td>
+                <td>Running Strand</td>
+                <td>Restranding</td>
+                <td>CCM Prodcutivity (TPH)</td>
+                <td>Prime Billet (T)</td>
+                <td>Short Billet (T)</td>
+                <td>Total Casted (T)</td>
+                <td>CCM Yeild (%)</td>
+                <td>SMP Yeild (%)</td>
             </tr>
+
+            @if (!m.Rows.Any())
+            {
+                <tr>
+                    <td colspan="20" class="center" style="padding:14px; font-size:13px;">
+                        No EAF / CCM heats entered for this date.
+                    </td>
+                </tr>
+            }
+
+            @foreach (var r in m.Rows)
+            {
+                <tr class="center@(r.CcmCheck ? " check-row" : "")">
+                    <td>@(r.Date.HasValue ? r.Date.Value.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) : "")</td>
+                    <td class="bold">@r.HeatNo</td>
+                    <td>@r.Grade</td>
+                    <td>@N(r.TotalCharge, 1)</td>
+                    <td>@N(r.PowerOn, 0)</td>
+                    <td>@N(r.TapToTap, 0)</td>
+                    <td>@N(r.TurnAround, 0)</td>
+                    <td>@N(r.TappingWeight, 1)</td>
+                    <td>@N(r.EafYield, 1)</td>
+                    <td>@N(r.TotalDelay, 0)</td>
+                    <td>@N(r.EafProductivity, 1)</td>
+                    <td>@N(r.CastingTime, 0)</td>
+                    <td>@(r.HasCcm ? Convert.ToString(r.RunningStrands) : "")</td>
+                    <td></td>
+                    <td>@N(r.CcmProductivity, 1)</td>
+                    <td>@N(r.PrimeBillet, 1)</td>
+                    <td>@N(r.ShortBillet, 1)</td>
+                    <td>@N(r.TotalCasted, 1)</td>
+                    <td>@N(r.CcmYield, 1)</td>
+                    <td>@N(r.SmpYield, 1)</td>
+                </tr>
+            }
+
+            @if (m.Rows.Any())
+            {
+                var eafRows = m.Rows.Where(x => x.HasEaf).ToList();
+                var ccmRows = m.Rows.Where(x => x.HasCcm && !x.CcmCheck).ToList();
+                <tr class="center total-row">
+                    <td colspan="3">TOTAL / AVERAGE</td>
+                    <td>@N(eafRows.Sum(x => x.TotalCharge ?? 0), 1)</td>
+                    <td>@N(Avg(eafRows.Select(x => x.PowerOn)), 0)</td>
+                    <td>@N(Avg(eafRows.Select(x => x.TapToTap)), 0)</td>
+                    <td>@N(Avg(eafRows.Select(x => x.TurnAround)), 0)</td>
+                    <td>@N(eafRows.Sum(x => x.TappingWeight ?? 0), 1)</td>
+                    <td>@N(Avg(eafRows.Select(x => x.EafYield)), 1)</td>
+                    <td>@N(eafRows.Sum(x => x.TotalDelay ?? 0), 0)</td>
+                    <td>@N(Avg(eafRows.Select(x => x.EafProductivity)), 1)</td>
+                    <td>@N(Avg(ccmRows.Select(x => x.CastingTime)), 0)</td>
+                    <td></td>
+                    <td></td>
+                    <td>@N(Avg(ccmRows.Select(x => x.CcmProductivity)), 1)</td>
+                    <td>@N(ccmRows.Any(x => x.PrimeBillet.HasValue) ? ccmRows.Sum(x => x.PrimeBillet ?? 0) : (decimal?)null, 1)</td>
+                    <td>@N(ccmRows.Any(x => x.ShortBillet.HasValue) ? ccmRows.Sum(x => x.ShortBillet ?? 0) : (decimal?)null, 1)</td>
+                    <td>@N(ccmRows.Sum(x => x.TotalCasted ?? 0), 1)</td>
+                    <td>@N(Avg(ccmRows.Select(x => x.CcmYield)), 1)</td>
+                    <td>@N(Avg(ccmRows.Select(x => x.SmpYield)), 1)</td>
+                </tr>
+            }
         </table>
 
+        @if (m.CcmCheckHeats > 0)
+        {
+            <div class="legend-cell" style="margin-top:6px; font-size:11px;">
+                <span class="check-box"></span>
+                @m.CcmCheckHeats heat(s) have a CCM entry that does not look right (casted weight / yield / productivity far above one heat) - please correct in CCM entry. These rows are left out of the CCM totals.
+            </div>
+        }
     </div>
+
+    @if (m.Download)
+    {
+        <script>
+            window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });
+        </script>
+    }
+    @Html.Partial("~/Views/Shared/_ReportExport.cshtml", null, new ViewDataDictionary { { "ExportName", "SMP_Daily_Integrated_Report" }, { "Orientation", "landscape" } })
 </body>
 </html>

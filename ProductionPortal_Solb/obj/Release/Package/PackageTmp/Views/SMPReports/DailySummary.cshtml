@@ -1,8 +1,41 @@
 ﻿@using System.Globalization
+@model BAL.Repositories.SmpDailyPerformanceVM
 @{
     Layout = null;
-    // Example values (replace with Model.*)
-    var reportDate = "12-Nov-2025";
+    var m = Model ?? new BAL.Repositories.SmpDailyPerformanceVM { FromDate = DateTime.Today.AddDays(-1), ToDate = DateTime.Today.AddDays(-1) };
+    var dateText = m.FromDate.Date == m.ToDate.Date
+        ? m.FromDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)
+        : m.FromDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) + "  to  " + m.ToDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+}
+@functions {
+    private static string N(decimal value, int digits)
+    {
+        return Math.Round(value, digits).ToString("#,##0" + (digits > 0 ? "." + new string('#', digits) : ""), CultureInfo.InvariantCulture);
+    }
+}
+@helper Kpi(string title, string unit, string value, string extra = "")
+{
+    <td class="kpi @extra">
+        <div class="h1">@title</div>
+        <div class="sep"></div>
+        <div class="h2">@unit</div>
+        <div class="sep"></div>
+        <div class="val">@value</div>
+    </td>
+}
+@helper Head(string title, string unit, string target)
+{
+    <td class="kpi smallval">
+        <div class="h1">@title</div>
+        <div class="sep"></div>
+        <div class="h2">@unit</div>
+        <div class="sep"></div>
+        <div class="val">@target</div>
+    </td>
+}
+@helper Act(string value)
+{
+    <td class="kpi"><div class="val">@value</div></td>
 }
 <!DOCTYPE html>
 <html>
@@ -165,9 +198,44 @@
         .muted {
             color: #9a9a9a;
         }
+
+        .toolbar {
+            width: 860px;
+            margin: 10px auto 0 auto;
+            text-align: right;
+        }
+
+            .toolbar button {
+                background: #1f7a3a;
+                color: #fff;
+                border: none;
+                border-radius: 4px;
+                padding: 6px 14px;
+                cursor: pointer;
+            }
+
+        @@media print {
+            .no-print {
+                display: none !important;
+            }
+
+            .sheet {
+                margin: 0 auto;
+                border: none;
+            }
+
+            @@page {
+                size: A4 portrait;
+                margin: 8mm;
+            }
+        }
     </style>
 </head>
 <body>
+    <div class="no-print toolbar">
+        <button type="button" onclick="window.print()">Print / Download PDF</button>
+    </div>
+
     <div class="sheet">
 
         <!-- LOGO + TITLES -->
@@ -184,11 +252,21 @@
             </tr>
         </table>
 
-        <!-- DATE / SHIFT / TEAM -->
+        <!-- DATE -->
         <table>
             <tr>
-                <td class="bold" style="width:1px;">Date</td>
-                <td style="width:140px;">@DateTime.Now.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</td>
+                <td class="bold" style="width:1px; white-space:nowrap;">Date</td>
+                <td style="width:260px;">@dateText</td>
+                <td class="muted" style="text-align:right;">
+                    @if (m.HasData)
+                    {
+                        @:Production days: @m.ProductionDays of @m.TotalDays
+                    }
+                    else
+                    {
+                        <span style="color:#c00000; font-weight:600;">No SMP day-wise production entered for this date.</span>
+                    }
+                </td>
             </tr>
         </table>
 
@@ -197,206 +275,151 @@
         <table class="grid">
             <tr>
                 <td class="rowhead"></td>
-
-                <td class="kpi">
-                    <div class="h1">Number of Heats</div>
-                    <div class="sep"></div>
-                    <div class="h2">Total</div>
-                    <div class="sep"></div>
-                    <div class="val">25</div>
-                </td>
-
-                <td class="kpi">
-                    <div class="h1">DRI</div>
-                    <div class="sep"></div>
-                    <div class="h2">Ton</div>
-                    <div class="sep"></div>
-                    <div class="val">2500</div>
-                </td>
-
-                <td class="kpi">
-                    <div class="h1">Scrap</div>
-                    <div class="sep"></div>
-                    <div class="h2">Ton</div>
-                    <div class="sep"></div>
-                    <div class="val">300</div>
-                </td>
-
-                <td class="kpi">
-                    <div class="h1">Liquid Steel</div>
-                    <div class="sep"></div>
-                    <div class="h2">Ton</div>
-                    <div class="sep"></div>
-                    <div class="val">2620</div>
-                </td>
-
-                <td class="kpi">
-                    <div class="h1">Casted Weight</div>
-                    <div class="sep"></div>
-                    <div class="h2">Ton</div>
-                    <div class="sep"></div>
-                    <div class="val">2570</div>
-                </td>
-
-                <td class="kpi">
-                    <div class="h1">Tap to Tap</div>
-                    <div class="sep"></div>
-                    <div class="h2">Min</div>
-                    <div class="sep"></div>
-                    <div class="val">60.3</div>
-                </td>
+                @Kpi("Number of Heats", "Total", N(m.Heats, 0))
+                @Kpi("DRI", "Ton", N(m.DriTon, 0))
+                @Kpi("Scrap", "Ton", N(m.ScrapTon, 0))
+                @Kpi("Liquid Steel", "Ton", N(m.LiquidSteelTon, 0))
+                @Kpi("Casted Weight", "Ton", N(m.CastedTon, 0))
+                @Kpi("Tap to Tap", "Min", N(m.TapToTap, 1))
             </tr>
 
             <!-- Row 2: Availability/Performance/Yield/Productivity -->
             <tr>
                 <td class="rowhead muted">Target</td>
-
-                <td class="kpi smallval">
-                    <div class="h1">Availability</div>
-                    <div class="sep"></div>
-                    <div class="h2">%</div>
-                    <div class="sep"></div>
-                    <div class="val">87%</div>
-                </td>
-                <td class="kpi smallval">
-                    <div class="h1">Performance</div>
-                    <div class="sep"></div>
-                    <div class="h2">%</div>
-                    <div class="sep"></div>
-                    <div class="val">85%</div>
-                </td>
-                <td class="kpi smallval">
-                    <div class="h1">Yield</div>
-                    <div class="sep"></div>
-                    <div class="h2">%</div>
-                    <div class="sep"></div>
-                    <div class="val">87%</div>
-                </td>
-                <td class="kpi smallval">
-                    <div class="h1">Quality Yield</div>
-                    <div class="sep"></div>
-                    <div class="h2">%</div>
-                    <div class="sep"></div>
-                    <div class="val">99%</div>
-                </td>
-                <td class="kpi smallval">
-                    <div class="h1">EAF Productivity</div>
-                    <div class="sep"></div>
-                    <div class="h2">TPH</div>
-                    <div class="sep"></div>
-                    <div class="val">140</div>
-                </td>
-                <td class="kpi smallval">
-                    <div class="h1">CCM Productivity</div>
-                    <div class="sep"></div>
-                    <div class="h2">TPH</div>
-                    <div class="sep"></div>
-                    <div class="val">140</div>
-                </td>
+                @Head("Availability", "%", "87%")
+                @Head("Performance", "%", "85%")
+                @Head("Yield", "%", "87%")
+                @Head("Quality Yield", "%", "99%")
+                @Head("EAF Productivity", "TPH", "140")
+                @Head("CCM Productivity", "TPH", "140")
             </tr>
 
             <tr>
                 <td class="rowhead muted">Actual</td>
-
-                <td class="kpi"><div class="val">80</div></td>
-                <td class="kpi"><div class="val">69</div></td>
-                <td class="kpi"><div class="val">85</div></td>
-                <td class="kpi"><div class="val">100</div></td>
-                <td class="kpi"><div class="val">135</div></td>
-                <td class="kpi"><div class="val">130</div></td>
+                @Act(N(m.Availability, 1) + "%")
+                @Act(N(m.Performance, 1) + "%")
+                @Act(N(m.Yield, 1) + "%")
+                @Act(N(m.QualityYield, 1) + "%")
+                @Act(N(m.EafProductivity, 1))
+                @Act(N(m.CcmProductivity, 1))
             </tr>
 
             <!-- Row 3: DRI/Scrap/Fe* / Rice Husk -->
             <tr>
                 <td class="rowhead muted">Target</td>
-
-                <td class="kpi">
-                    <div class="h1">DRI</div><div class="sep"></div><div class="h2">Kg/Ton</div>
-                    <div class="sep"></div>
-                    <div class="val">909</div>
-                </td>
-                <td class="kpi">
-                    <div class="h1">Scrap</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">225</div>
-                </td>
-                <td class="kpi">
-                    <div class="h1">Fe-Si</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">2</div>
-                </td>
-                <td class="kpi">
-                    <div class="h1">Fe-SiMn</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">15</div>
-                </td>
-                <td class="kpi">
-                    <div class="h1">Fe-Mn</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">2</div>
-                </td>
-                <td class="kpi">
-                    <div class="h1">Rice Husk</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">0.25</div>
-                </td>
+                @Head("DRI", "Kg/Ton", "909")
+                @Head("Scrap", "Kg/Ton", "225")
+                @Head("Fe-Si", "Kg/Ton", "2")
+                @Head("Fe-SiMn", "Kg/Ton", "15")
+                @Head("Fe-Mn", "Kg/Ton", "2")
+                @Head("Rice Husk", "Kg/Ton", "0.25")
             </tr>
 
             <tr>
                 <td class="rowhead muted">Actual</td>
-                <td class="kpi"><div class="val">1060</div></td>
-                <td class="kpi"><div class="val">125</div></td>
-                <td class="kpi"><div class="val">2.1</div></td>
-                <td class="kpi"><div class="val">12.3</div></td>
-                <td class="kpi"><div class="val">1.3</div></td>
-                <td class="kpi"><div class="val">0.3</div></td>
+                @Act(N(m.DriKgT, 0))
+                @Act(N(m.ScrapKgT, 0))
+                @Act(N(m.FeSi, 2))
+                @Act(N(m.SiMn, 2))
+                @Act(N(m.FeMn, 2))
+                @Act(N(m.RiceHusk, 2))
             </tr>
 
-            <!-- Row 4: Lime/Dolo/ChargeCoal/Fluorspar/CalcinedCarbon/(blank) -->
+            <!-- Row 4: Lime/Dolo/ChargeCoal/Fluorspar/CalcinedCarbon/Aluminium -->
             <tr>
                 <td class="rowhead muted">Target</td>
-
-                <td class="kpi"><div class="h1">Lime</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">30</div></td>
-                <td class="kpi"><div class="h1">Dolo Lime</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">30</div></td>
-                <td class="kpi"><div class="h1">Charge Coal</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">5</div></td>
-                <td class="kpi"><div class="h1">Fluorspar</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">1</div></td>
-                <td class="kpi"><div class="h1">Calcined Carbon</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">17</div></td>
-                <td class="kpi"><div class="h1">Aluminium</div><div class="sep"></div><div class="h2">Kg/Ton</div><div class="sep"></div><div class="val">&nbsp;</div></td>
+                @Head("Lime", "Kg/Ton", "30")
+                @Head("Dolo Lime", "Kg/Ton", "30")
+                @Head("Charge Coal", "Kg/Ton", "5")
+                @Head("Fluorspar", "Kg/Ton", "1")
+                @Head("Calcined Carbon", "Kg/Ton", "17")
+                @Head("Aluminium", "Kg/Ton", "-")
             </tr>
 
             <tr>
                 <td class="rowhead muted">Actual</td>
-                <td class="kpi"><div class="val">25</div></td>
-                <td class="kpi"><div class="val">25</div></td>
-                <td class="kpi"><div class="val">2.1</div></td>
-                <td class="kpi"><div class="val">0.56</div></td>
-                <td class="kpi"><div class="val">15.3</div></td>
-                <td class="kpi"><div class="val">&nbsp;</div></td>
+                @Act(N(m.Lime, 2))
+                @Act(N(m.DoloLime, 2))
+                @Act(N(m.ChargeCoal, 2))
+                @Act(N(m.Fluorspar, 2))
+                @Act(N(m.CalcinedCarbon, 2))
+                @Act(N(m.Aluminium, 2))
             </tr>
 
             <!-- Row 5: Power/LPG/Oxygen/Argon/Nitrogen/Water -->
             <tr>
                 <td class="rowhead muted">Target</td>
-
-                <td class="kpi"><div class="h1">Power</div><div class="sep"></div><div class="h2">KWH/Ton</div><div class="sep"></div><div class="val">590</div></td>
-                <td class="kpi"><div class="h1">LPG</div><div class="sep"></div><div class="h2">NM3/Ton</div><div class="sep"></div><div class="val">10</div></td>
-                <td class="kpi"><div class="h1">Oxygen</div><div class="sep"></div><div class="h2">NM3/Ton</div><div class="sep"></div><div class="val">33</div></td>
-                <td class="kpi"><div class="h1">Argon</div><div class="sep"></div><div class="h2">NM3/Ton</div><div class="sep"></div><div class="val">0.16</div></td>
-                <td class="kpi"><div class="h1">Nitrogen</div><div class="sep"></div><div class="h2">NM3/Ton</div><div class="sep"></div><div class="val">1</div></td>
-                <td class="kpi"><div class="h1">Water</div><div class="sep"></div><div class="h2">M3</div><div class="sep"></div><div class="val">1.8</div></td>
+                @Head("Power", "KWH/Ton", "590")
+                @Head("LPG", "NM3/Ton", "10")
+                @Head("Oxygen", "NM3/Ton", "33")
+                @Head("Argon", "NM3/Ton", "0.16")
+                @Head("Nitrogen", "NM3/Ton", "1")
+                @Head("Water", "M3", "1.8")
             </tr>
 
             <tr>
                 <td class="rowhead muted">Actual</td>
-                <td class="kpi"><div class="val">&nbsp;</div></td>
-                <td class="kpi"><div class="val">&nbsp;</div></td>
-                <td class="kpi"><div class="val">&nbsp;</div></td>
-                <td class="kpi"><div class="val">&nbsp;</div></td>
-                <td class="kpi"><div class="val">&nbsp;</div></td>
-                <td class="kpi"><div class="val">&nbsp;</div></td>
+                @Act(N(m.Power, 0))
+                @Act(N(m.LPG, 2))
+                @Act(N(m.Oxygen, 2))
+                @Act(N(m.Argon, 2))
+                @Act(N(m.Nitrogen, 2))
+                @Act(N(m.Water, 2))
             </tr>
 
-            <!-- Row 6: Mechanical/Electrical/Operation/Refractory/Utility/Crain -->
+            <!-- Row 6: Delay minutes -->
             <tr>
                 <td class="rowhead"></td>
-
-                <td class="kpi thin"><div class="h1">Mechanical</div><div class="sep"></div><div class="h2">Min</div><div class="sep"></div><div class="val">30</div></td>
-                <td class="kpi thin"><div class="h1">Electrical</div><div class="sep"></div><div class="h2">Min</div><div class="sep"></div><div class="val">29</div></td>
-                <td class="kpi thin"><div class="h1">Operation</div><div class="sep"></div><div class="h2">Min</div><div class="sep"></div><div class="val">35</div></td>
-                <td class="kpi thin"><div class="h1">Refractory</div><div class="sep"></div><div class="h2">Min</div><div class="sep"></div><div class="val">31</div></td>
-                <td class="kpi thin"><div class="h1">Utility</div><div class="sep"></div><div class="h2">Min</div><div class="sep"></div><div class="val">0</div></td>
-                <td class="kpi thin"><div class="h1">Crain</div><div class="sep"></div><div class="h2">Min</div><div class="sep"></div><div class="val">2</div></td>
+                @Kpi("Mechanical", "Min", N(m.MechanicalDelay, 0), "thin")
+                @Kpi("Electrical", "Min", N(m.ElectricalDelay, 0), "thin")
+                @Kpi("Operation", "Min", N(m.OperationDelay, 0), "thin")
+                @Kpi("Refractory", "Min", N(m.RefractoryDelay, 0), "thin")
+                @Kpi("Utility", "Min", N(m.UtilityDelay, 0), "thin")
+                @Kpi("Crane", "Min", N(m.CraneDelay, 0), "thin")
             </tr>
+        </table>
+
+
+        <!-- Excel export (hidden) -->
+        <div class="export-title" style="display:none;">SOLB STEEL COMPANY - SMP DAILY PERFORMANCE REPORT - Date: @dateText</div>
+        <table class="export-only" style="display:none;">
+            <tr><th>Group</th><th>Parameter</th><th>Unit</th><th>Target</th><th>Actual</th></tr>
+            <tr><td>Totals</td><td>Number of Heats</td><td>Total</td><td></td><td>@N(m.Heats, 0)</td></tr>
+            <tr><td>Totals</td><td>DRI</td><td>Ton</td><td></td><td>@N(m.DriTon, 0)</td></tr>
+            <tr><td>Totals</td><td>Scrap</td><td>Ton</td><td></td><td>@N(m.ScrapTon, 0)</td></tr>
+            <tr><td>Totals</td><td>Liquid Steel</td><td>Ton</td><td></td><td>@N(m.LiquidSteelTon, 0)</td></tr>
+            <tr><td>Totals</td><td>Casted Weight</td><td>Ton</td><td></td><td>@N(m.CastedTon, 0)</td></tr>
+            <tr><td>Totals</td><td>Tap to Tap</td><td>Min</td><td></td><td>@N(m.TapToTap, 1)</td></tr>
+            <tr><td>KPI</td><td>Availability</td><td>%</td><td>87</td><td>@N(m.Availability, 1)</td></tr>
+            <tr><td>KPI</td><td>Performance</td><td>%</td><td>85</td><td>@N(m.Performance, 1)</td></tr>
+            <tr><td>KPI</td><td>Yield</td><td>%</td><td>87</td><td>@N(m.Yield, 1)</td></tr>
+            <tr><td>KPI</td><td>Quality Yield</td><td>%</td><td>99</td><td>@N(m.QualityYield, 1)</td></tr>
+            <tr><td>KPI</td><td>EAF Productivity</td><td>TPH</td><td>140</td><td>@N(m.EafProductivity, 1)</td></tr>
+            <tr><td>KPI</td><td>CCM Productivity</td><td>TPH</td><td>140</td><td>@N(m.CcmProductivity, 1)</td></tr>
+            <tr><td>Consumption</td><td>DRI</td><td>Kg/Ton</td><td>909</td><td>@N(m.DriKgT, 0)</td></tr>
+            <tr><td>Consumption</td><td>Scrap</td><td>Kg/Ton</td><td>225</td><td>@N(m.ScrapKgT, 0)</td></tr>
+            <tr><td>Consumption</td><td>Fe-Si</td><td>Kg/Ton</td><td>2</td><td>@N(m.FeSi, 2)</td></tr>
+            <tr><td>Consumption</td><td>Fe-SiMn</td><td>Kg/Ton</td><td>15</td><td>@N(m.SiMn, 2)</td></tr>
+            <tr><td>Consumption</td><td>Fe-Mn</td><td>Kg/Ton</td><td>2</td><td>@N(m.FeMn, 2)</td></tr>
+            <tr><td>Consumption</td><td>Rice Husk</td><td>Kg/Ton</td><td>0.25</td><td>@N(m.RiceHusk, 2)</td></tr>
+            <tr><td>Consumption</td><td>Lime</td><td>Kg/Ton</td><td>30</td><td>@N(m.Lime, 2)</td></tr>
+            <tr><td>Consumption</td><td>Dolo Lime</td><td>Kg/Ton</td><td>30</td><td>@N(m.DoloLime, 2)</td></tr>
+            <tr><td>Consumption</td><td>Charge Coal</td><td>Kg/Ton</td><td>5</td><td>@N(m.ChargeCoal, 2)</td></tr>
+            <tr><td>Consumption</td><td>Fluorspar</td><td>Kg/Ton</td><td>1</td><td>@N(m.Fluorspar, 2)</td></tr>
+            <tr><td>Consumption</td><td>Calcined Carbon</td><td>Kg/Ton</td><td>17</td><td>@N(m.CalcinedCarbon, 2)</td></tr>
+            <tr><td>Consumption</td><td>Aluminium</td><td>Kg/Ton</td><td></td><td>@N(m.Aluminium, 2)</td></tr>
+            <tr><td>Utilities</td><td>Power</td><td>KWH/Ton</td><td>590</td><td>@N(m.Power, 0)</td></tr>
+            <tr><td>Utilities</td><td>LPG</td><td>NM3/Ton</td><td>10</td><td>@N(m.LPG, 2)</td></tr>
+            <tr><td>Utilities</td><td>Oxygen</td><td>NM3/Ton</td><td>33</td><td>@N(m.Oxygen, 2)</td></tr>
+            <tr><td>Utilities</td><td>Argon</td><td>NM3/Ton</td><td>0.16</td><td>@N(m.Argon, 2)</td></tr>
+            <tr><td>Utilities</td><td>Nitrogen</td><td>NM3/Ton</td><td>1</td><td>@N(m.Nitrogen, 2)</td></tr>
+            <tr><td>Utilities</td><td>Water</td><td>M3</td><td>1.8</td><td>@N(m.Water, 2)</td></tr>
+            <tr><td>Delays</td><td>Mechanical</td><td>Min</td><td></td><td>@N(m.MechanicalDelay, 0)</td></tr>
+            <tr><td>Delays</td><td>Electrical</td><td>Min</td><td></td><td>@N(m.ElectricalDelay, 0)</td></tr>
+            <tr><td>Delays</td><td>Operation</td><td>Min</td><td></td><td>@N(m.OperationDelay, 0)</td></tr>
+            <tr><td>Delays</td><td>Refractory</td><td>Min</td><td></td><td>@N(m.RefractoryDelay, 0)</td></tr>
+            <tr><td>Delays</td><td>Utility</td><td>Min</td><td></td><td>@N(m.UtilityDelay, 0)</td></tr>
+            <tr><td>Delays</td><td>Crane</td><td>Min</td><td></td><td>@N(m.CraneDelay, 0)</td></tr>
         </table>
 
         <!-- Remarks -->
@@ -408,5 +431,13 @@
         </div>
 
     </div>
+
+    @if (m.Download)
+    {
+        <script>
+            window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });
+        </script>
+    }
+    @Html.Partial("~/Views/Shared/_ReportExport.cshtml", null, new ViewDataDictionary { { "ExportName", "SMP_Daily_Performance_Report" }, { "Orientation", "portrait" } })
 </body>
 </html>

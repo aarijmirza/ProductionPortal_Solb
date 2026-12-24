@@ -107,9 +107,14 @@
                                         View Report
                                     </button>
 
-                                    <button class="btn btn-success downloadReport mb-2"
+                                    <button class="btn btn-success exportReport mb-2" data-type="excel"
                                             data-url="@Url.Action("DailyHeatSummary", "MeltShop")">
-                                        Download Report
+                                        <i class="fa fa-file-excel-o"></i> Excel
+                                    </button>
+
+                                    <button class="btn btn-danger exportReport mb-2" data-type="pdf"
+                                            data-url="@Url.Action("DailyHeatSummary", "MeltShop")">
+                                        <i class="fa fa-file-pdf-o"></i> PDF
                                     </button>
                                 </div>
                             </div>
@@ -126,9 +131,14 @@
                                         View Report
                                     </button>
 
-                                    <button class="btn btn-success downloadReport mb-2"
+                                    <button class="btn btn-success exportReport mb-2" data-type="excel"
                                             data-url="@Url.Action("LFDailyHeatSummary", "MeltShop")">
-                                        Download Report
+                                        <i class="fa fa-file-excel-o"></i> Excel
+                                    </button>
+
+                                    <button class="btn btn-danger exportReport mb-2" data-type="pdf"
+                                            data-url="@Url.Action("LFDailyHeatSummary", "MeltShop")">
+                                        <i class="fa fa-file-pdf-o"></i> PDF
                                     </button>
                                 </div>
                             </div>
@@ -145,9 +155,14 @@
                                         View Report
                                     </button>
 
-                                    <button class="btn btn-success downloadReport mb-2"
-                                            data-url="@Url.Action("LFDailyHeatSummary", "MeltShop")">
-                                        Download Report
+                                    <button class="btn btn-success exportReport mb-2" data-type="excel"
+                                            data-url="@Url.Action("CCMDailyHeatSummary", "CCM")">
+                                        <i class="fa fa-file-excel-o"></i> Excel
+                                    </button>
+
+                                    <button class="btn btn-danger exportReport mb-2" data-type="pdf"
+                                            data-url="@Url.Action("CCMDailyHeatSummary", "CCM")">
+                                        <i class="fa fa-file-pdf-o"></i> PDF
                                     </button>
                                 </div>
                             </div>
@@ -164,9 +179,14 @@
                                         View Report
                                     </button>
 
-                                    <button class="btn btn-success downloadReport mb-2"
+                                    <button class="btn btn-success exportReport mb-2" data-type="excel"
                                             data-url="@Url.Action("DailySummary", "SMPReports")">
-                                        Download Report
+                                        <i class="fa fa-file-excel-o"></i> Excel
+                                    </button>
+
+                                    <button class="btn btn-danger exportReport mb-2" data-type="pdf"
+                                            data-url="@Url.Action("DailySummary", "SMPReports")">
+                                        <i class="fa fa-file-pdf-o"></i> PDF
                                     </button>
                                 </div>
                             </div>-->
@@ -183,9 +203,14 @@
                                         View Report
                                     </button>
 
-                                    <button class="btn btn-success downloadReport mb-2"
+                                    <button class="btn btn-success exportReport mb-2" data-type="excel"
                                             data-url="@Url.Action("DailySummary", "SMPReports")">
-                                        Download Report
+                                        <i class="fa fa-file-excel-o"></i> Excel
+                                    </button>
+
+                                    <button class="btn btn-danger exportReport mb-2" data-type="pdf"
+                                            data-url="@Url.Action("DailySummary", "SMPReports")">
+                                        <i class="fa fa-file-pdf-o"></i> PDF
                                     </button>
                                 </div>
                             </div>
@@ -203,13 +228,44 @@
                                         View Report
                                     </button>
 
-                                    <button class="btn btn-success downloadReport mb-2"
+                                    <button class="btn btn-success exportReport mb-2" data-type="excel"
                                             data-url="@Url.Action("IntegratedReport", "SMPReports")">
-                                        Download Report
+                                        <i class="fa fa-file-excel-o"></i> Excel
+                                    </button>
+
+                                    <button class="btn btn-danger exportReport mb-2" data-type="pdf"
+                                            data-url="@Url.Action("IntegratedReport", "SMPReports")">
+                                        <i class="fa fa-file-pdf-o"></i> PDF
                                     </button>
                                 </div>
                             </div>
 
+                            <!-- Sizing Card -->
+                        </div>
+                        <div class="col-md-3 col-lg-4 col-xl-4">
+                            <!-- Sizing Card -->
+                            <div class="card border-danger mb-3">
+                                <div class="card-body text-center">
+                                    <h5>SMP Combined Summary Report</h5>
+                                    @*<p class="text-muted mb-2" style="font-size:12px;">Scrapyard, EAF, LF &amp; CCM</p>*@
+
+                                    <button class="btn btn-primary openReport mb-2"
+                                            data-url="@Url.Action("CombinedSummary", "SMPReports")">
+                                        View Report
+                                    </button>
+
+                                    <button class="btn btn-success exportReport mb-2" data-type="excel"
+                                            data-direct="@Url.Action("CombinedSummaryExcel", "SMPReports")"
+                                            data-url="@Url.Action("CombinedSummary", "SMPReports")">
+                                        <i class="fa fa-file-excel-o"></i> Excel
+                                    </button>
+
+                                    <button class="btn btn-danger exportReport mb-2" data-type="pdf"
+                                            data-url="@Url.Action("CombinedSummary", "SMPReports")">
+                                        <i class="fa fa-file-pdf-o"></i> PDF
+                                    </button>
+                                </div>
+                            </div>
                             <!-- Sizing Card -->
                         </div>
 
@@ -229,6 +285,12 @@
 
         setTodayDefault();
 
+        function getYesterdayText() {
+            var d = new Date();
+            d.setDate(d.getDate() - 1);
+            return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        }
+
         function getTodayText() {
             var today = new Date();
             var yyyy = today.getFullYear();
@@ -239,7 +301,8 @@
         }
 
         function setTodayDefault() {
-            var todayText = getTodayText();
+            // SMP data is entered the next day -> default = yesterday
+            var todayText = getYesterdayText();
 
             if (!$("#fromDate").val()) {
                 $("#fromDate").val(todayText);
@@ -347,6 +410,25 @@
 
             var baseUrl = $(this).data("url");
             var finalUrl = buildReportUrl(baseUrl, false);
+
+            window.open(finalUrl, "_blank");
+        });
+
+        $(document).on("click", ".exportReport", function () {
+            if (!validateDates()) {
+                return;
+            }
+
+            // formatted Excel straight from the server (no extra tab)
+            var direct = $(this).data("direct");
+            if (direct) {
+                window.location.href = direct + "?from=" + encodeURIComponent($("#fromDate").val()) +
+                    "&to=" + encodeURIComponent($("#toDate").val());
+                return;
+            }
+
+            var baseUrl = $(this).data("url");
+            var finalUrl = buildReportUrl(baseUrl, false) + "&export=" + $(this).data("type");
 
             window.open(finalUrl, "_blank");
         });

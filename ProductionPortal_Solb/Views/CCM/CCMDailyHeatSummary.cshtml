@@ -376,6 +376,9 @@
                     <div class="sub-header">CONTINUOUS CASTING MACHINE [CCM] DEPARTMENT</div>
                     <div class="sub-header">DAILY HEAT SUMMARY REPORT</div>
                 </td>
+
+                <!-- same width as the logo, keeps the heading in the centre -->
+                <td style="width:180px;"></td>
             </tr>
         </table>
 
@@ -612,5 +615,6 @@
 
     </div>
 
+    @Html.Partial("~/Views/Shared/_ReportExport.cshtml", null, new ViewDataDictionary { { "ExportName", "CCM_Heat_Summary" }, { "Orientation", "landscape" } })
 </body>
 </html>

@@ -260,13 +260,14 @@
                                     new { M = hasOperationDashboard ? "" : "UtilityDailyReport", C = "Consumption", A = "UtilityDailyReport", L = "UTILITY DASHBOARD", Add = false, Shift = false }
                                 } },
                                 new { Title = "EHSS", Items = new[] {
-                                    new { M = "Security", C = "Security", A = "KPIAdd", L = "EHSS DETAIL", Add = false, Shift = false },
-                                    new { M = "EhssMonthly", C = "Security", A = "EhssInput", L = "EHSS MONTHLY INPUT", Add = false, Shift = false },
+                                    // hidden from menu: new { M = "Security", C = "Security", A = "KPIAdd", L = "EHSS DETAIL", Add = false, Shift = false },
+                                    // hidden from menu: new { M = "EhssMonthly", C = "Security", A = "EhssInput", L = "EHSS MONTHLY INPUT", Add = false, Shift = false },
                                     new { M = "SherMandate", C = "Security", A = "SherKpiInput", L = "SHER KPI MONTHLY INPUT", Add = false, Shift = false },
                                     new { M = "SecurityGate", C = "Security", A = "GateInput", L = "SECURITY & GATE INPUT", Add = false, Shift = false },
                                     new { M = "MedicalClinic", C = "Security", A = "ClinicInput", L = "MEDICAL CLINIC INPUT", Add = false, Shift = false },
                                     new { M = "FireEmergency", C = "Security", A = "FireInput", L = "FIRE & EMERGENCY DAILY LOG", Add = false, Shift = false },
-                                    new { M = "HsePerformance", C = "Security", A = "HseInput", L = "HSE PERFORMANCE INPUT", Add = false, Shift = false }
+                                    new { M = "HsePerformance", C = "Security", A = "HseInput", L = "HSE PERFORMANCE INPUT", Add = false, Shift = false },
+                                    new { M = "EnvironmentPerformance", C = "Security", A = "ENVInput", L = "ENVIRONMENT DATA", Add = false, Shift = false }
                                 } },
                                 new { Title = "PLANNING & CONTROL", Items = new[] {
                                     new { M = "ProductionPlanning", C = "Planning", A = "ProductionDashboard", L = "SMP / RM PRODUCTION DASHBOARD", Add = false, Shift = false },
@@ -600,13 +601,14 @@
                                         <span>EHSS</span><i class="icon-arrow-right pull-right"></i>
                                     </a>
                                     <ul class="xp-vertical-submenu">
-                                        <li><a href="@Url.Action("KPIAdd", "Security")">EHSS DETAIL</a></li>
-                                        <li><a href="@Url.Action("EhssInput", "Security")">EHSS MONTHLY INPUT</a></li>
+                                        @*<li><a href="@Url.Action("KPIAdd", "Security")">EHSS DETAIL</a></li>*@
+                                        @*<li><a href="@Url.Action("EhssInput", "Security")">EHSS MONTHLY INPUT</a></li>*@
                                         <li><a href="@Url.Action("SherKpiInput", "Security")">SHER KPI MONTHLY INPUT</a></li>
                                         <li><a href="@Url.Action("GateInput", "Security")">SECURITY &amp; GATE INPUT</a></li>
                                         <li><a href="@Url.Action("ClinicInput", "Security")">MEDICAL CLINIC INPUT</a></li>
                                         <li><a href="@Url.Action("FireInput", "Security")">FIRE &amp; EMERGENCY DAILY LOG</a></li>
                                         <li><a href="@Url.Action("HseInput", "Security")">HSE PERFORMANCE INPUT</a></li>
+                                        <li><a href="@Url.Action("ENVInput", "Security")">ENVIRONMENT DATA</a></li>
                                     </ul>
                                 </li>
                             }

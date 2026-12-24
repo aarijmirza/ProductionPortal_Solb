@@ -9,6 +9,42 @@
     gregorian.DateTimeFormat.Calendar = new GregorianCalendar();
 }
 
+@functions {
+    // same rule as EAF Heat Summary: empty value counts as 0
+    decimal LfSum(Func<DAL.Models.LaddleFurnaceBLL, decimal?> selector)
+    {
+        return (Model.LFdata ?? new List<DAL.Models.LaddleFurnaceBLL>()).Sum(x => selector(x) ?? 0);
+    }
+
+    decimal LfAvg(Func<DAL.Models.LaddleFurnaceBLL, decimal?> selector)
+    {
+        var data = Model.LFdata ?? new List<DAL.Models.LaddleFurnaceBLL>();
+        return data.Any() ? data.Average(x => selector(x) ?? 0) : 0;
+    }
+
+    string Fmt(decimal value)
+    {
+        return Math.Round(value, 2).ToString("#,##0.##", CultureInfo.InvariantCulture);
+    }
+}
+@{
+    var lfColumns = new List<Func<DAL.Models.LaddleFurnaceBLL, decimal?>>
+    {
+        x => x.RecarburizerSilo, x => x.RecarburizerBags,
+        x => x.FeSi, x => x.FeMn, x => x.SiMn, x => x.TotalAlloys,
+        x => x.Lime312mm, x => x.Dololime, x => x.MgO,
+        x => x.FlourSpar, x => x.RiceHusk, x => x.CaSi, x => x.CafeWire,
+        x => x.Cac2, x => x.SynSlag, x => x.Electrode,
+        x => x.KWH, x => x.Nitrogen, x => x.Argon, x => x.LMForCasting
+    };
+
+    string reportDate = Model.FromDate != DateTime.MinValue
+        ? (Model.FromDate.Date == Model.ToDate.Date || Model.ToDate == DateTime.MinValue
+            ? Model.FromDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)
+            : Model.FromDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) + "  to  " + Model.ToDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture))
+        : DateTime.Now.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+}
+
 <!DOCTYPE html>
 
 <html>
@@ -131,6 +167,9 @@
                     <div class="sub-header">LADDLE FURNACE [LF] DEPARTMENT</div>
                     <div class="sub-header">DAILY HEAT SUMMARY REPORT</div>
                 </td>
+
+                <!-- same width as the logo, keeps the heading in the centre -->
+                <td style="width:180px;"></td>
             </tr>
         </table>
 
@@ -138,7 +177,7 @@
         <table>
             <tr>
                 <td class="bold" style="width:1px;">Date</td>
-                <td style="width:140px;">@DateTime.Now.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</td>
+                <td style="width:240px;">@reportDate</td>
 
             </tr>
         </table>
@@ -214,54 +253,23 @@
             <!-- TOTALS -->
             <tr class="total-row small">
                 <td colspan="3" class="right bold">Average</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
+                @foreach (var col in lfColumns)
+                {
+                    <td class="center">@Fmt(LfAvg(col))</td>
+                }
             </tr>
             <tr class="total-row small">
                 <td colspan="3" class="right bold">Total</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
-                <td class="center">0</td>
+                @foreach (var col in lfColumns)
+                {
+                    <td class="center">@Fmt(LfSum(col))</td>
+                }
             </tr>
         </table>
 
 
 
     </div>
+    @Html.Partial("~/Views/Shared/_ReportExport.cshtml", null, new ViewDataDictionary { { "ExportName", "LF_Heat_Summary" }, { "Orientation", "landscape" } })
 </body>
 </html>

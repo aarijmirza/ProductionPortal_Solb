@@ -2,6 +2,8 @@
 @{
     ViewBag.Title = "list";
     var delay = Model as List<DAL.Models.PlantDelayBLL>;
+    var avail = ViewBag.Availability as BAL.Repositories.SmpAvailability;
+    Func<decimal?, string> mins = v => v.HasValue ? v.Value.ToString("#,##0.##", CultureInfo.InvariantCulture) : "0";
 }
 
 <!-- Start XP Breadcrumbbar -->
@@ -117,6 +119,104 @@
     </div>
 </div>
 <!-- Filter Section -->
+<!-- Time availability cards: Available Net Time = Schedule Time - Planned Delay - Unplanned Delay -->
+@if (avail != null)
+{
+    <style>
+        .av-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        .av-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; border-top: 4px solid #1d2d44; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+        .av-card .l { font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .3px; }
+        .av-card .v { font-size: 28px; font-weight: 800; color: #1d2d44; line-height: 1.2; margin-top: 4px; }
+        .av-card .v small { font-size: 13px; font-weight: 700; color: #64748b; margin-left: 4px; }
+        .av-card .s { font-size: 11.5px; color: #64748b; margin-top: 2px; }
+        .av-card input { font-size: 24px; font-weight: 800; height: 46px; margin-top: 4px; color: #1d2d44; }
+        .av-card.planned { border-top-color: #245b80; }
+        .av-card.unplanned { border-top-color: #c00000; }
+        .av-card.net { border-top-color: #00873c; }
+        .av-card.net .v { color: #00873c; }
+        .av-card.net.neg .v { color: #c00000; }
+        @@media (max-width: 992px) { .av-cards { grid-template-columns: 1fr 1fr; } }
+    </style>
+    <div class="xp-breadcrumbbar" style="padding: 0 30px 0 30px;">
+        <div class="row">
+            <div class="col-lg-12">
+                @if (TempData["AvailabilityMessage"] != null)
+                {
+                    <div class="alert alert-success py-2">@TempData["AvailabilityMessage"]</div>
+                }
+                @if (TempData["AvailabilityError"] != null)
+                {
+                    <div class="alert alert-danger py-2">@TempData["AvailabilityError"]</div>
+                }
+                @if (avail.TableMissing)
+                {
+                    <div class="alert alert-warning py-2">The delay-minutes table is not in the database yet. Please run <b>SMP-Daily-Availability.sql</b> on Production_Solb once.</div>
+                }
+                @using (Html.BeginForm("AddSMPAvailability", "Delay", FormMethod.Post, new { id = "availabilityForm" }))
+                {
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="date" value="@avail.ToDate.ToString("yyyy-MM-dd")" />
+                    <div class="av-cards mb-3">
+                        <div class="av-card">
+                            <div class="l">Schedule Time</div>
+                            <div class="v"><span id="avSchedule">@mins(avail.ScheduleTime)</span><small>min</small></div>
+                            <div class="s">@(avail.SingleDay ? "Fixed 1440 min per day" : "1440 min × " + avail.Days + " days")</div>
+                        </div>
+                        <div class="av-card planned">
+                            <div class="l">Planned Delay</div>
+                            @if (avail.SingleDay && !avail.TableMissing)
+                            {
+                                <input type="number" min="0" max="1440" step="0.01" class="form-control av-in" id="avPlanned" name="plannedDelay" value="@(avail.PlannedDelay.HasValue ? avail.PlannedDelay.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")" placeholder="0" />
+                                <div class="s">Minutes &middot; @avail.ToDate.ToString("dd-MMM-yyyy")</div>
+                            }
+                            else
+                            {
+                                <div class="v"><span id="avPlanned">@mins(avail.PlannedDelay)</span><small>min</small></div>
+                                <div class="s">Total of @avail.DaysEntered day(s) entered &middot; select one date to enter</div>
+                            }
+                        </div>
+                        <div class="av-card unplanned">
+                            <div class="l">Unplanned Delay</div>
+                            @if (avail.SingleDay && !avail.TableMissing)
+                            {
+                                <input type="number" min="0" max="1440" step="0.01" class="form-control av-in" id="avUnplanned" name="unplannedDelay" value="@(avail.UnplannedDelay.HasValue ? avail.UnplannedDelay.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")" placeholder="0" />
+                                <div class="s">Minutes &middot; @avail.ToDate.ToString("dd-MMM-yyyy")</div>
+                            }
+                            else
+                            {
+                                <div class="v"><span id="avUnplanned">@mins(avail.UnplannedDelay)</span><small>min</small></div>
+                                <div class="s">Total of @avail.DaysEntered day(s) entered &middot; select one date to enter</div>
+                            }
+                        </div>
+                        <div class="av-card net @(avail.NetTime < 0 ? "neg" : "")" id="avNetCard">
+                            <div class="l">Available Net Time</div>
+                            <div class="v"><span id="avNet">@mins(avail.NetTime)</span><small>min</small></div>
+                            <div class="s">Schedule &minus; Planned &minus; Unplanned
+                                @if (avail.SingleDay && !avail.TableMissing)
+                                {
+                                    <button type="submit" class="btn btn-sm btn-primary ml-2" style="padding:1px 10px">Save</button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var p = document.getElementById('avPlanned'), u = document.getElementById('avUnplanned');
+            if (!p || !u || p.tagName !== 'INPUT') { return; }
+            function calc() {
+                var net = @avail.ScheduleTime.ToString(CultureInfo.InvariantCulture) - (parseFloat(p.value) || 0) - (parseFloat(u.value) || 0);
+                document.getElementById('avNet').textContent = net.toLocaleString('en-US', { maximumFractionDigits: 2 });
+                document.getElementById('avNetCard').classList.toggle('neg', net < 0);
+            }
+            p.addEventListener('input', calc);
+            u.addEventListener('input', calc);
+        })();
+    </script>
+}
 <!-- Start XP Contentbar -->
 <div class="xp-contentbar">
     <div class="row">

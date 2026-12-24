@@ -1,0 +1,18 @@
+﻿Msg 207, Level 16, State 1, Line 4
+Invalid column name 'Prime1Wt'.
+Msg 207, Level 16, State 1, Line 4
+Invalid column name 'Prime2Wt'.
+Msg 207, Level 16, State 1, Line 4
+Invalid column name 'VLenWt'.
+Msg 207, Level 16, State 1, Line 4
+Invalid column name 'EndWt'.
+Msg 207, Level 16, State 1, Line 4
+Invalid column name 'Prime1Pcs'.
+Msg 207, Level 16, State 1, Line 4
+Invalid column name 'Prime2Pcs'.
+Msg 207, Level 16, State 1, Line 4
+Invalid column name 'VarLengthPcs'.
+Msg 207, Level 16, State 1, Line 4
+Invalid column name 'EndCutPcs'.
+
+Completion time: 2026-12-24T08:56:47.9510129+03:00

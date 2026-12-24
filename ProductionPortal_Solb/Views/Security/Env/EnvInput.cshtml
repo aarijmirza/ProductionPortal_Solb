@@ -1,0 +1,248 @@
+@model BAL.Repositories.EnvReport
+@using BAL.Repositories
+@using System.Globalization
+@{
+    ViewBag.Title = "Environment Data Upload";
+    ViewBag.EnvPage = "Input";
+    ViewBag.Year = Model.Year;
+    ViewBag.Month = Model.Month;
+    int thisYear = DateTime.UtcNow.AddHours(3).Year;
+    var inv = CultureInfo.InvariantCulture;
+    var fields = EnvironmentRepository.Fields;
+    int monthsWithData = Model.Months.Count(m => m.Exists && (m.Target.Values.Any(v => v.HasValue) || m.HasActual));
+}
+
+<style>
+    .eu-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .eu-card { background: #fff; border: 1px solid #e3e4e6; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(94,11,34,.06); }
+    .eu-head { background: linear-gradient(120deg, #8a0629 0%, #b50938 55%, #cf1f4f 100%); color: #fff; padding: 11px 16px; display: flex; align-items: center; gap: 12px; }
+    .eu-head .ic { width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,.18); display: inline-flex; align-items: center; justify-content: center; font-size: 19px; flex: 0 0 auto; }
+    .eu-head h3 { margin: 0; font-size: 17px; font-weight: 800; color: #fff; }
+    .eu-head small { display: block; color: #f6d5dc; font-weight: 600; font-size: 12px; }
+    .eu-body { padding: 14px 16px; }
+    .eu-drop { display: block; margin: 0; border: 2px dashed #b9bbbe; border-radius: 10px; background: #f8f8f9; padding: 18px; text-align: center; cursor: pointer; transition: .15s; }
+    .eu-drop:hover, .eu-drop.over { border-color: #b50938; background: #f6eef1; }
+    .eu-drop i { font-size: 34px; color: #b50938; }
+    .eu-drop b { display: block; color: #58595b; margin-top: 6px; font-size: 14px; }
+    .eu-drop span { display: block; color: #6b7280; font-size: 12px; text-transform: none; font-weight: 600; }
+    .eu-drop .file { color: #58595b; font-weight: 800; margin-top: 6px; display: block; }
+    .eu-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+    .eu-row label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; margin: 0 0 3px; }
+    .eu-row select { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 700; }
+    .eu-btn { height: 34px; padding: 0 16px; border-radius: 6px; border: 0; background: #b50938; color: #fff !important; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; text-decoration: none !important; cursor: pointer; }
+    .eu-btn.dark { background: #7e8082; }
+    .eu-btn.light { background: #fff; color: #b50938 !important; border: 1px solid #b50938; }
+    .eu-btn[disabled] { opacity: .5; cursor: not-allowed; }
+    .eu-steps { margin: 0; padding-left: 18px; color: #374151; font-size: 13px; line-height: 1.7; }
+    .eu-steps b { color: #b50938; }
+    .eu-hist { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+    .eu-hist th { background: #f1f1f2; color: #58595b; text-align: left; padding: 6px 8px; font-weight: 800; }
+    .eu-hist td { border-top: 1px solid #ececee; padding: 6px 8px; color: #1f2937; }
+    .eu-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+    .eu-stat { flex: 1 1 110px; background: #f8f8f9; border: 1px solid #e6e7e9; border-radius: 10px; padding: 8px 12px; }
+    .eu-stat .l { font-size: 11px; font-weight: 800; color: #b50938; text-transform: uppercase; }
+    .eu-stat .n { font-size: 22px; font-weight: 900; color: #58595b; }
+    .el-table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+    .el-table th, .el-table td { border: 1px solid #e8e9eb; padding: 5px 7px; white-space: nowrap; }
+    .el-table thead th { background: #b50938; color: #fff; text-align: center; font-weight: 800; position: sticky; top: 0; }
+    .el-table thead tr.s th { background: #f1f1f2; color: #58595b; }
+    .el-table thead th small { display: block; font-weight: 700; color: #f6d5dc; }
+    .el-table td { text-align: right; color: #1f2937; font-weight: 600; }
+    .el-table td.m { text-align: left; font-weight: 800; color: #58595b; background: #f8f8f9; position: sticky; left: 0; }
+    .el-table td.tg { color: #6b7280; background: #fcfcfd; }
+    .el-table td.good { color: #166534; background: #ecfdf3; font-weight: 800; }
+    .el-table td.bad { color: #9b1c1c; background: #fdecec; font-weight: 800; }
+    .el-table td.rm { text-align: left; color: #475569; font-weight: 500; white-space: normal; min-width: 160px; }
+    .el-table tr.tot td { background: #f1f1f2; font-weight: 900; border-top: 2px solid #b50938; }
+    .el-table tr.empty td { color: #c0c4cc; }
+    @@media (max-width: 1000px) { .eu-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="xp-contentbar ev-wrap">
+    @Html.Partial("~/Views/Security/Env/_EnvNav.cshtml")
+
+    <div class="eu-grid">
+        <!-- UPLOAD -->
+        <div class="eu-card">
+            <div class="eu-head">
+                <span class="ic"><i class="fa fa-cloud-upload"></i></span>
+                <div>
+                    <h3>Upload Environment Excel</h3>
+                    <small>Same layout as Env_dashboard.xlsx - Month rows, Target / Actual for each parameter</small>
+                </div>
+            </div>
+            <div class="eu-body">
+                <form method="post" action="@Url.Action("ENVUpload", "Security")" enctype="multipart/form-data" id="envUpload">
+                    @Html.AntiForgeryToken()
+                    <label class="eu-drop" id="envDrop" for="envFile">
+                        <i class="fa fa-file-excel-o"></i>
+                        <b>Click to choose the Excel file, or drop it here</b>
+                        <span>.xlsx only, up to 5 MB</span>
+                        <span class="file" id="envFileName"></span>
+                    </label>
+                    <input type="file" name="file" id="envFile" accept=".xlsx" style="display:none" />
+                    <div class="eu-row">
+                        <div>
+                            <label>Data year</label>
+                            <select name="year" id="envYear">
+                                @for (int y = thisYear + 1; y >= 2025; y--)
+                                {
+                                    <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                                }
+                            </select>
+                        </div>
+                        <button type="submit" class="eu-btn" id="envUploadBtn" disabled><i class="fa fa-upload"></i> Upload</button>
+                        <a class="eu-btn light" id="envTemplate" href="@Url.Action("ENVTemplate", "Security", new { year = Model.Year })"><i class="fa fa-download"></i> Download template</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- HOW IT WORKS + HISTORY -->
+        <div class="eu-card">
+            <div class="eu-head">
+                <span class="ic"><i class="fa fa-info-circle"></i></span>
+                <div>
+                    <h3>How the upload works - @Model.Year</h3>
+                    <small>An upload never deletes saved figures</small>
+                </div>
+            </div>
+            <div class="eu-body">
+                <div class="eu-stats">
+                    <div class="eu-stat"><div class="l">Months with data</div><div class="n">@monthsWithData / 12</div></div>
+                    <div class="eu-stat"><div class="l">Months with actuals</div><div class="n">@Model.Months.Count(m => m.HasActual)</div></div>
+                    <div class="eu-stat"><div class="l">Last updated</div><div style="font-weight:800;color:#58595b;font-size:12.5px;margin-top:4px">@(string.IsNullOrEmpty(Model.LastUpdated) ? "-" : Model.LastUpdated)</div></div>
+                </div>
+                <ol class="eu-steps" style="margin-top:10px">
+                    <li><b>Download template</b> (it already has the saved figures of the year), fill it, save as .xlsx.</li>
+                    <li>Choose the <b>data year</b> and upload. Every month row in the file is saved for that year.</li>
+                    <li>An <b>empty cell</b> keeps the figure already saved. Text or minus values stop the upload and show the cell to fix.</li>
+                </ol>
+
+                @if (Model.UploadLogMissing)
+                {
+                    <div style="font-size:12px;color:#8a5a00;background:#fff7e6;border:1px solid #f5c26b;border-radius:6px;padding:6px 10px;margin-top:8px">Upload history needs the script Environment-Upload-Log.sql.</div>
+                }
+                else if (Model.Uploads.Any())
+                {
+                    <table class="eu-hist">
+                        <tr><th>Uploaded</th><th>File</th><th style="text-align:right">Months</th><th style="text-align:right">Values</th></tr>
+                        @foreach (var u in Model.Uploads.Take(5))
+                        {
+                            <tr>
+                                <td>@u.UploadedDate.ToString("dd-MM-yyyy HH:mm", inv)<br /><small style="color:#6b7280">@u.UploadedBy</small></td>
+                                <td>@u.FileName</td>
+                                <td style="text-align:right">@u.MonthsSaved</td>
+                                <td style="text-align:right">@u.ValuesSaved</td>
+                            </tr>
+                        }
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- DATA LIST -->
+    <div class="eu-card">
+        <div class="eu-head">
+            <span class="ic"><i class="fa fa-list"></i></span>
+            <div style="flex:1">
+                <h3>Environment Data List - @Model.Year</h3>
+                <small>What is saved now. Green = on target, red = off target.</small>
+            </div>
+            <form method="get" action="@Url.Action("ENVInput", "Security")" style="margin:0">
+                <select name="year" onchange="this.form.submit()" style="height:32px;border-radius:6px;border:0;font-weight:800;padding:0 8px">
+                    @for (int y = thisYear + 1; y >= 2025; y--)
+                    {
+                        <option value="@y" selected="@(y == Model.Year ? "selected" : null)">@y</option>
+                    }
+                </select>
+            </form>
+            <a class="eu-btn light" style="height:32px;background:#fff" href="@Url.Action("ENVDashboard", "Security", new { year = Model.Year })"><i class="fa fa-bar-chart"></i> Dashboard</a>
+        </div>
+        <div style="overflow-x:auto">
+            <table class="el-table">
+                <thead>
+                    <tr>
+                        <th rowspan="2">Month</th>
+                        @foreach (var f in fields)
+                        {
+                            <th colspan="2">@f.Label<small>@f.Unit</small></th>
+                        }
+                        <th rowspan="2">Remarks</th>
+                    </tr>
+                    <tr class="s">
+                        @foreach (var f in fields)
+                        {
+                            <th>Target</th>
+                            <th>Actual</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.Months.OrderBy(x => x.Month))
+                    {
+                        <tr class="@(m.Exists ? "" : "empty")">
+                            <td class="m">@(new DateTime(2000, m.Month, 1).ToString("MMMM", inv))</td>
+                            @foreach (var f in fields)
+                            {
+                                <td class="tg">@EnvReport.Num(m.T(f.Key), f.Digits)</td>
+                                <td class="@EnvReport.Status(f, m.A(f.Key), m.T(f.Key))">@EnvReport.Num(m.A(f.Key), f.Digits)</td>
+                            }
+                            <td class="rm">@m.Remarks</td>
+                        </tr>
+                    }
+                    <tr class="tot">
+                        <td class="m">Total</td>
+                        @foreach (var f in fields)
+                        {
+                            var tt = Model.Year12(f.Key, true);
+                            var ta = Model.Year12(f.Key, false);
+                            <td class="tg">@EnvReport.Num(tt, f.Digits)</td>
+                            <td class="@EnvReport.Status(f, ta, tt)">@EnvReport.Num(ta, f.Digits)</td>
+                        }
+                        <td class="rm">Per tcs totals weighted by crude steel</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var input = document.getElementById("envFile");
+        var drop = document.getElementById("envDrop");
+        var btn = document.getElementById("envUploadBtn");
+        var name = document.getElementById("envFileName");
+        var year = document.getElementById("envYear");
+        var tpl = document.getElementById("envTemplate");
+        var tplBase = tpl.getAttribute("href").split("?")[0];
+
+        function show() {
+            var f = input.files && input.files[0];
+            name.textContent = f ? f.name : "";
+            btn.disabled = !f;
+        }
+        input.addEventListener("change", show);
+        year.addEventListener("change", function () { tpl.setAttribute("href", tplBase + "?year=" + year.value); });
+
+        ["dragenter", "dragover"].forEach(function (e) {
+            drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.add("over"); });
+        });
+        ["dragleave", "drop"].forEach(function (e) {
+            drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.remove("over"); });
+        });
+        drop.addEventListener("drop", function (ev) {
+            if (ev.dataTransfer && ev.dataTransfer.files.length) { input.files = ev.dataTransfer.files; show(); }
+        });
+
+        document.getElementById("envUpload").addEventListener("submit", function (ev) {
+            var f = input.files && input.files[0];
+            if (!f) { ev.preventDefault(); return; }
+            if (!confirm("Upload \"" + f.name + "\" as the environment data of " + year.value + "?")) { ev.preventDefault(); return; }
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Uploading...';
+        });
+    })();
+</script>
